@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script src="../assets/jcr-guard.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Kit de Prospecção · Portal JCR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0f14;--surface:#13161e;--surface2:#1a1e2a;--border:#2a2f42;--border2:#363d55;--text:#e8eaf2;--text2:#9aa1b8;--text3:#626a85;--accent:#f87171;--ok:#34d399}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;font-size:14px;min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+main{max-width:1100px;margin:0 auto;padding:24px 24px 90px}
+h1{font:800 22px Syne,sans-serif}.sub{color:var(--text2);font-size:13px;margin:2px 0 16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.card h3{font:700 12px Syne,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);margin-bottom:10px}
+label{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:5px}
+input,select,textarea{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:9px;padding:8px 11px;outline:none}
+textarea{min-height:150px;line-height:1.5}
+.g{display:grid;gap:10px}.g4{grid-template-columns:repeat(4,1fr)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3)}
+.btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#f87171,#4f8ef7);color:#fff;text-decoration:none;display:inline-flex;gap:6px}
+.btn.sec{background:var(--surface2);border:1px solid var(--border2);color:var(--text)}
+.help{font-size:11.5px;color:var(--text3);margin-top:6px;line-height:1.45}
+a{color:#93c5fd}
+.toast{position:fixed;right:18px;bottom:18px;background:#222739;border:1px solid var(--border2);border-left:4px solid var(--ok);padding:11px 16px;border-radius:10px}
+@media (max-width:860px){main{padding:16px}.g4{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px">
+    <div><h1>🎯 Kit de Prospecção</h1>
+    <p class="sub">Posts da semana na fila da Maju e mensagens por nicho. Você envia uma a uma; ninguém recebe nada sem o seu clique.</p></div>
+    <div style="display:flex;gap:8px"><a class="btn sec" href="./">Entrada de clientes</a><a class="btn sec" href="../passivo/">Gestão de Passivo</a></div>
+  </div>
+
+  <div class="card">
+    <h3>Posts na fila da Maju (semana de 07/12)</h3>
+    <table>
+      <thead><tr><th>Dia</th><th>Post</th><th>Gancho para prospecção</th></tr></thead>
+      <tbody>
+        <tr><td>Seg 07/12</td><td>CAPAG: a nota que define seu desconto na PGFN</td><td>Devedores PGFN</td></tr>
+        <tr><td>Ter 08/12</td><td>5 sinais de que o passivo precisa de diagnóstico</td><td>Empresários e contadores</td></tr>
+        <tr><td>Qua 09/12</td><td>Dívida parada na Receita: quando levar para a PGFN</td><td>Débito não inscrito</td></tr>
+        <tr><td>Qui 10/12</td><td>Aposentado com doença grave pode ter o IR devolvido</td><td>Pessoa física e famílias</td></tr>
+        <tr><td>Sex 11/12</td><td>Diagnóstico gratuito de oportunidades tributárias</td><td>Presumido e Real</td></tr>
+      </tbody>
+    </table>
+    <p class="help">Arquivos na pasta do Drive <a href="https://drive.google.com/drive/folders/1gG8FB7jEYiZvuMfY3xHGsxGD_XGDvv94" target="_blank" rel="noopener">Posts Instagram - fila (Maju)</a>. O n8n desenha as artes e manda para aprovação no Telegram; só publica depois do seu ✅.</p>
+  </div>
+
+  <div class="card">
+    <h3>Mensagem por nicho</h3>
+    <div class="g g4">
+      <div><label>Nicho</label><select id="nicho"></select></div>
+      <div><label>Nome do contato</label><input id="nome" placeholder="Ex.: Carlos"></div>
+      <div><label>Razão social</label><input id="razao"></div>
+      <div><label>Regime (Presumido/Real)</label><input id="regime" placeholder="Lucro Presumido"></div>
+    </div>
+    <div style="margin-top:10px"><textarea id="msg"></textarea></div>
+    <div class="g g4" style="margin-top:10px;align-items:end">
+      <div><label>WhatsApp do contato (com DDD)</label><input id="fone" inputmode="tel" placeholder="11 99999-9999"></div>
+      <div><button class="btn sec" onclick="copiar()">Copiar texto</button></div>
+      <div><button class="btn" onclick="abrirWa()">Abrir no WhatsApp</button></div>
+    </div>
+    <p class="help">Regras: uma mensagem por vez, enviada por você, sempre com a opção SAIR (LGPD). Quem responder SAIR não recebe mais nada: anote na Entrada de clientes como "não contatar".</p>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const MSG = {
+  pgfn: { nome: 'Devedor PGFN (dados abertos)', t: 'Olá, {nome}. Sou Juliana Ribeiro, contadora da JCR Consultoria Tributária. Pelos dados públicos da PGFN, a {razao} tem débitos inscritos em dívida ativa. Faço uma triagem gratuita para ver se a CAPAG da empresa está correta e qual negociação faz sentido hoje. Posso te mandar os detalhes? Se preferir não receber mensagens, é só responder SAIR.' },
+  regime: { nome: 'Lucro Presumido ou Real', t: 'Olá, {nome}. Sou Juliana Ribeiro, da JCR Consultoria Tributária. Faço um diagnóstico gratuito de oportunidades para empresas do {regime}: uma lista das teses que podem se aplicar ao CNPJ da {razao}, sem compromisso. Quer receber? Se não tiver interesse, responda SAIR e não envio mais nada.' },
+  transp: { nome: 'Transportadora', t: 'Olá, {nome}. Sou Juliana Ribeiro, da JCR. Atendo transportadoras em créditos de PIS/Cofins, ANTT/RNTRC e regularização fiscal. Posso fazer uma análise rápida e gratuita da {razao}? Para não receber mais mensagens, responda SAIR.' },
+  escritorio: { nome: 'Escritório de contabilidade', t: 'Olá, {nome}. Sou Juliana Ribeiro, contadora com 17 anos na área fiscal. Atendo escritórios de forma remota: apurações, SPED, obrigações e diagnóstico de passivo dos seus clientes. Faz sentido conversarmos 15 minutos? Se não for o momento, responda SAIR.' },
+  irpf: { nome: 'IR doença grave (indicação)', t: 'Olá, {nome}. Sou Juliana Ribeiro, contadora. Aposentados e pensionistas com algumas doenças graves têm direito à isenção do Imposto de Renda e podem recuperar o imposto já pago. Se quiser, analiso o caso sem compromisso. Se preferir não receber mensagens, responda SAIR.' },
+};
+$('nicho').innerHTML = Object.entries(MSG).map(([k, m]) => `<option value="${k}">${m.nome}</option>`).join('');
+function montar() {
+  const m = MSG[$('nicho').value];
+  $('msg').value = m.t.replace('{nome}', $('nome').value.trim() || 'tudo bem').replace('{razao}', $('razao').value.trim() || 'sua empresa').replace('{regime}', $('regime').value.trim() || 'Lucro Presumido');
+}
+['nicho', 'nome', 'razao', 'regime'].forEach(id => $(id).addEventListener('input', montar));
+$('nicho').addEventListener('change', montar);
+function toast(m) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2500); }
+function copiar() { navigator.clipboard.writeText($('msg').value).then(() => toast('Texto copiado.')); }
+function abrirWa() {
+  let f = $('fone').value.replace(/\D/g, ''); if (!f) return toast('Informe o WhatsApp do contato.');
+  if (!f.startsWith('55')) f = '55' + f;
+  window.open('https://wa.me/' + f + '?text=' + encodeURIComponent($('msg').value), '_blank', 'noopener');
+}
+montar();
+</script>
+</body>
+</html>

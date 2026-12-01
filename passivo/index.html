@@ -47,6 +47,9 @@ ul.l{padding-left:18px;line-height:1.6}
 .toast{position:fixed;right:18px;bottom:18px;z-index:99;background:#222739;border:1px solid var(--border2);border-left:4px solid var(--ok);padding:11px 16px;border-radius:10px;max-width:380px}
 .toast.err{border-left-color:var(--danger)}
 #rel-cab{display:none}
+details.inst{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 16px;margin-bottom:12px}
+details.inst summary{cursor:pointer;font-weight:700}
+details.inst ol{padding-left:20px;line-height:1.65;margin-top:8px}
 @media (max-width:860px){main{padding:16px 16px 90px}.g2,.g3,.g4,.kpis{grid-template-columns:1fr}}
 @media print{
   body,html{background:#fff;color:#000;font-size:11.5px}
@@ -72,6 +75,23 @@ ul.l{padding-left:18px;line-height:1.6}
       <button class="btn" onclick="window.print()">Diagnóstico PDF</button>
     </div>
   </div>
+
+  <details class="inst no-print" id="como-usar">
+    <summary>📘 Como usar</summary>
+    <ol>
+      <li><b>Cliente:</b> clique em <b>Novo</b>, escolha o cliente (vem da Gestão Fiscal; prospect pode ser digitado) e dê um nome ao caso. Clique em <b>Salvar</b> logo no início.</li>
+      <li><b>1. Triagem:</b> informe o passivo estimado (ou deixe vazio para somar os débitos) e marque o que se aplica. Abaixo de R$ 100 mil = sem viabilidade; falta de acesso ou declaração omissa = pendência, não recusa.</li>
+      <li><b>2. Débitos:</b> traga a lista por um destes caminhos:
+        <br>• <b>Robô do Regularize</b> (card 5): busca sozinho as inscrições da PGFN e a CAPAG;
+        <br>• <b>Colar do Excel</b>: colunas <i>Órgão · Descrição · Situação · Competência · Valor</i>, tiradas do Relatório de Situação Fiscal (e-CAC), Regularize, SEFAZ e prefeitura;
+        <br>• <b>+ Débito</b>: um por um.</li>
+      <li><b>3. CAPAG:</b> classe, valor e data de ciência (o robô preenche). O sistema calcula o prazo de 30 dias para pedir revisão.</li>
+      <li><b>4. Honorários:</b> fixo e êxito da JCR; escritório parceiro só entra se houver tema jurídico (execução, protesto). São dois contratos separados.</li>
+      <li><b>5. Regularize (robô):</b> confira o CNPJ, clique em <b>Pedir consulta ao Regularize</b>, faça o login quando a Maju avisar e, depois de concluído, clique em <b>Trazer resultado do Regularize</b>. A fila e o formato ficam em <a href="regularize.html">Robô do Regularize</a>.</li>
+      <li><b>Resultado:</b> o diagnóstico à direita/abaixo mostra totais, estratégias administrativas, pontos para análise jurídica e a proposta. <b>Salvar</b> grava; <b>Diagnóstico PDF</b> gera o documento para o cliente.</li>
+    </ol>
+    <p class="help">Antes de entregar: confira editais, prazos e percentuais em fonte oficial. Prescrição, decadência e defesas em execução são sempre do advogado parceiro.</p>
+  </details>
 
   <div class="card no-print">
     <h3>Cliente</h3>
@@ -126,6 +146,17 @@ ul.l{padding-left:18px;line-height:1.6}
     <p class="help">Dois contratos separados: o escritório contrata e cobra diretamente o cliente. Não há divisão de honorários advocatícios com a JCR.</p>
   </div>
 
+  <div class="card no-print">
+    <h3>5. Regularize (robô)</h3>
+    <div class="g g3">
+      <div><label>CNPJ para consulta</label><input id="r-cnpj" placeholder="00.000.000/0001-00"></div>
+      <div><label class="chk" style="margin-top:22px"><input type="checkbox" id="r-urgente"> Urgente</label></div>
+      <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><button class="btn sec" onclick="pedirRegularize()">Pedir consulta ao Regularize</button><a class="btn sec" href="regularize.html">Ver fila</a></div>
+    </div>
+    <div id="r-pedidos" class="help" style="margin-top:8px"></div>
+    <p class="help">O robô só consulta (inscrições, CAPAG, modalidades). Login gov.br/certificado é sempre seu. Nada é aderido ou transmitido.</p>
+  </div>
+
   <div id="res"></div>
   <p class="help" style="margin-top:14px">Apoio à decisão. Prescrição, decadência, defesas em execução e protesto são sempre analisados pelo advogado parceiro. Confira editais, prazos e percentuais em fonte oficial (Regularize, Receita, SEFAZ, prefeitura) antes de entregar ao cliente.</p>
 </main>
@@ -142,7 +173,7 @@ const num = v => { const s = String(v ?? '').trim().replace(/\s|R\$|%/g, ''); if
 const dbr = iso => iso ? iso.split('-').reverse().join('/') : '';
 function toast(m, e) { const t = document.createElement('div'); t.className = 'toast' + (e ? ' err' : ''); t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), e ? 6000 : 3000); }
 
-const vazio = () => ({ id: null, cliente_id: null, cliente_nome: '', nome: '', triagem: {}, itens: [], capag: {}, honorarios: {} });
+const vazio = () => ({ id: null, cliente_id: null, cliente_nome: '', nome: '', triagem: {}, itens: [], capag: {}, honorarios: {}, regularize: {} });
 let S = vazio(), CLIENTES = [], CASOS = [], CFG = {};
 const H_CAMPOS = ['adm_fixo', 'adm_exito_pct', 'parceiro', 'jud_fixo', 'jud_exito_pct'];
 
@@ -200,7 +231,7 @@ function calcular() {
     ${linhasOrg ? `<div class="tbl" style="margin-top:10px"><table><thead><tr><th>Órgão</th><th class="n">Valor</th></tr></thead><tbody>${linhasOrg}</tbody></table></div>` : ''}
   </div>
   ${cp.classe ? `<div class="card"><h3>CAPAG</h3><p>Classe <b>${esc(cp.classe)}</b>${S.capag.valor ? ' · capacidade ' + brl(S.capag.valor) : ''}${cp.prazo ? ` · prazo de revisão até <b>${dbr(cp.prazo)}</b> (${cp.diasRestantes >= 0 ? cp.diasRestantes + ' dia(s)' : 'vencido'})` : ''}</p><p class="help">${esc(cp.situacao)}</p></div>` : ''}
-  <div class="card"><h3>Estratégias administrativas (JCR)</h3>${lista(est.administrativo)}</div>
+  <div class="card"><h3>Estratégias administrativas (JCR)</h3>${lista(est.administrativo)}${(S.regularize && (S.regularize.modalidades || []).length) ? `<p style="margin-top:8px"><b>Modalidades disponíveis no Regularize</b> (consulta de ${esc(S.regularize.consultado_em || '')}):</p><ul class="l">${S.regularize.modalidades.map(m => `<li>${esc(m.nome)}${m.entrada ? ' · entrada ' + esc(m.entrada) : ''}${m.prazo ? ' · ' + esc(m.prazo) : ''}${m.desconto ? ' · desconto ' + esc(m.desconto) : ''}</li>`).join('')}</ul>` : ''}</div>
   <div class="card"><h3>Para análise jurídica (escritório parceiro)</h3>${lista(est.juridico)}${est.alertas.length ? `<div class="aviso" style="margin-top:8px">${est.alertas.map(esc).join('<br>')}</div>` : ''}</div>
   <div class="card"><h3>Proposta</h3>
     <p><b>Contrato 1 · ${esc(pr.administrativo.contratada)}</b> — ${hon(pr.administrativo.fixo, pr.administrativo.exito_pct)}.</p>
@@ -218,7 +249,7 @@ function cabecalho() {
 
 function escolherCliente(v) {
   const c = CLIENTES.find(x => `${x.razao_social} · ${x.cnpj || ''}` === v);
-  if (c) { S.cliente_id = c.id; S.cliente_nome = c.razao_social; } else { S.cliente_id = null; S.cliente_nome = v.trim(); }
+  if (c) { S.cliente_id = c.id; S.cliente_nome = c.razao_social; if (c.cnpj) $('r-cnpj').value = c.cnpj; } else { S.cliente_id = null; S.cliente_nome = v.trim(); }
   calcular();
 }
 
@@ -239,12 +270,13 @@ function preencher() {
   $('f-estimado').value = S.triagem.passivo_estimado ? String(S.triagem.passivo_estimado).replace('.', ',') : '';
   $('c-classe').value = S.capag.classe || ''; $('c-valor').value = S.capag.valor ? String(S.capag.valor).replace('.', ',') : ''; $('c-ciencia').value = S.capag.ciencia || '';
   H_CAMPOS.forEach(k => { const v = S.honorarios[k]; $('h-' + k).value = v ? String(v).replace('.', ',') : ''; });
-  desenharTriagem(); desenharItens(); calcular();
+  const cli = CLIENTES.find(c => c.id === S.cliente_id); $('r-cnpj').value = (S.regularize && S.regularize.cnpj) || (cli && cli.cnpj) || '';
+  desenharTriagem(); desenharItens(); calcular(); pedidosDoCaso();
 }
 function abrir(id) {
   const x = CASOS.find(c => c.id === id); if (!x) return novo();
   const d = x.dados || {};
-  S = { id: x.id, cliente_id: x.cliente_id, cliente_nome: x.cliente_nome || '', nome: x.nome, triagem: d.triagem || {}, itens: d.itens || [], capag: d.capag || {}, honorarios: d.honorarios || {} };
+  S = { id: x.id, cliente_id: x.cliente_id, cliente_nome: x.cliente_nome || '', nome: x.nome, triagem: d.triagem || {}, itens: d.itens || [], capag: d.capag || {}, honorarios: d.honorarios || {}, regularize: d.regularize || {} };
   preencher();
 }
 function novo() { S = vazio(); $('sel-caso').value = ''; preencher(); }
@@ -253,10 +285,41 @@ async function salvar() {
   lerForm();
   S.nome = $('f-nome').value.trim() || 'Diagnóstico de passivo ' + new Date().toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' });
   const linha = { nome: S.nome, cliente_id: S.cliente_id || null, cliente_nome: S.cliente_nome || null,
-    dados: { tipo: 'passivo', triagem: S.triagem, itens: S.itens, capag: S.capag, honorarios: S.honorarios, resultado: S.resultado || null }, updated_at: new Date().toISOString() };
+    dados: { tipo: 'passivo', triagem: S.triagem, itens: S.itens, capag: S.capag, honorarios: S.honorarios, regularize: S.regularize || {}, resultado: S.resultado || null }, updated_at: new Date().toISOString() };
   const r = S.id ? await sb.from('rt_simulacoes').update(linha).eq('id', S.id).select().single() : await sb.from('rt_simulacoes').insert(linha).select().single();
   if (r.error) return toast('Não salvou: ' + r.error.message, true);
   S.id = r.data.id; await carregar(); toast('Caso salvo.');
+}
+
+
+// ---- Robô do Regularize ----
+let PEDIDOS = [];
+async function pedidosDoCaso() {
+  if (!S.id) { $('r-pedidos').textContent = 'Salve o caso para poder pedir a consulta.'; return; }
+  const r = await sb.from('regularize_pedidos').select('id,criado_em,status,resumo,erro,urgente,resultado').eq('caso_id', S.id).order('criado_em', { ascending: false }).limit(10);
+  if (r.error) { $('r-pedidos').textContent = 'Fila indisponível: ' + r.error.message; return; }
+  PEDIDOS = r.data || [];
+  const nome = { pendente: 'pendente', em_execucao: 'em execução', aguardando_login: 'aguardando seu login', concluido: 'concluído', erro: 'erro', cancelado: 'cancelado' };
+  $('r-pedidos').innerHTML = PEDIDOS.length ? PEDIDOS.map(p => `• ${new Date(p.criado_em).toLocaleString('pt-BR').slice(0, 16)} · <b>${nome[p.status] || p.status}</b>${p.urgente ? ' · urgente' : ''}${p.resumo ? ' · ' + esc(p.resumo) : ''}${p.erro ? ' · ' + esc(p.erro) : ''}${p.status === 'concluido' && p.resultado ? ` <button class="btn min" onclick="trazerRegularize('${p.id}')">Trazer resultado do Regularize</button>` : ''}`).join('<br>') : 'Nenhuma consulta pedida para este caso.';
+}
+async function pedirRegularize() {
+  const cnpj = $('r-cnpj').value.trim();
+  if (cnpj.replace(/\D/g, '').length !== 14) return toast('Informe um CNPJ válido (14 dígitos).', true);
+  if (!S.id) await salvar();
+  if (!S.id) return;
+  const r = await sb.from('regularize_pedidos').insert({ caso_id: S.id, cliente_nome: S.cliente_nome || S.nome, cnpj, urgente: $('r-urgente').checked, historico: [{ em: new Date().toISOString(), evento: 'pedido pelo Portal' }] });
+  if (r.error) return toast('Não registrou: ' + r.error.message + '. A tabela regularize_pedidos já foi criada no Supabase?', true);
+  toast('Consulta pedida. A Maju avisa quando precisar do seu login.'); pedidosDoCaso();
+}
+function trazerRegularize(id) {
+  const p = PEDIDOS.find(x => x.id === id); if (!p) return;
+  const r = P.deRegularize(p.resultado);
+  const antes = S.itens.filter(i => i.origem === 'regularize').length;
+  S.itens = S.itens.filter(i => i.origem !== 'regularize').concat(r.itens);
+  if (r.capag) { S.capag = { ...S.capag, ...r.capag }; $('c-classe').value = S.capag.classe || ''; $('c-valor').value = S.capag.valor ? String(S.capag.valor).replace('.', ',') : ''; $('c-ciencia').value = S.capag.ciencia || ''; }
+  S.regularize = { cnpj: $('r-cnpj').value.trim(), consultado_em: r.consultado_em, modalidades: r.modalidades, observacoes: r.observacoes, pedido_id: id };
+  desenharItens(); calcular();
+  toast(`${r.itens.length} inscrição(ões) trazidas${antes ? ' (substituindo ' + antes + ' da consulta anterior)' : ''}. Confira e clique em Salvar.`);
 }
 
 ['f-estimado', 'c-classe', 'c-valor', 'c-ciencia', ...H_CAMPOS.map(k => 'h-' + k)].forEach(id => $(id).addEventListener('input', calcular));

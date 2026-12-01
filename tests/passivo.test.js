@@ -70,3 +70,26 @@ test('colar do Excel: reconhece órgão, situação, competência e valor', () =
   assert.deepStrictEqual(r[0], { orgao: 'PGFN', descricao: 'SIMPLES', situacao: 'inscrito', competencia: '2021-03', valor: 12345.67 });
   assert.strictEqual(r[1].orgao, 'MUN');
 });
+
+test('robô do Regularize: inscrições viram débitos PGFN, CAPAG e modalidades', () => {
+  const r = P.deRegularize({ consultado_em: '2026-12-02T10:00', inscricoes: [
+    { numero: '80 4 23 001234-56', natureza: 'Simples Nacional', situacao: 'Ativa em cobrança', data_inscricao: '10/05/2023', valor: '12.345,67' },
+    { numero: '80 6 21 000001-00', natureza: 'Demais', situacao: 'Ajuizada', processo: '5001234-00.2022.4.03.6105', valor: 50000 },
+    { numero: '80 2 20 000002-00', situacao: 'Parcelada (transação)', valor: 1000 }],
+    capag: { classe: 'b', valor: '120.000,00', ciencia: '20/11/2026' },
+    modalidades: [{ nome: 'Transação por capacidade de pagamento', entrada: '6%', prazo: '114 meses', desconto: 'até 65%' }, { nome: '' }] });
+  assert.strictEqual(r.itens.length, 3);
+  assert.deepStrictEqual(r.itens.map(i => i.situacao), ['inscrito', 'execucao', 'parcelado']);
+  assert.strictEqual(r.itens[0].valor, 12345.67);
+  assert.strictEqual(r.itens[0].competencia, '2023-05');
+  assert.ok(r.itens[1].descricao.includes('processo 5001234'));
+  assert.deepStrictEqual(r.capag, { classe: 'B', valor: 120000, ciencia: '2026-11-20' });
+  assert.strictEqual(r.modalidades.length, 1);
+  assert.strictEqual(r.erros.length, 0);
+});
+
+test('robô do Regularize: aponta resultado incompleto', () => {
+  const r = P.deRegularize('{"inscricoes":[{"numero":"1"}],"capag":{"classe":"X"}}');
+  assert.strictEqual(r.erros.length, 2);
+  assert.strictEqual(P.deRegularize({}).erros[0].includes('inscricoes'), true);
+});

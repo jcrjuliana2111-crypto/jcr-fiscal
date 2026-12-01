@@ -75,9 +75,11 @@ window.JCR_DEPARTAMENTOS = [
       { id: 'classificacao', nome: 'Classificação de produtos e serviços (CST, cClassTrib, NCM/NBS)', freq: 'Sob demanda' },
       { id: 'documentos-fiscais', nome: 'Notas fiscais com IBS/CBS (ano de teste 2026)', freq: 'Mensal' },
       { id: 'simples-opcao', nome: 'Simples Nacional: IBS/CBS no DAS ou por fora', freq: 'Prazo de opção' },
+      { id: 'planejamento', nome: 'Planejamento tributário (Simples × Presumido × Real)', freq: 'Anual' },
       { id: 'atualizacao-tabelas', nome: 'Atualização das tabelas oficiais da Receita', freq: 'Mensal' },
     ],
     ferramentas: [
+      { nome: 'Planejamento tributário', url: 'reforma/planejamento.html', desc: 'Compara Simples (IBS/CBS no DAS ou por fora), Lucro Presumido e Lucro Real com a Reforma, LC 224/2025 e a tributação de dividendos; sugere estratégias, salva por cliente e gera o relatório em PDF.', status: 'ativa' },
       { nome: 'Simulador e tabelas da Reforma', url: 'reforma/', desc: 'Simulação ano a ano (2026–2033) por cliente, salva no portal; consulta de cClassTrib, CST, NCM, NBS e itens da LC 116 com redução e fundamento legal.', status: 'ativa' },
       { nome: 'Calculadora oficial da Receita', url: 'reforma/#calc', desc: 'O programa oficial da Receita dentro do portal: calcula CBS, IBS e Imposto Seletivo item a item com a memória de cálculo, gera e valida o grupo IBS/CBS do XML (NF-e, NFC-e, CT-e).', status: 'ativa' },
       { nome: 'Classificação em lote pelos XMLs', url: 'reforma/#lote', desc: 'Envie os XMLs de saída do cliente (NF-e, NFC-e, NFS-e): o portal agrupa os itens, sugere CST e cClassTrib pelo NCM/NBS/LC 116, salva por cliente e exporta CSV para o emissor.', status: 'ativa' },
@@ -154,8 +156,10 @@ window.JCR_DEPARTAMENTOS = [
       { id: 'teses-jud', nome: 'Teses judiciais (com advogado parceiro)', freq: 'Sob demanda' },
       { id: 'planejamento', nome: 'Planejamento tributário / escolha de regime', freq: 'Anual' },
       { id: 'parcelamentos', nome: 'Parcelamentos e transações', freq: 'Sob demanda' },
+      { id: 'gestao-passivo', nome: 'Gestão de passivo (triagem, CAPAG, transação, proposta)', freq: 'Sob demanda' },
     ],
     ferramentas: [
+      { nome: 'Gestão de Passivo', url: 'passivo/', desc: 'Triagem no modelo Save, débitos por órgão (colar do Excel), CAPAG com prazo de revisão de 30 dias, estratégias (transação, transferência à PGFN), bloco para o advogado parceiro e proposta em dois contratos. Salva por cliente e gera o diagnóstico em PDF.', status: 'ativa' },
       { nome: 'Recuperação Tributária', url: 'hub/recuperacao_tributaria.html', desc: '12 teses ADM e JUD com manual de procedimentos.', status: 'ativa' },
       { nome: 'Analisador Multi-Teses', url: 'hub/jcr_analisador_multiteses.html', desc: 'Envio do SPED e análise de todas as teses.', status: 'ativa' },
       { nome: 'Exclusão PIS/COFINS da própria base', url: 'hub/analisador_pis_cofins_base.html', desc: 'Gross up reverso — RE 574.706/PR.', status: 'ativa' },
@@ -211,6 +215,7 @@ window.JCR_DEPARTAMENTOS = [
       { nome: 'Gerador de proposta comercial', url: 'comercial/', desc: 'Proposta em Word a partir do perfil do cliente e da tabela de preços (dentro da Entrada de clientes).', status: 'ativa' },
       { nome: 'Retorno automático de propostas', url: 'comercial/', desc: 'Quadro "Retornos de hoje" no funil com a mensagem pronta para WhatsApp/Gmail e e-mail diário pelo n8n (automacoes/n8n/alerta-comercial.json).', status: 'ativa' },
       { nome: 'Pesquisa de satisfação (NPS)', url: 'comercial/', desc: 'Link para o cliente dar nota de 0 a 10 sem login; NPS, respostas e alerta de nota baixa.', status: 'ativa' },
+      { nome: 'Kit de Prospecção', url: 'comercial/prospeccao.html', desc: 'Posts da semana na fila da Maju e mensagens por nicho (PGFN, Presumido/Real, transportadoras, escritórios, IR doença grave) com opção SAIR; copia ou abre no WhatsApp para você enviar uma a uma.', status: 'ativa' },
     ],
   },
   {
@@ -262,6 +267,7 @@ window.JCR_DEPARTAMENTOS = [
       { nome: 'Base de Conhecimento', url: 'hub/gclik_conhecimento.html', desc: 'Inventário de cursos, anotações e metas.', status: 'ativa' },
       { nome: 'Central de Materiais', url: 'hub/jcr-conhecimento-index.html', desc: 'Materiais e documentos do escritório.', status: 'ativa' },
       { nome: 'Legislação & Reforma', url: 'hub/legislacao_reforma.html', desc: 'Reforma IBS/CBS, teses STF/STJ e benefícios.', status: 'ativa' },
+      { nome: 'Estudo de Passivo e Oportunidades', url: 'passivo/biblioteca.html', desc: 'Caderno e mapa mental do Vivendo do Tributário + Save, correções conferidas em fonte oficial, modelos de petição e links oficiais.', status: 'ativa' },
     ],
   },
 ];

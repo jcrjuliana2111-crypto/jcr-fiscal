@@ -1,0 +1,194 @@
+/*
+ * Gestão de passivo tributário: triagem, diagnóstico, estratégias e proposta.
+ * Funções puras (sem tela), testadas em tests/passivo.test.js.
+ *
+ * Fontes conferidas em 01/12/2026 (gov.br):
+ *  - Revisão da CAPAG: PGFN, pelo Regularize, em até 30 dias da ciência; Portaria PGFN 6.757/2022,
+ *    arts. 30 a 33 (laudo técnico, BP, DRE e DFC dos 2 últimos exercícios e do corrente, bens, credores,
+ *    extratos, operações de crédito). https://www.gov.br/pt-br/servicos/pedir-revisao-de-capacidade-pagamento
+ *  - Classes A/B: negociação praticamente sem desconto; C/D: desconto e/ou prazo maior (não automático).
+ *  - Encaminhamento à PGFN: Decreto-Lei 147/1967, art. 22 (90 dias após findo o processo administrativo;
+ *    sanção só administrativa, para o servidor).
+ *  - Triagem: modelo da análise preliminar da Save (passivo abaixo de R$ 100 mil = sem viabilidade).
+ * Prescrição e decadência NUNCA são decididas aqui: o sistema só marca "para análise jurídica".
+ */
+(function (root) {
+  const ORGAOS = {
+    RFB: { nome: 'Receita Federal', esfera: 'federal' },
+    PGFN: { nome: 'PGFN (dívida ativa da União)', esfera: 'federal' },
+    SEFAZ: { nome: 'SEFAZ (não inscrito)', esfera: 'estadual' },
+    PGE: { nome: 'PGE (dívida ativa estadual)', esfera: 'estadual' },
+    MUN: { nome: 'Município', esfera: 'municipal' },
+    FGTS: { nome: 'FGTS', esfera: 'federal' },
+  };
+  const SITUACOES = {
+    devedor: 'Em aberto (sem parcelamento)',
+    inscrito: 'Inscrito em dívida ativa',
+    parcelado: 'Parcelado / transação ativa',
+    suspenso: 'Exigibilidade suspensa (recurso, liminar)',
+    execucao: 'Em execução fiscal',
+    protesto: 'Protestado',
+  };
+
+  const LIMITE_VIABILIDADE = 100000; // modelo Save
+  const PRAZO_CAPAG_DIAS = 30;
+  const ANOS_ALERTA = 5;
+
+  // Perguntas da triagem (modelo Save, adaptado). efeito: 'impede' | 'pendencia' | 'info'
+  const TRIAGEM = [
+    { id: 'sem_debitos', texto: 'Não há débitos federais, estaduais nem municipais', efeito: 'impede' },
+    { id: 'tudo_parcelado', texto: 'Todos os débitos já estão parcelados e em dia', efeito: 'impede' },
+    { id: 'sem_procuracao', texto: 'Sem procuração no e-CAC (ou sem poderes suficientes)', efeito: 'pendencia' },
+    { id: 'sem_acesso_estadual', texto: 'Sem acesso para apurar débitos estaduais', efeito: 'pendencia' },
+    { id: 'sem_acesso_municipal', texto: 'Sem acesso para apurar débitos municipais', efeito: 'pendencia' },
+    { id: 'omissao', texto: 'Há declarações omissas ou em atraso', efeito: 'pendencia' },
+    { id: 'edital_simples', texto: 'Há edital vigente que o contador do cliente pode aderir sozinho', efeito: 'info' },
+    { id: 'sem_entrada_rfb', texto: 'A Receita não exige entrada de 10% a 20% para parcelar', efeito: 'info' },
+    { id: 'sem_processos', texto: 'Não há passivo processual (execuções, ações)', efeito: 'info' },
+  ];
+
+  const arred = v => Math.round((+v || 0) * 100) / 100;
+  const dataISO = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  function addDias(iso, dias) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + dias); return dataISO(d); }
+  function diasEntre(aISO, bISO) { return Math.round((new Date(bISO + 'T12:00:00') - new Date(aISO + 'T12:00:00')) / 864e5); }
+
+  function totais(itens) {
+    const t = { total: 0, porOrgao: {}, porEsfera: { federal: 0, estadual: 0, municipal: 0 }, emAberto: 0 };
+    (itens || []).forEach(i => {
+      const v = +i.valor || 0;
+      t.total += v;
+      t.porOrgao[i.orgao] = arred((t.porOrgao[i.orgao] || 0) + v);
+      const esf = (ORGAOS[i.orgao] || {}).esfera;
+      if (esf) t.porEsfera[esf] = arred(t.porEsfera[esf] + v);
+      if (i.situacao !== 'parcelado' && i.situacao !== 'suspenso') t.emAberto += v;
+    });
+    t.total = arred(t.total); t.emAberto = arred(t.emAberto);
+    return t;
+  }
+
+  // resultado: 'viavel' | 'nao_viavel' | 'pendencia'
+  function triagem(respostas, itens) {
+    const r = respostas || {};
+    const tot = totais(itens);
+    const passivo = r.passivo_estimado != null && r.passivo_estimado !== '' ? +r.passivo_estimado : tot.total;
+    const motivos = [], pendencias = [], observacoes = [];
+    if (passivo < LIMITE_VIABILIDADE) motivos.push('Passivo abaixo de R$ 100.000,00');
+    TRIAGEM.forEach(q => {
+      if (!r[q.id]) return;
+      if (q.efeito === 'impede') motivos.push(q.texto);
+      else if (q.efeito === 'pendencia') pendencias.push(q.texto);
+      else observacoes.push(q.texto);
+    });
+    const resultado = motivos.length ? 'nao_viavel' : pendencias.length ? 'pendencia' : 'viavel';
+    return { resultado, passivo: arred(passivo), motivos, pendencias, observacoes };
+  }
+
+  // CAPAG: prazo de revisão e se vale pedir
+  function capag(c, hojeISO) {
+    const x = c || {};
+    const out = { classe: x.classe || '', prazo: null, diasRestantes: null, situacao: '', sugerirRevisao: false };
+    if (x.ciencia) {
+      out.prazo = addDias(x.ciencia, PRAZO_CAPAG_DIAS);
+      out.diasRestantes = diasEntre(hojeISO || dataISO(new Date()), out.prazo);
+    }
+    const alta = x.classe === 'A' || x.classe === 'B';
+    if (alta && out.prazo && out.diasRestantes >= 0) { out.sugerirRevisao = true; out.situacao = 'Dentro do prazo para pedir revisão'; }
+    else if (alta && out.prazo) out.situacao = 'Prazo de revisão vencido: aguardar nova ciência da CAPAG';
+    else if (alta) out.situacao = 'Informe a data de ciência para calcular o prazo de revisão';
+    else if (x.classe) out.situacao = 'Classe C ou D: já pode haver desconto na transação';
+    return out;
+  }
+
+  function idadeAnos(competencia, hojeISO) {
+    if (!/^\d{4}-\d{2}/.test(competencia || '')) return null;
+    const h = hojeISO || dataISO(new Date());
+    return (+h.slice(0, 4) - +competencia.slice(0, 4)) + (+h.slice(5, 7) - +competencia.slice(5, 7)) / 12;
+  }
+
+  // Estratégias e bloco jurídico a partir dos itens e da CAPAG
+  function estrategias(caso, hojeISO) {
+    const itens = caso.itens || [];
+    const adm = [], jud = [], alertas = [];
+    const soma = f => arred(itens.filter(f).reduce((s, i) => s + (+i.valor || 0), 0));
+    const brl = v => 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const rfbAberto = soma(i => i.orgao === 'RFB' && i.situacao === 'devedor');
+    if (rfbAberto > 0) adm.push(`Débitos na Receita sem inscrição (${brl(rfbAberto)}): simular a transação da PGFN e, se o desconto superar o encargo legal e o risco de protesto, pedir o encaminhamento à PGFN (DL 147/1967, art. 22).`);
+
+    const pgfn = soma(i => i.orgao === 'PGFN' && ['inscrito', 'execucao', 'protesto'].includes(i.situacao));
+    const cp = capag(caso.capag, hojeISO);
+    if (pgfn > 0) {
+      adm.push(`Dívida ativa da União (${brl(pgfn)}): comparar os editais de transação abertos no Regularize com a capacidade de caixa.`);
+      if (cp.sugerirRevisao) adm.push(`CAPAG ${cp.classe}: pedir revisão no Regularize até ${cp.prazo.split('-').reverse().join('/')}, com laudo técnico e demonstrações (Portaria PGFN 6.757/2022, arts. 30 a 33).`);
+      else if (!caso.capag || !caso.capag.classe) adm.push('Consultar a CAPAG no Regularize antes de escolher o edital.');
+    }
+    const est = soma(i => ['SEFAZ', 'PGE'].includes(i.orgao) && i.situacao !== 'parcelado' && i.situacao !== 'suspenso');
+    if (est > 0) adm.push(`Débitos estaduais (${brl(est)}): verificar programa de parcelamento ou transação vigente no estado (conferir edital oficial).`);
+    const mun = soma(i => i.orgao === 'MUN' && i.situacao !== 'parcelado' && i.situacao !== 'suspenso');
+    if (mun > 0) adm.push(`Débitos municipais (${brl(mun)}): verificar REFIS ou parcelamento do município (conferir edital oficial).`);
+    const fgts = soma(i => i.orgao === 'FGTS');
+    if (fgts > 0) adm.push(`FGTS (${brl(fgts)}): regularizar para liberar o CRF; parcelamento pela Caixa/FGTS Digital.`);
+    const parc = itens.filter(i => i.situacao === 'parcelado');
+    if (parc.length) adm.push('Parcelamentos ativos: conferir se a parcela cabe no caixa e se há edital melhor para migrar.');
+    if ((caso.triagem || {}).omissao) adm.push('Entregar as declarações omissas antes de negociar: sem isso, a transação e a CND ficam travadas.');
+
+    const exec = itens.filter(i => i.situacao === 'execucao');
+    if (exec.length) jud.push(`${exec.length} execução(ões) fiscal(is) (${brl(soma(i => i.situacao === 'execucao'))}): avaliar defesa, garantia e exceção de pré-executividade.`);
+    const prot = itens.filter(i => i.situacao === 'protesto');
+    if (prot.length) jud.push(`${prot.length} protesto(s): avaliar sustação e cancelamento.`);
+    const antigos = itens.filter(i => { const a = idadeAnos(i.competencia, hojeISO); return a != null && a >= ANOS_ALERTA; });
+    if (antigos.length) jud.push(`${antigos.length} débito(s) com competência de ${ANOS_ALERTA} anos ou mais: possível prescrição ou decadência, para análise jurídica.`);
+    const susp = itens.filter(i => i.situacao === 'suspenso');
+    if (susp.length) alertas.push(`${susp.length} débito(s) com exigibilidade suspensa: acompanhar o processo antes de incluir em acordo.`);
+
+    return { administrativo: adm, juridico: jud, alertas, capag: cp };
+  }
+
+  // Proposta em duas partes (dois contratos separados: JCR e escritório parceiro)
+  function proposta(caso, h, hojeISO) {
+    const e = estrategias(caso, hojeISO);
+    const x = h || {};
+    const tot = totais(caso.itens);
+    const exito = (pct) => arred(tot.emAberto * (+pct || 0) / 100);
+    return {
+      administrativo: {
+        contratada: 'JCR Consultoria e Serviços Tributários',
+        escopo: e.administrativo,
+        fixo: arred(x.adm_fixo), exito_pct: +x.adm_exito_pct || 0,
+        base_exito: 'economia obtida (desconto concedido sobre multas, juros e encargos)',
+      },
+      juridico: e.juridico.length ? {
+        contratada: x.parceiro || 'Escritório de advocacia parceiro',
+        escopo: e.juridico,
+        fixo: arred(x.jud_fixo), exito_pct: +x.jud_exito_pct || 0,
+        observacao: 'Contrato próprio, firmado diretamente entre o cliente e o escritório. A JCR não participa dos honorários advocatícios.',
+      } : null,
+      referencia_exito: exito(x.adm_exito_pct),
+      passivo_em_aberto: tot.emAberto,
+    };
+  }
+
+  // Colar do Excel: órgão, descrição, situação, competência (AAAA-MM ou MM/AAAA), valor
+  function lerColado(texto) {
+    const orgaoDe = s => { const u = String(s || '').toUpperCase();
+      if (u.includes('PGFN') || u.includes('DÍVIDA ATIVA DA UNI') || u.includes('DIVIDA ATIVA DA UNI')) return 'PGFN';
+      if (u.includes('PGE')) return 'PGE'; if (u.includes('SEFAZ') || u.includes('ICMS')) return 'SEFAZ';
+      if (u.includes('MUNIC') || u.includes('PREFEIT') || u.includes('ISS') || u.includes('IPTU')) return 'MUN';
+      if (u.includes('FGTS')) return 'FGTS'; return 'RFB'; };
+    const sitDe = s => { const u = String(s || '').toLowerCase();
+      if (u.includes('execu')) return 'execucao'; if (u.includes('protest')) return 'protesto';
+      if (u.includes('parcel') || u.includes('transa')) return 'parcelado'; if (u.includes('suspen')) return 'suspenso';
+      if (u.includes('inscri') || u.includes('ativa')) return 'inscrito'; return 'devedor'; };
+    const compDe = s => { const t = String(s || '').trim(); let m = t.match(/^(\d{1,2})\/(\d{4})$/); if (m) return `${m[2]}-${m[1].padStart(2, '0')}`;
+      m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (m) return `${m[3]}-${m[2].padStart(2, '0')}`;
+      m = t.match(/^(\d{4})-(\d{2})/); return m ? `${m[1]}-${m[2]}` : ''; };
+    const valDe = s => { const t = String(s || '').replace(/\s|R\$/g, ''); if (!t) return 0; return +(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t) || 0; };
+    return String(texto || '').split(/\r?\n/).map(l => l.split(/\t|;/)).filter(c => c.length >= 2 && c.some(x => x.trim()))
+      .filter(c => !/órg|orgao|órgão/i.test(c[0]))
+      .map(c => ({ orgao: orgaoDe(c[0]), descricao: (c[1] || '').trim(), situacao: sitDe(c[2]), competencia: compDe(c[3]), valor: valDe(c[4] != null ? c[4] : c[c.length - 1]) }));
+  }
+
+  const api = { ORGAOS, SITUACOES, TRIAGEM, LIMITE_VIABILIDADE, PRAZO_CAPAG_DIAS, totais, triagem, capag, estrategias, proposta, lerColado, addDias };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Passivo = api;
+})(typeof window !== 'undefined' ? window : globalThis);

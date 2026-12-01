@@ -65,13 +65,36 @@ async function trocarToken(cliente: string, params: Record<string, string>) {
   return t.access_token as string;
 }
 
-async function accessToken(cliente: string): Promise<string> {
+// O Conta Azul troca o refresh token a cada renovação: se duas chamadas renovam ao mesmo tempo
+// (a página pede contas e bancos juntas), a segunda recebe erro. Por isso: uma renovação por vez
+// neste servidor e, se mesmo assim falhar, relê a conexão e usa o token que a outra chamada gravou.
+const renovando = new Map<string, Promise<string>>();
+const tokenValido = (d: any) => d?.access_token && new Date(d.expires_at) > new Date();
+async function lerConexao(cliente: string) {
   const { data, error } = await db.from('conta_azul_conexoes').select('*').eq('cliente', cliente).maybeSingle();
   if (error) throw error;
+  return data;
+}
+async function accessToken(cliente: string): Promise<string> {
+  const data = await lerConexao(cliente);
   if (!data) throw new Error('Cliente não encontrado. Selecione ou cadastre o cliente.');
   if (!data.refresh_token) throw new Error('Conta Azul não conectado para este cliente. Clique em "Conectar Conta Azul".');
-  if (data.access_token && new Date(data.expires_at) > new Date()) return data.access_token;
-  return trocarToken(cliente, { grant_type: 'refresh_token', refresh_token: data.refresh_token });
+  if (tokenValido(data)) return data.access_token;
+  if (!renovando.has(cliente)) {
+    const p = (async () => {
+      try { return await trocarToken(cliente, { grant_type: 'refresh_token', refresh_token: data.refresh_token }); }
+      catch (e) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const d2 = await lerConexao(cliente);
+        if (tokenValido(d2)) return d2.access_token as string;               // outra chamada já renovou
+        if (d2?.refresh_token && d2.refresh_token !== data.refresh_token)     // refresh novo gravado: tenta com ele
+          return trocarToken(cliente, { grant_type: 'refresh_token', refresh_token: d2.refresh_token });
+        throw e;
+      } finally { renovando.delete(cliente); }
+    })();
+    renovando.set(cliente, p);
+  }
+  return renovando.get(cliente)!;
 }
 
 async function caRaw(cliente: string, path: string, init: RequestInit = {}) {

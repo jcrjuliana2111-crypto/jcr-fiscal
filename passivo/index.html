@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script src="../assets/jcr-guard.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Gestão de Passivo · Portal JCR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+<script src="passivo-core.js"></script>
+<style>
+:root{--bg:#0d0f14;--surface:#13161e;--surface2:#1a1e2a;--border:#2a2f42;--border2:#363d55;--text:#e8eaf2;--text2:#9aa1b8;--text3:#626a85;--accent:#fbbf24;--ok:#34d399;--warn:#fbbf24;--danger:#f87171}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;font-size:14px;min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+main{max-width:1240px;margin:0 auto;padding:24px 24px 90px}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:16px;justify-content:space-between}
+.head h1{font:800 22px Syne,sans-serif}.head p{color:var(--text2);font-size:13px;margin-top:2px}
+.btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#f59e0b,#4f8ef7);color:#fff;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.sec{background:var(--surface2);border:1px solid var(--border2);color:var(--text)}
+.btn.min{padding:5px 9px;font-size:12px}
+label{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:5px}
+input,select,textarea{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:9px;padding:8px 11px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.card h3{font:700 12px Syne,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);margin-bottom:10px}
+.g{display:grid;gap:10px}.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.help{font-size:11.5px;color:var(--text3);margin-top:4px;line-height:1.4}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--text);padding:6px 0;cursor:pointer}
+.chk input{width:auto;margin-top:3px}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);text-align:left;padding:8px 6px;border-bottom:1px solid var(--border)}
+td{padding:5px 6px;border-bottom:1px solid var(--border);vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td input,td select{padding:6px 8px}
+.tbl{overflow-x:auto}
+.badge{display:inline-block;padding:4px 10px;border-radius:99px;font-weight:700;font-size:12px}
+.b-ok{background:rgba(52,211,153,.15);color:var(--ok)}.b-warn{background:rgba(251,191,36,.15);color:var(--warn)}.b-bad{background:rgba(248,113,113,.15);color:var(--danger)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.kpi{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font-size:18px;font-variant-numeric:tabular-nums}.kpi span{font-size:11.5px;color:var(--text3)}
+ul.l{padding-left:18px;line-height:1.6}
+.aviso{padding:10px 12px;border-radius:10px;background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.25);font-size:12.5px;color:var(--text2);line-height:1.5;margin-bottom:12px}
+.aviso b{color:var(--warn)}
+.toast{position:fixed;right:18px;bottom:18px;z-index:99;background:#222739;border:1px solid var(--border2);border-left:4px solid var(--ok);padding:11px 16px;border-radius:10px;max-width:380px}
+.toast.err{border-left-color:var(--danger)}
+#rel-cab{display:none}
+@media (max-width:860px){main{padding:16px 16px 90px}.g2,.g3,.g4,.kpis{grid-template-columns:1fr}}
+@media print{
+  body,html{background:#fff;color:#000;font-size:11.5px}
+  .no-print,#jcr-portal-pill{display:none!important}
+  .card,.kpi{border:1px solid #ccc;background:#fff;break-inside:avoid}
+  th{color:#333}td{border-color:#ddd}
+  #rel-cab{display:flex!important;align-items:center;gap:14px;border-bottom:3px solid var(--cor,#212839);padding-bottom:10px;margin-bottom:14px}
+  #rel-cab img{max-height:56px}
+  .aviso{background:#fff8e1;color:#333}
+}
+</style>
+</head>
+<body>
+<main>
+  <div id="rel-cab"></div>
+  <div class="head no-print">
+    <div><h1>🧭 Gestão de Passivo Tributário</h1>
+    <p>Triagem (modelo Save) → diagnóstico por órgão → CAPAG → estratégias → proposta em dois contratos (JCR e escritório parceiro).</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn sec" href="biblioteca.html">📚 Estudo e modelos</a>
+      <button class="btn sec" onclick="novo()">Novo</button>
+      <button class="btn sec" onclick="salvar()">Salvar</button>
+      <button class="btn" onclick="window.print()">Diagnóstico PDF</button>
+    </div>
+  </div>
+
+  <div class="card no-print">
+    <h3>Cliente</h3>
+    <div class="g g3">
+      <div><label>Caso salvo</label><select id="sel-caso" onchange="abrir(this.value)"><option value="">— novo —</option></select></div>
+      <div><label>Cliente (Gestão Fiscal)</label><input id="f-cliente" list="dl-cli" placeholder="Nome ou CNPJ" oninput="escolherCliente(this.value)"><datalist id="dl-cli"></datalist><div class="help">Prospect que ainda não é cliente: digite o nome livremente.</div></div>
+      <div><label>Nome do caso</label><input id="f-nome" placeholder="Ex.: Diagnóstico de passivo 12/2026"></div>
+    </div>
+  </div>
+
+  <div class="card no-print">
+    <h3>1. Triagem</h3>
+    <div class="g g2">
+      <div><div id="triagem"></div></div>
+      <div><label>Passivo estimado (R$)</label><input id="f-estimado" inputmode="decimal" placeholder="Deixe vazio para usar a soma dos débitos"><div class="help">Abaixo de R$ 100 mil o modelo considera sem viabilidade para um diagnóstico completo.</div></div>
+    </div>
+  </div>
+
+  <div class="card no-print">
+    <h3>2. Débitos (relatório de situação fiscal, Regularize, SEFAZ, prefeitura)</h3>
+    <div class="tbl"><table>
+      <thead><tr><th>Órgão</th><th>Descrição / tributo</th><th>Situação</th><th>Competência</th><th class="n">Valor (R$)</th><th></th></tr></thead>
+      <tbody id="itens"></tbody>
+    </table></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn sec min" onclick="addItem()">+ Débito</button>
+      <button class="btn sec min" onclick="$('colar').style.display=$('colar').style.display==='none'?'block':'none'">Colar do Excel</button>
+    </div>
+    <div id="colar" style="display:none;margin-top:10px">
+      <textarea id="f-colar" rows="5" placeholder="Órgão · Descrição · Situação · Competência · Valor (colunas separadas por TAB ou ;)"></textarea>
+      <button class="btn min" style="margin-top:6px" onclick="colar()">Importar linhas</button>
+    </div>
+  </div>
+
+  <div class="card no-print">
+    <h3>3. CAPAG (Regularize)</h3>
+    <div class="g g3">
+      <div><label>Classe</label><select id="c-classe"><option value="">—</option><option>A</option><option>B</option><option>C</option><option>D</option></select></div>
+      <div><label>Capacidade de pagamento (R$)</label><input id="c-valor" inputmode="decimal"></div>
+      <div><label>Data de ciência</label><input id="c-ciencia" type="date"><div class="help">Revisão na PGFN em até 30 dias da ciência (Portaria PGFN 6.757/2022, arts. 30 a 33).</div></div>
+    </div>
+  </div>
+
+  <div class="card no-print">
+    <h3>4. Honorários da proposta</h3>
+    <div class="g g4">
+      <div><label>JCR · fixo (R$)</label><input id="h-adm_fixo" inputmode="decimal"></div>
+      <div><label>JCR · êxito (% da economia)</label><input id="h-adm_exito_pct" inputmode="decimal"></div>
+      <div><label>Escritório parceiro</label><input id="h-parceiro" placeholder="Nome do escritório"></div>
+      <div><label>Parceiro · fixo (R$) / êxito (%)</label><div style="display:flex;gap:6px"><input id="h-jud_fixo" inputmode="decimal" placeholder="fixo"><input id="h-jud_exito_pct" inputmode="decimal" placeholder="%"></div></div>
+    </div>
+    <p class="help">Dois contratos separados: o escritório contrata e cobra diretamente o cliente. Não há divisão de honorários advocatícios com a JCR.</p>
+  </div>
+
+  <div id="res"></div>
+  <p class="help" style="margin-top:14px">Apoio à decisão. Prescrição, decadência, defesas em execução e protesto são sempre analisados pelo advogado parceiro. Confira editais, prazos e percentuais em fonte oficial (Regularize, Receita, SEFAZ, prefeitura) antes de entregar ao cliente.</p>
+</main>
+
+<script>
+const SUPABASE_URL = 'https://onecnoicxqjhgolqncjj.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_paOFHdYEcMr7MZdOFx16Lw_sXt0n0-9';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const P = window.Passivo;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const num = v => { const s = String(v ?? '').trim().replace(/\s|R\$|%/g, ''); if (!s) return 0; return +(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s) || 0; };
+const dbr = iso => iso ? iso.split('-').reverse().join('/') : '';
+function toast(m, e) { const t = document.createElement('div'); t.className = 'toast' + (e ? ' err' : ''); t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), e ? 6000 : 3000); }
+
+const vazio = () => ({ id: null, cliente_id: null, cliente_nome: '', nome: '', triagem: {}, itens: [], capag: {}, honorarios: {} });
+let S = vazio(), CLIENTES = [], CASOS = [], CFG = {};
+const H_CAMPOS = ['adm_fixo', 'adm_exito_pct', 'parceiro', 'jud_fixo', 'jud_exito_pct'];
+
+function desenharTriagem() {
+  $('triagem').innerHTML = P.TRIAGEM.map(q => `<label class="chk"><input type="checkbox" data-t="${q.id}" ${S.triagem[q.id] ? 'checked' : ''}> ${esc(q.texto)}</label>`).join('');
+  $('triagem').querySelectorAll('[data-t]').forEach(el => el.addEventListener('change', () => { S.triagem[el.dataset.t] = el.checked; calcular(); }));
+}
+
+function desenharItens() {
+  const opt = (obj, v) => Object.entries(obj).map(([k, o]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(typeof o === 'string' ? o : o.nome)}</option>`).join('');
+  $('itens').innerHTML = S.itens.map((i, n) => `<tr>
+    <td><select data-i="${n}" data-k="orgao">${opt(P.ORGAOS, i.orgao)}</select></td>
+    <td><input data-i="${n}" data-k="descricao" value="${esc(i.descricao)}"></td>
+    <td><select data-i="${n}" data-k="situacao">${opt(P.SITUACOES, i.situacao)}</select></td>
+    <td><input data-i="${n}" data-k="competencia" type="month" value="${esc(i.competencia)}"></td>
+    <td class="n"><input data-i="${n}" data-k="valor" inputmode="decimal" value="${i.valor ? String(i.valor).replace('.', ',') : ''}" style="text-align:right"></td>
+    <td><button class="btn sec min" onclick="S.itens.splice(${n},1);desenharItens();calcular()">✕</button></td></tr>`).join('')
+    || '<tr><td colspan="6" class="help">Nenhum débito. Use "+ Débito" ou "Colar do Excel".</td></tr>';
+  $('itens').querySelectorAll('[data-k]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+    const i = S.itens[+el.dataset.i], k = el.dataset.k; i[k] = k === 'valor' ? num(el.value) : el.value; calcular();
+  }));
+}
+function addItem() { S.itens.push({ orgao: 'RFB', descricao: '', situacao: 'devedor', competencia: '', valor: 0 }); desenharItens(); calcular(); }
+function colar() { const r = P.lerColado($('f-colar').value); if (!r.length) return toast('Nenhuma linha reconhecida.', true); S.itens.push(...r); $('f-colar').value = ''; desenharItens(); calcular(); toast(r.length + ' débito(s) importado(s). Confira órgão e situação.'); }
+
+function lerForm() {
+  S.triagem.passivo_estimado = $('f-estimado').value.trim() ? num($('f-estimado').value) : '';
+  S.capag = { classe: $('c-classe').value, valor: num($('c-valor').value), ciencia: $('c-ciencia').value };
+  H_CAMPOS.forEach(k => { const v = $('h-' + k).value; S.honorarios[k] = k === 'parceiro' ? v : num(v); });
+}
+
+function calcular() {
+  lerForm();
+  const hoje = new Date().toISOString().slice(0, 10);
+  const tri = P.triagem(S.triagem, S.itens), tot = P.totais(S.itens), est = P.estrategias(S, hoje), pr = P.proposta(S, S.honorarios, hoje);
+  S.resultado = { triagem: tri.resultado, total: tot.total, emAberto: tot.emAberto };
+  const bTri = { viavel: ['b-ok', 'Viável para diagnóstico completo'], pendencia: ['b-warn', 'Pendência de acesso ou declarações'], nao_viavel: ['b-bad', 'Sem viabilidade no momento'] }[tri.resultado];
+  const cp = est.capag;
+  const linhasOrg = Object.entries(tot.porOrgao).map(([o, v]) => `<tr><td>${esc(P.ORGAOS[o].nome)}</td><td class="n">${brl(v)}</td></tr>`).join('');
+  const lista = a => a.length ? `<ul class="l">${a.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : '<p class="help">Nada identificado com os dados informados.</p>';
+  const hon = (f, p) => [f ? 'Fixo ' + brl(f) : '', p ? `êxito de ${String(p).replace('.', ',')}% da economia` : ''].filter(Boolean).join(' + ') || 'a definir';
+  $('res').innerHTML = `
+  <div class="card">
+    <h3>Diagnóstico${S.cliente_nome ? ' · ' + esc(S.cliente_nome) : ''}</h3>
+    <div class="kpis">
+      <div class="kpi"><b>${brl(tot.total)}</b><span>Passivo total informado</span></div>
+      <div class="kpi"><b>${brl(tot.emAberto)}</b><span>Em aberto (sem parcelamento ou suspensão)</span></div>
+      <div class="kpi"><b>${brl(tot.porEsfera.federal)}</b><span>Federal</span></div>
+      <div class="kpi"><b>${brl(tot.porEsfera.estadual + tot.porEsfera.municipal)}</b><span>Estadual + municipal</span></div>
+    </div>
+    <p style="margin-bottom:8px"><span class="badge ${bTri[0]}">${bTri[1]}</span></p>
+    ${tri.motivos.length ? `<p class="help">Motivos: ${esc(tri.motivos.join('; '))}.</p>` : ''}
+    ${tri.pendencias.length ? `<p class="help">Pendências: ${esc(tri.pendencias.join('; '))}.</p>` : ''}
+    ${tri.observacoes.length ? `<p class="help">Observações: ${esc(tri.observacoes.join('; '))}.</p>` : ''}
+    ${linhasOrg ? `<div class="tbl" style="margin-top:10px"><table><thead><tr><th>Órgão</th><th class="n">Valor</th></tr></thead><tbody>${linhasOrg}</tbody></table></div>` : ''}
+  </div>
+  ${cp.classe ? `<div class="card"><h3>CAPAG</h3><p>Classe <b>${esc(cp.classe)}</b>${S.capag.valor ? ' · capacidade ' + brl(S.capag.valor) : ''}${cp.prazo ? ` · prazo de revisão até <b>${dbr(cp.prazo)}</b> (${cp.diasRestantes >= 0 ? cp.diasRestantes + ' dia(s)' : 'vencido'})` : ''}</p><p class="help">${esc(cp.situacao)}</p></div>` : ''}
+  <div class="card"><h3>Estratégias administrativas (JCR)</h3>${lista(est.administrativo)}</div>
+  <div class="card"><h3>Para análise jurídica (escritório parceiro)</h3>${lista(est.juridico)}${est.alertas.length ? `<div class="aviso" style="margin-top:8px">${est.alertas.map(esc).join('<br>')}</div>` : ''}</div>
+  <div class="card"><h3>Proposta</h3>
+    <p><b>Contrato 1 · ${esc(pr.administrativo.contratada)}</b> — ${hon(pr.administrativo.fixo, pr.administrativo.exito_pct)}.</p>
+    <p class="help">Êxito calculado sobre a ${esc(pr.administrativo.base_exito)}.</p>
+    ${pr.juridico ? `<p style="margin-top:8px"><b>Contrato 2 · ${esc(pr.juridico.contratada)}</b> — ${hon(pr.juridico.fixo, pr.juridico.exito_pct)}.</p><p class="help">${esc(pr.juridico.observacao)}</p>` : '<p class="help" style="margin-top:8px">Sem tema jurídico identificado: só o contrato da JCR.</p>'}
+  </div>`;
+  cabecalho();
+}
+
+function cabecalho() {
+  const f = (CFG.escritorio && CFG.escritorio.ficha) || {}, nome = (CFG.escritorio && CFG.escritorio.nome) || 'JCR Consultoria e Serviços Tributários';
+  document.documentElement.style.setProperty('--cor', f.cor || '#212839');
+  $('rel-cab').innerHTML = `${f.logo ? `<img src="${f.logo}" alt="Logo">` : ''}<div><b style="font-size:15px">Diagnóstico de Passivo Tributário</b><br>${esc(S.cliente_nome || '')}<br><span style="color:#555">${esc(nome)} · ${new Date().toLocaleDateString('pt-BR')}</span></div>`;
+}
+
+function escolherCliente(v) {
+  const c = CLIENTES.find(x => `${x.razao_social} · ${x.cnpj || ''}` === v);
+  if (c) { S.cliente_id = c.id; S.cliente_nome = c.razao_social; } else { S.cliente_id = null; S.cliente_nome = v.trim(); }
+  calcular();
+}
+
+async function carregar() {
+  const [c, p, cfg] = await Promise.all([
+    sb.from('gclik_clientes').select('id,razao_social,cnpj').order('razao_social').limit(5000),
+    sb.from('rt_simulacoes').select('id,nome,cliente_id,cliente_nome,dados,updated_at').eq('dados->>tipo', 'passivo').order('updated_at', { ascending: false }).limit(1000),
+    sb.from('com_config').select('escritorio').maybeSingle(),
+  ]);
+  CLIENTES = c.data || []; CASOS = p.data || []; CFG = (cfg && cfg.data) || {};
+  if (p.error) toast('Casos: ' + p.error.message, true);
+  $('dl-cli').innerHTML = CLIENTES.map(x => `<option value="${esc(x.razao_social + ' · ' + (x.cnpj || ''))}">`).join('');
+  $('sel-caso').innerHTML = '<option value="">— novo —</option>' + CASOS.map(x => `<option value="${x.id}" ${x.id === S.id ? 'selected' : ''}>${esc((x.cliente_nome || 'Sem cliente') + ' · ' + x.nome)}</option>`).join('');
+}
+
+function preencher() {
+  $('f-nome').value = S.nome || ''; $('f-cliente').value = S.cliente_nome || '';
+  $('f-estimado').value = S.triagem.passivo_estimado ? String(S.triagem.passivo_estimado).replace('.', ',') : '';
+  $('c-classe').value = S.capag.classe || ''; $('c-valor').value = S.capag.valor ? String(S.capag.valor).replace('.', ',') : ''; $('c-ciencia').value = S.capag.ciencia || '';
+  H_CAMPOS.forEach(k => { const v = S.honorarios[k]; $('h-' + k).value = v ? String(v).replace('.', ',') : ''; });
+  desenharTriagem(); desenharItens(); calcular();
+}
+function abrir(id) {
+  const x = CASOS.find(c => c.id === id); if (!x) return novo();
+  const d = x.dados || {};
+  S = { id: x.id, cliente_id: x.cliente_id, cliente_nome: x.cliente_nome || '', nome: x.nome, triagem: d.triagem || {}, itens: d.itens || [], capag: d.capag || {}, honorarios: d.honorarios || {} };
+  preencher();
+}
+function novo() { S = vazio(); $('sel-caso').value = ''; preencher(); }
+
+async function salvar() {
+  lerForm();
+  S.nome = $('f-nome').value.trim() || 'Diagnóstico de passivo ' + new Date().toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' });
+  const linha = { nome: S.nome, cliente_id: S.cliente_id || null, cliente_nome: S.cliente_nome || null,
+    dados: { tipo: 'passivo', triagem: S.triagem, itens: S.itens, capag: S.capag, honorarios: S.honorarios, resultado: S.resultado || null }, updated_at: new Date().toISOString() };
+  const r = S.id ? await sb.from('rt_simulacoes').update(linha).eq('id', S.id).select().single() : await sb.from('rt_simulacoes').insert(linha).select().single();
+  if (r.error) return toast('Não salvou: ' + r.error.message, true);
+  S.id = r.data.id; await carregar(); toast('Caso salvo.');
+}
+
+['f-estimado', 'c-classe', 'c-valor', 'c-ciencia', ...H_CAMPOS.map(k => 'h-' + k)].forEach(id => $(id).addEventListener('input', calcular));
+$('c-classe').addEventListener('change', calcular);
+preencher(); carregar().catch(e => toast(e.message, true));
+</script>
+</body>
+</html>

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script src="../assets/jcr-guard.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Planejamento Tributário · Portal JCR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+<script src="reforma-core.js"></script>
+<script src="planejamento-core.js"></script>
+<style>
+:root{--bg:#0d0f14;--surface:#13161e;--surface2:#1a1e2a;--border:#2a2f42;--border2:#363d55;--text:#e8eaf2;--text2:#9aa1b8;--text3:#626a85;--accent:#2dd4bf;--ok:#34d399;--warn:#fbbf24;--danger:#f87171}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;font-size:14px;min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+main{max-width:1240px;margin:0 auto;padding:24px 24px 90px}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:16px;justify-content:space-between}
+.head h1{font:800 22px Syne,sans-serif}.head p{color:var(--text2);font-size:13px;margin-top:2px}
+.btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#14b8a6,#4f8ef7);color:#fff;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.sec{background:var(--surface2);border:1px solid var(--border2);color:var(--text)}
+label{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:5px}
+input,select{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:9px;padding:8px 11px;outline:none}
+input:focus,select:focus{border-color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.card h3{font:700 12px Syne,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);margin-bottom:10px}
+.g{display:grid;gap:10px}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.help{font-size:11.5px;color:var(--text3);margin-top:4px;line-height:1.4}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);text-align:right;padding:8px 10px;border-bottom:1px solid var(--border)}
+th:first-child,td:first-child{text-align:left}
+td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.melhor,th.melhor{background:color-mix(in srgb,var(--ok) 14%,transparent)}
+tr.tot td{font-weight:800}
+.tbl{overflow-x:auto}
+.aviso{padding:10px 12px;border-radius:10px;background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.25);font-size:12.5px;color:var(--text2);line-height:1.5;margin-bottom:12px}
+.aviso b{color:var(--warn)}
+ul.estr{padding-left:18px;line-height:1.6}
+.toast{position:fixed;right:18px;bottom:18px;z-index:99;background:#222739;border:1px solid var(--border2);border-left:4px solid var(--ok);padding:11px 16px;border-radius:10px;max-width:380px}
+.toast.err{border-left-color:var(--danger)}
+#rel-cab{display:none}
+@media (max-width:860px){main{padding:16px 16px 90px}.g3,.g4{grid-template-columns:1fr}}
+@media print{
+  body,html{background:#fff;color:#000;font-size:11.5px}
+  .no-print,#jcr-portal-pill{display:none!important}
+  .card{border:1px solid #ccc;background:#fff;break-inside:avoid}
+  th{color:#333}td{border-color:#ddd}
+  td.melhor,th.melhor{background:#e6f7ee}
+  #rel-cab{display:flex!important;align-items:center;gap:14px;border-bottom:3px solid var(--cor,#212839);padding-bottom:10px;margin-bottom:14px}
+  #rel-cab img{max-height:56px}
+  .aviso{background:#fff8e1;color:#333}
+}
+</style>
+</head>
+<body>
+<main>
+  <div id="rel-cab"></div>
+  <div class="head no-print">
+    <div><h1>📊 Planejamento Tributário</h1>
+    <p>Simples (IBS/CBS no DAS ou por fora) × Lucro Presumido × Lucro Real, com IBS/CBS da Reforma e estratégias para reduzir a carga.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn sec" href="./">⚖️ Reforma</a>
+      <button class="btn sec" onclick="novo()">Novo</button>
+      <button class="btn sec" onclick="salvar()">Salvar</button>
+      <button class="btn" onclick="window.print()">Relatório PDF</button>
+    </div>
+  </div>
+
+  <div class="card no-print">
+    <h3>Cliente</h3>
+    <div class="g g3">
+      <div><label>Planejamento salvo</label><select id="sel-plan" onchange="abrir(this.value)"><option value="">— novo —</option></select></div>
+      <div><label>Cliente (Gestão Fiscal)</label><input id="f-cliente" list="dl-cli" placeholder="Nome ou CNPJ" oninput="escolherCliente(this.value)"><datalist id="dl-cli"></datalist></div>
+      <div><label>Nome do planejamento</label><input id="f-nome" placeholder="Ex.: Planejamento 2027"></div>
+    </div>
+  </div>
+
+  <div class="card no-print">
+    <h3>Dados dos últimos 12 meses (valores anuais em R$)</h3>
+    <div class="g g4" id="campos"></div>
+  </div>
+
+  <div class="card no-print">
+    <h3>Premissas</h3>
+    <div class="g g4">
+      <div><label>Ano simulado</label><select id="p-ano"><option>2027</option><option>2028</option></select></div>
+      <div><label>CBS de referência (%)</label><input id="p-cbs" value="8,8"><div class="help">Estimativa até o Senado fixar. Em 2027 o sistema usa referência − 0,1 e IBS de 0,1%.</div></div>
+      <div><label>IBS de referência (%)</label><input id="p-ibs" value="17,7"><div class="help">Só entra a partir de 2029.</div></div>
+      <div><label>Aplicar LC 224/2025 no Presumido</label><select id="p-lc224"><option value="1">Sim</option><option value="0">Não (liminar própria)</option></select></div>
+    </div>
+  </div>
+
+  <div id="res"></div>
+  <p class="help" style="margin-top:14px">Estimativa anual para apoio à decisão. Não considera split payment, regimes específicos, créditos presumidos, ressarcimento nem fluxo de caixa. Prazo de desistência do IBS/CBS por fora no Simples para 2027: 03/11 a 20/12/2026 (Resolução CGSN 194/2026). Confira alíquotas e prazos em fonte oficial antes de entregar ao cliente.</p>
+</main>
+
+<script>
+const SUPABASE_URL = 'https://onecnoicxqjhgolqncjj.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_paOFHdYEcMr7MZdOFx16Lw_sXt0n0-9';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const P = window.Planejamento;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+const num = v => { const s = String(v ?? '').trim().replace(/\s|R\$|%/g, ''); if (!s) return 0; return +(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s) || 0; };
+function toast(m, e) { const t = document.createElement('div'); t.className = 'toast' + (e ? ' err' : ''); t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), e ? 6000 : 3000); }
+
+const CAMPOS = [
+  ['receita', 'Receita bruta', 'R$'],
+  ['atividade', 'Atividade (presunção no Presumido)', 'ativ'],
+  ['anexo', 'Anexo do Simples', 'anexo'],
+  ['das_12m', 'DAS pago (total)', 'R$', 'Extratos do PGDAS-D. Deixe zero se a empresa não é do Simples.'],
+  ['pis_cofins_das', 'PIS + Cofins dentro do DAS', 'R$', 'Vira CBS no DAS a partir de 2027.'],
+  ['b2b_pct', '% vendido a empresas do regime regular', '%', 'Clientes que aproveitam crédito.'],
+  ['exportacao_pct', '% de exportação', '%'],
+  ['compras_regular', 'Compras de fornecedores do regime regular', 'R$', 'Mercadorias, insumos e serviços com crédito.'],
+  ['compras_simples', 'Compras de fornecedores do Simples', 'R$'],
+  ['credito_simples_pct', 'Crédito sobre compras do Simples (%)', '%'],
+  ['outras_despesas', 'Outras despesas (aluguel, energia etc.)', 'R$'],
+  ['icms_iss_pct', 'ICMS/ISS efetivo fora do Simples (% da receita)', '%'],
+  ['folha', 'Folha de salários', 'R$'],
+  ['encargos_pct', 'Encargos da folha fora do Simples (%)', '%', 'INSS patronal + RAT + terceiros.'],
+  ['prolabore', 'Pró-labore dos sócios', 'R$'],
+  ['socios', 'Número de sócios', 'n'],
+  ['reducao_pct', 'Redução de CBS/IBS da atividade (%)', '%', 'Ex.: saúde, educação (cClassTrib).'],
+  ['st_monofasico_pct', '% da receita com ICMS-ST ou monofásico', '%'],
+  ['patrimonio_liquido', 'Patrimônio líquido (para JCP)', 'R$'],
+  ['tjlp_pct', 'TJLP do ano (%)', '%'],
+];
+const PADRAO = { atividade: 'comercio', anexo: 'I', encargos_pct: 28.8, socios: 1 };
+let S = { id: null, cliente_id: null, cliente_nome: '', nome: '', dados: { ...PADRAO } }, CLIENTES = [], PLANS = [], CFG = {};
+
+function campos() {
+  const d = S.dados;
+  $('campos').innerHTML = CAMPOS.map(([k, l, t, h]) => {
+    let inp;
+    if (t === 'ativ') inp = `<select data-k="${k}">${Object.entries(P.ATIVIDADES).map(([id, a]) => `<option value="${id}" ${d[k] === id ? 'selected' : ''}>${esc(a.nome)} (${String(a.irpj).replace('.', ',')}% / ${a.csll}%)</option>`).join('')}</select>`;
+    else if (t === 'anexo') inp = `<select data-k="${k}">${['I', 'II', 'III', 'IV', 'V'].map(a => `<option ${d[k] === a ? 'selected' : ''}>${a}</option>`).join('')}</select>`;
+    else inp = `<input data-k="${k}" value="${d[k] != null ? String(d[k]).replace('.', ',') : ''}" inputmode="decimal">`;
+    return `<div><label>${esc(l)}${t === 'R$' ? ' (R$)' : ''}</label>${inp}${h ? `<div class="help">${esc(h)}</div>` : ''}</div>`;
+  }).join('');
+  $('campos').querySelectorAll('[data-k]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+    const k = el.dataset.k; S.dados[k] = ['atividade', 'anexo'].includes(k) ? el.value : num(el.value); calcular();
+  }));
+}
+
+function premissas() { return { ano: +$('p-ano').value, ref: { cbs: num($('p-cbs').value), ibs_uf: num($('p-ibs').value), ibs_mun: 0 }, lc224: $('p-lc224').value === '1' }; }
+
+function calcular() {
+  const d = S.dados;
+  if (!d.receita) { $('res').innerHTML = '<div class="card">Preencha a receita bruta para ver o comparativo.</div>'; return; }
+  const c = P.comparar(d, premissas());
+  S.resultado = { melhor: c.melhor, ano: c.ano };
+  const cols = c.regimes;
+  const linha = (rot, f, cls = '') => `<tr class="${cls}"><td>${rot}</td>${cols.map(r => `<td class="${r.regime === c.melhor ? 'melhor' : ''}">${f(r)}</td>`).join('')}</tr>`;
+  $('res').innerHTML = `
+  <div class="card">
+    <h3>Comparativo ${c.ano}${S.cliente_nome ? ' · ' + esc(S.cliente_nome) : ''}</h3>
+    <div class="aviso"><b>IBS/CBS ${c.ano}:</b> CBS ${String(c.aliquotas.cbs).replace('.', ',')}% + IBS ${String(c.aliquotas.ibs).replace('.', ',')}%. ${esc(c.aliquotas.regras.nota)}</div>
+    <div class="tbl"><table>
+      <thead><tr><th>R$ por ano</th>${cols.map(r => `<th class="${r.regime === c.melhor ? 'melhor' : ''}">${esc(r.regime)}</th>`).join('')}</tr></thead>
+      <tbody>
+        ${linha('DAS', r => r.das ? brl(r.das) : '—')}
+        ${linha('CBS/IBS por fora + ICMS/ISS', r => brl(r.sobre_receita))}
+        ${linha('IRPJ', r => brl(r.irpj))}
+        ${linha('CSLL', r => brl(r.csll))}
+        ${linha('Encargos de folha e pró-labore', r => brl(r.encargos))}
+        ${linha('Total de tributos', r => brl(r.total), 'tot')}
+        ${linha('Carga sobre a receita', r => String(r.carga_pct).replace('.', ',') + '%')}
+        ${linha('Crédito que os clientes empresas aproveitam', r => brl(r.credito_cliente))}
+        ${linha('Lucro líquido estimado', r => brl(r.lucro_liquido))}
+        ${linha('IRRF sobre dividendos (Lei 15.270)', r => r.dividendos.retem ? brl(r.dividendos.irrf) : 'não retém')}
+      </tbody></table></div>
+    <p class="help">Menor carga em verde. Lucro Real calculado sobre receita menos compras, despesas, folha e tributos informados.</p>
+  </div>
+  <div class="card"><h3>Estratégias para reduzir a carga</h3><ul class="estr">${c.estrategias.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>`;
+  cabecalho();
+}
+
+function cabecalho() {
+  const f = (CFG.escritorio && CFG.escritorio.ficha) || {}, nome = (CFG.escritorio && CFG.escritorio.nome) || 'JCR Consultoria e Serviços Tributários';
+  document.documentElement.style.setProperty('--cor', f.cor || '#212839');
+  $('rel-cab').innerHTML = `${f.logo ? `<img src="${f.logo}" alt="Logo">` : ''}<div><b style="font-size:15px">Planejamento Tributário ${S.resultado ? S.resultado.ano : ''}</b><br>${esc(S.cliente_nome || '')}<br><span style="color:#555">${esc(nome)} · ${new Date().toLocaleDateString('pt-BR')}</span></div>`;
+}
+
+function escolherCliente(v) {
+  const c = CLIENTES.find(x => `${x.razao_social} · ${x.cnpj || ''}` === v);
+  if (c) { S.cliente_id = c.id; S.cliente_nome = c.razao_social; calcular(); }
+}
+
+async function carregar() {
+  const [c, p, cfg] = await Promise.all([
+    sb.from('gclik_clientes').select('id,razao_social,cnpj').order('razao_social').limit(5000),
+    sb.from('rt_simulacoes').select('id,nome,cliente_id,cliente_nome,dados,updated_at').eq('dados->>tipo', 'planejamento').order('updated_at', { ascending: false }).limit(1000),
+    sb.from('com_config').select('escritorio').maybeSingle(),
+  ]);
+  CLIENTES = c.data || []; PLANS = p.data || []; CFG = (cfg && cfg.data) || {};
+  if (p.error) toast('Planejamentos: ' + p.error.message, true);
+  $('dl-cli').innerHTML = CLIENTES.map(x => `<option value="${esc(x.razao_social + ' · ' + (x.cnpj || ''))}">`).join('');
+  $('sel-plan').innerHTML = '<option value="">— novo —</option>' + PLANS.map(x => `<option value="${x.id}" ${x.id === S.id ? 'selected' : ''}>${esc((x.cliente_nome || 'Sem cliente') + ' · ' + x.nome)}</option>`).join('');
+}
+
+function abrir(id) {
+  const x = PLANS.find(p => p.id === id);
+  if (!x) return novo();
+  S = { id: x.id, cliente_id: x.cliente_id, cliente_nome: x.cliente_nome || '', nome: x.nome, dados: { ...PADRAO, ...(x.dados.entrada || {}) } };
+  const pr = x.dados.premissas || {};
+  if (pr.ano) $('p-ano').value = pr.ano;
+  if (pr.ref) { $('p-cbs').value = String(pr.ref.cbs).replace('.', ','); $('p-ibs').value = String(pr.ref.ibs_uf).replace('.', ','); }
+  $('p-lc224').value = pr.lc224 === false ? '0' : '1';
+  $('f-nome').value = S.nome; $('f-cliente').value = S.cliente_nome; campos(); calcular();
+}
+function novo() { S = { id: null, cliente_id: null, cliente_nome: '', nome: '', dados: { ...PADRAO } }; $('f-nome').value = ''; $('f-cliente').value = ''; $('sel-plan').value = ''; campos(); calcular(); }
+
+async function salvar() {
+  S.nome = $('f-nome').value.trim() || 'Planejamento ' + $('p-ano').value;
+  const linha = { nome: S.nome, cliente_id: S.cliente_id || null, cliente_nome: S.cliente_nome || null,
+    dados: { tipo: 'planejamento', entrada: S.dados, premissas: premissas(), resultado: S.resultado || null }, updated_at: new Date().toISOString() };
+  const r = S.id ? await sb.from('rt_simulacoes').update(linha).eq('id', S.id).select().single() : await sb.from('rt_simulacoes').insert(linha).select().single();
+  if (r.error) return toast('Não salvou: ' + r.error.message, true);
+  S.id = r.data.id; await carregar(); toast('Planejamento salvo.');
+}
+
+['p-ano', 'p-cbs', 'p-ibs', 'p-lc224'].forEach(id => $(id).addEventListener('input', calcular));
+campos(); calcular(); carregar().catch(e => toast(e.message, true));
+</script>
+</body>
+</html>

@@ -232,7 +232,7 @@ async function carregarSims() {
     sb.from('rt_simulacoes').select('id,nome,cliente_id,cliente_nome,dados,updated_at').order('updated_at', { ascending: false }).limit(1000),
   ]);
   if (c.error) toast('Clientes: ' + c.error.message, true); else CLIENTES = c.data || [];
-  if (s.error) toast('Simulações: ' + s.error.message, true); else SIMS = s.data || [];
+  if (s.error) toast('Simulações: ' + s.error.message, true); else SIMS = (s.data || []).filter(x => !(x.dados && ['planejamento', 'passivo'].includes(x.dados.tipo)));
 }
 function abrir(id) {
   const s = SIMS.find(x => x.id === id);

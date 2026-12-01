@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script src="../assets/jcr-guard.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Robô do Regularize · Portal JCR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+<script src="passivo-core.js"></script>
+<style>
+:root{--bg:#0d0f14;--surface:#13161e;--surface2:#1a1e2a;--border:#2a2f42;--border2:#363d55;--text:#e8eaf2;--text2:#9aa1b8;--text3:#626a85;--accent:#fbbf24;--ok:#34d399;--warn:#fbbf24;--danger:#f87171}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;font-size:14px;min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+main{max-width:1240px;margin:0 auto;padding:24px 24px 90px}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:16px;justify-content:space-between}
+.head h1{font:800 22px Syne,sans-serif}.head p{color:var(--text2);font-size:13px;margin-top:2px}
+.btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#f59e0b,#4f8ef7);color:#fff;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.sec{background:var(--surface2);border:1px solid var(--border2);color:var(--text)}
+.btn.min{padding:5px 9px;font-size:12px}
+label{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:5px}
+input,select,textarea{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:9px;padding:8px 11px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.card h3{font:700 12px Syne,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);margin-bottom:10px}
+.g{display:grid;gap:10px}.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.help{font-size:11.5px;color:var(--text3);margin-top:4px;line-height:1.4}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--text);padding:6px 0;cursor:pointer}
+.chk input{width:auto;margin-top:3px}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);text-align:left;padding:8px 6px;border-bottom:1px solid var(--border)}
+td{padding:5px 6px;border-bottom:1px solid var(--border);vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td input,td select{padding:6px 8px}
+.tbl{overflow-x:auto}
+.badge{display:inline-block;padding:4px 10px;border-radius:99px;font-weight:700;font-size:12px}
+.b-ok{background:rgba(52,211,153,.15);color:var(--ok)}.b-warn{background:rgba(251,191,36,.15);color:var(--warn)}.b-bad{background:rgba(248,113,113,.15);color:var(--danger)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.kpi{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font-size:18px;font-variant-numeric:tabular-nums}.kpi span{font-size:11.5px;color:var(--text3)}
+ul.l{padding-left:18px;line-height:1.6}
+.aviso{padding:10px 12px;border-radius:10px;background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.25);font-size:12.5px;color:var(--text2);line-height:1.5;margin-bottom:12px}
+.aviso b{color:var(--warn)}
+.toast{position:fixed;right:18px;bottom:18px;z-index:99;background:#222739;border:1px solid var(--border2);border-left:4px solid var(--ok);padding:11px 16px;border-radius:10px;max-width:380px}
+.toast.err{border-left-color:var(--danger)}
+#rel-cab{display:none}
+@media (max-width:860px){main{padding:16px 16px 90px}.g2,.g3,.g4,.kpis{grid-template-columns:1fr}}
+@media print{
+  body,html{background:#fff;color:#000;font-size:11.5px}
+  .no-print,#jcr-portal-pill{display:none!important}
+  .card,.kpi{border:1px solid #ccc;background:#fff;break-inside:avoid}
+  th{color:#333}td{border-color:#ddd}
+  #rel-cab{display:flex!important;align-items:center;gap:14px;border-bottom:3px solid var(--cor,#212839);padding-bottom:10px;margin-bottom:14px}
+  #rel-cab img{max-height:56px}
+  .aviso{background:#fff8e1;color:#333}
+}
+
+details.inst{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 16px;margin-bottom:12px}
+details.inst summary{cursor:pointer;font-weight:700}
+details.inst ol,details.inst ul{padding-left:20px;line-height:1.65;margin-top:8px}
+pre{background:var(--surface2);border:1px solid var(--border2);border-radius:9px;padding:10px;overflow-x:auto;font-size:12px;line-height:1.45;white-space:pre-wrap}
+.ped{border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:10px;background:var(--surface2)}
+.ped .top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <div><h1>🤖 Robô do Regularize</h1>
+    <p>Fila de consultas à PGFN pedidas no Gestão de Passivo. O robô só consulta: inscrições, CAPAG e modalidades de negociação.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn sec" href="./">🧭 Gestão de Passivo</a>
+      <button class="btn sec" onclick="carregar()">Atualizar</button>
+    </div>
+  </div>
+
+  <details class="inst" open>
+    <summary>📘 Instruções para a Ju</summary>
+    <ol>
+      <li>No <b>Gestão de Passivo</b>, abra (ou salve) o caso do cliente, confira o CNPJ no card <b>5. Regularize (robô)</b> e clique em <b>Pedir consulta ao Regularize</b>. Marque <b>Urgente</b> se precisar logo.</li>
+      <li>A tarefa <b>"Robô Regularize"</b> no seu computador confere esta fila de 30 em 30 minutos (dias úteis, 8h–18h). Para rodar na hora: abra a tarefa no app do Claude e clique em <b>Executar agora</b>.</li>
+      <li>Quando o robô abrir o Regularize, a Maju te avisa: <b>faça o login</b> (gov.br ou certificado) e selecione o cliente/procuração. Senha, código e PIN do certificado são sempre seus. Ele espera até 20 minutos.</li>
+      <li>No fim, o pedido fica <b>Concluído</b> aqui e a Maju te avisa no Telegram. Volte ao caso no Gestão de Passivo e clique em <b>Trazer resultado do Regularize</b>: as inscrições entram no passo 2, a CAPAG no passo 3 e as modalidades aparecem nas estratégias. Confira e clique em <b>Salvar</b>.</li>
+      <li>O robô <b>nunca</b> adere a transação ou parcelamento, emite guia, pede revisão de CAPAG ou transmite nada. Isso é decisão sua, feita por você.</li>
+    </ol>
+    <p class="help">Requisitos: procuração eletrônica do cliente no Regularize (ou certificado do cliente), computador ligado com o app do Claude, e a skill <b>robo-regularize</b> salva.</p>
+  </details>
+
+  <details class="inst">
+    <summary>🤖 Instruções para o robô (formato do resultado)</summary>
+    <ol>
+      <li>Pegue o pedido mais antigo com <b>Urgente</b> primeiro; depois o mais antigo pendente. Clique em <b>Iniciar</b>.</li>
+      <li>Se precisar do login da Ju, clique em <b>Aguardando login</b> e avise pelo bot. Quando entrar, siga.</li>
+      <li>Leia no Regularize: <b>Consultar dívida</b> (todas as inscrições do CNPJ), <b>Capacidade de pagamento</b> (classe, valor e data de ciência) e <b>Negociar dívida</b> (modalidades disponíveis, só olhando o simulador, sem aderir).</li>
+      <li>Cole o JSON abaixo no campo do pedido, clique em <b>Validar</b>, confira a prévia e clique em <b>Concluir</b>. Se não conseguir, use <b>Registrar erro</b> com o motivo.</li>
+    </ol>
+<pre>{
+  "consultado_em": "2026-12-02T10:30",
+  "cnpj": "00.000.000/0001-00",
+  "inscricoes": [
+    { "numero": "80 4 23 001234-56", "natureza": "Simples Nacional | Previdenciária | Demais",
+      "receita": "descrição da receita", "situacao": "Ativa em cobrança | Ajuizada | Parcelada | Suspensa | Garantida | Protestada",
+      "data_inscricao": "10/05/2023", "valor": "12.345,67", "processo": "nº da execução, se houver" }
+  ],
+  "capag": { "classe": "B", "valor": "120.000,00", "ciencia": "20/11/2026" },
+  "modalidades": [
+    { "nome": "Transação por capacidade de pagamento", "entrada": "6% em 6 meses", "prazo": "até 114 parcelas", "desconto": "até 65%" }
+  ],
+  "observacoes": "o que chamou atenção (ex.: inscrição garantida por depósito; CAPAG sem data de ciência visível)"
+}</pre>
+  </details>
+
+  <div class="card">
+    <h3>Pedidos</h3>
+    <div class="g g3" style="margin-bottom:10px">
+      <div><label>Mostrar</label><select id="f-status" onchange="desenhar()"><option value="abertos">Em aberto</option><option value="todos">Todos</option></select></div>
+    </div>
+    <div id="lista"><p class="help">Carregando…</p></div>
+  </div>
+</main>
+<script>
+const SUPABASE_URL = 'https://onecnoicxqjhgolqncjj.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_paOFHdYEcMr7MZdOFx16Lw_sXt0n0-9';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const P = window.Passivo;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const dt = s => s ? new Date(s).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }).slice(0, 17) : '';
+function toast(m, e) { const t = document.createElement('div'); t.className = 'toast' + (e ? ' err' : ''); t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), e ? 6000 : 3000); }
+const ST = { pendente: ['b-warn', 'Pendente'], em_execucao: ['b-ok', 'Em execução'], aguardando_login: ['b-warn', 'Aguardando login da Ju'], concluido: ['b-ok', 'Concluído'], erro: ['b-bad', 'Erro'], cancelado: ['b-bad', 'Cancelado'] };
+let PED = [];
+
+async function carregar() {
+  const r = await sb.from('regularize_pedidos').select('*').order('urgente', { ascending: false }).order('criado_em', { ascending: true }).limit(300);
+  if (r.error) { $('lista').innerHTML = `<p class="help">Não carregou: ${esc(r.error.message)}. Se a tabela ainda não existe, rode o SQL supabase/gestao/20261202090000_regularize_pedidos.sql no Supabase.</p>`; return; }
+  PED = r.data || []; desenhar();
+}
+function desenhar() {
+  const abertos = $('f-status').value === 'abertos';
+  const l = PED.filter(p => !abertos || ['pendente', 'em_execucao', 'aguardando_login'].includes(p.status));
+  $('lista').innerHTML = l.map(p => {
+    const b = ST[p.status] || ['b-warn', p.status];
+    const ativo = ['em_execucao', 'aguardando_login'].includes(p.status);
+    const res = p.resultado ? P.deRegularize(p.resultado) : null;
+    return `<div class="ped" data-id="${p.id}">
+      <div class="top"><div><b>${esc(p.cliente_nome || 'Sem nome')}</b> · CNPJ ${esc(p.cnpj)} ${p.urgente ? '<span class="badge b-bad">URGENTE</span>' : ''}<div class="help">Pedido em ${dt(p.criado_em)} · ${esc(p.pedido)}</div></div>
+      <span class="badge ${b[0]}">${b[1]}</span></div>
+      ${res ? `<p class="help" style="margin-top:6px">Resultado: ${res.itens.length} inscrição(ões), ${brl(res.itens.reduce((a, i) => a + i.valor, 0))}${res.capag ? ' · CAPAG ' + esc(res.capag.classe) : ''} · ${res.modalidades.length} modalidade(s). ${esc(p.resumo || '')}</p>` : ''}
+      ${p.erro ? `<p class="help" style="color:var(--danger)">Erro: ${esc(p.erro)}</p>` : ''}
+      <div class="acoes">
+        ${p.status === 'pendente' ? `<button class="btn min" onclick="mudar('${p.id}','em_execucao')">Iniciar</button>` : ''}
+        ${ativo ? `<button class="btn sec min" onclick="mudar('${p.id}','aguardando_login')">Aguardando login</button><button class="btn sec min" onclick="mudar('${p.id}','em_execucao')">Login feito, continuar</button>` : ''}
+        ${['pendente', 'em_execucao', 'aguardando_login', 'erro'].includes(p.status) ? `<button class="btn sec min" onclick="mudar('${p.id}','cancelado')">Cancelar</button>` : ''}
+        ${p.status === 'erro' ? `<button class="btn sec min" onclick="mudar('${p.id}','pendente')">Tentar de novo</button>` : ''}
+      </div>
+      ${ativo ? `<div style="margin-top:10px"><label>Resultado (JSON no formato das instruções)</label><textarea id="r-${p.id}" rows="8" placeholder='{"inscricoes": [...], "capag": {...}, "modalidades": [...]}'></textarea>
+        <div id="pv-${p.id}" class="help"></div>
+        <div class="acoes"><button class="btn sec min" onclick="validar('${p.id}')">Validar</button><button class="btn min" onclick="concluir('${p.id}')">Concluir com este resultado</button></div>
+        <div class="g g2" style="margin-top:8px"><input id="e-${p.id}" placeholder="Motivo do erro (ex.: sem procuração para este CNPJ)"><button class="btn sec min" onclick="registrarErro('${p.id}')">Registrar erro</button></div></div>` : ''}
+    </div>`;
+  }).join('') || '<p class="help">Nenhum pedido.</p>';
+}
+async function atualizar(id, campos, evento) {
+  const p = PED.find(x => x.id === id);
+  const hist = (p.historico || []).concat([{ em: new Date().toISOString(), evento }]);
+  const r = await sb.from('regularize_pedidos').update({ ...campos, historico: hist }).eq('id', id);
+  if (r.error) return toast('Não salvou: ' + r.error.message, true);
+  toast('Atualizado.'); carregar();
+}
+function mudar(id, status) { atualizar(id, { status }, 'status ' + status); }
+function ler(id) { try { return P.deRegularize($('r-' + id).value); } catch (e) { return { erroJson: e.message }; } }
+function validar(id) {
+  const r = ler(id), pv = $('pv-' + id);
+  if (r.erroJson) { pv.textContent = 'JSON inválido: ' + r.erroJson; return null; }
+  const tot = r.itens.reduce((a, i) => a + i.valor, 0);
+  pv.innerHTML = `Prévia: ${r.itens.length} inscrição(ões), ${brl(tot)}${r.capag ? ` · CAPAG ${esc(r.capag.classe)} (${brl(r.capag.valor)}, ciência ${esc(r.capag.ciencia)})` : ' · sem CAPAG'} · ${r.modalidades.length} modalidade(s).` + (r.erros.length ? `<br><span style="color:var(--danger)">Corrigir: ${esc(r.erros.join('; '))}</span>` : ' ✅');
+  return r;
+}
+function concluir(id) {
+  const r = validar(id); if (!r || r.erros.length) return toast('Corrija o resultado antes de concluir.', true);
+  const tot = r.itens.reduce((a, i) => a + i.valor, 0);
+  const resumo = `${r.itens.length} inscrição(ões), ${brl(tot)}${r.capag ? `; CAPAG ${r.capag.classe}, ciência ${r.capag.ciencia}` : ''}; ${r.modalidades.length} modalidade(s)`;
+  atualizar(id, { status: 'concluido', resultado: JSON.parse($('r-' + id).value), resumo, erro: null }, 'concluido');
+}
+function registrarErro(id) { const m = $('e-' + id).value.trim(); if (!m) return toast('Escreva o motivo.', true); atualizar(id, { status: 'erro', erro: m }, 'erro'); }
+carregar().catch(e => toast(e.message, true));
+</script>
+</body>
+</html>

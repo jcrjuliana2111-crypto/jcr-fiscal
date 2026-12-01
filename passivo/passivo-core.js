@@ -188,7 +188,36 @@
       .map(c => ({ orgao: orgaoDe(c[0]), descricao: (c[1] || '').trim(), situacao: sitDe(c[2]), competencia: compDe(c[3]), valor: valDe(c[4] != null ? c[4] : c[c.length - 1]) }));
   }
 
-  const api = { ORGAOS, SITUACOES, TRIAGEM, LIMITE_VIABILIDADE, PRAZO_CAPAG_DIAS, totais, triagem, capag, estrategias, proposta, lerColado, addDias };
+  // Resultado do robô do Regularize (consulta somente leitura) -> itens do caso + CAPAG + modalidades.
+  // Formato esperado em skills/robo-regularize: { consultado_em, cnpj, inscricoes:[{numero, natureza, receita,
+  // situacao, data_inscricao, valor, processo}], capag:{classe, valor, ciencia}, modalidades:[{nome, entrada,
+  // prazo, desconto}], observacoes }
+  function deRegularize(res) {
+    const r = typeof res === 'string' ? JSON.parse(res) : (res || {});
+    const erros = [];
+    if (!Array.isArray(r.inscricoes)) erros.push('falta a lista "inscricoes" (use [] se não houver)');
+    const sitDe = s => { const u = String(s || '').toLowerCase();
+      if (u.includes('ajuiz') || u.includes('execu')) return 'execucao'; if (u.includes('protest')) return 'protesto';
+      if (u.includes('parcel') || u.includes('transa') || u.includes('negocia')) return 'parcelado';
+      if (u.includes('suspen') || u.includes('garanti')) return 'suspenso'; return 'inscrito'; };
+    const val = v => typeof v === 'number' ? v : (+(String(v || '').replace(/\s|R\$/g, '').replace(/\./g, '').replace(',', '.')) || 0);
+    const comp = d => { const t = String(d || ''); let m = t.match(/^(\d{4})-(\d{2})/); if (m) return `${m[1]}-${m[2]}`;
+      m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}` : ''; };
+    const itens = (r.inscricoes || []).map(i => ({
+      orgao: 'PGFN',
+      descricao: [i.numero ? 'Inscrição ' + i.numero : '', i.natureza, i.receita, i.processo ? 'processo ' + i.processo : ''].filter(Boolean).join(' · '),
+      situacao: sitDe(i.situacao), competencia: comp(i.data_inscricao), valor: val(i.valor), origem: 'regularize', numero: i.numero || '',
+    }));
+    itens.forEach((i, n) => { if (!i.valor) erros.push(`inscrição ${n + 1} sem valor`); });
+    const c = r.capag || {};
+    const ciencia = (() => { const t = String(c.ciencia || ''); const m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : t.slice(0, 10); })();
+    const capag = c.classe ? { classe: String(c.classe).trim().toUpperCase().slice(0, 1), valor: val(c.valor), ciencia } : null;
+    if (capag && !/^[A-D]$/.test(capag.classe)) erros.push('classe da CAPAG deve ser A, B, C ou D');
+    const modalidades = (r.modalidades || []).map(m => ({ nome: String(m.nome || '').trim(), entrada: String(m.entrada || '').trim(), prazo: String(m.prazo || '').trim(), desconto: String(m.desconto || '').trim() })).filter(m => m.nome);
+    return { itens, capag, modalidades, consultado_em: r.consultado_em || '', observacoes: r.observacoes || '', erros };
+  }
+
+  const api = { ORGAOS, SITUACOES, TRIAGEM, LIMITE_VIABILIDADE, PRAZO_CAPAG_DIAS, totais, triagem, capag, estrategias, proposta, lerColado, addDias, deRegularize };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Passivo = api;
 })(typeof window !== 'undefined' ? window : globalThis);

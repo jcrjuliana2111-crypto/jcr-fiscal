@@ -282,22 +282,27 @@ async function verificar() {
     const c = lista.find(x => x.cliente === cliente());
     $('statusCA').className = 'pill ' + (c && c.conectado ? 'ok' : 'off');
     $('statusCA').textContent = c && c.conectado ? 'Conta Azul conectado' : 'não conectado';
+    // bancos primeiro: sem eles não dá para dar baixa (e as duas consultas juntas disputavam a renovação do acesso)
+    if (c && c.conectado) await carregarContas();
     carregar();
-    if (c && c.conectado) carregarContas();
   } catch (e) {
     $('statusCA').className = 'pill off'; $('statusCA').textContent = 'chave inválida?';
     msg('erro', esc(e.message));
   }
 }
 let contasFin = [];
-async function carregarContas() {
+async function carregarContas(tentativa = 1) {
   try {
     contasFin = await api('contas-financeiras');
     const salva = store.get('cp_conta_' + cliente()) || store.get('robo_conta_' + cliente()) || '';
     $('contaPadrao').innerHTML = '<option value="">— escolha —</option>' + contasFin.map(c => `<option value="${esc(c.id)}" ${c.id === salva ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
     atualizarSelectsBanco();
     render();
-  } catch (e) { msg('erro', 'Contas financeiras: ' + esc(e.message)); }
+  } catch (e) {
+    // falhou (ex.: acesso ao Conta Azul sendo renovado): tenta de novo uma vez antes de avisar
+    if (tentativa < 2) { await new Promise(r => setTimeout(r, 2000)); return carregarContas(tentativa + 1); }
+    msg('erro', 'Não consegui carregar os bancos do Conta Azul (sem eles não dá para dar baixa). Clique em "Verificar" de novo. Detalhe: ' + esc(e.message));
+  }
 }
 function trocarCliente() { store.set('robo_cliente', cliente()); verificar(); }
 function trocarDia() { carregar(); }

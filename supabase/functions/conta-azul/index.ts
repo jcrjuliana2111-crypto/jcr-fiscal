@@ -474,6 +474,12 @@ Deno.serve(async (req) => {
     switch (action) {
       case 'clientes':
         return json(await listarClientes());
+      case 'erro-tela': {
+        // erro mostrado numa tela do BPO: guarda para diagnóstico (nunca falha a tela)
+        const t = (v: unknown, n: number) => String(v ?? '').slice(0, n);
+        await db.from('tela_erros').insert({ cliente, pagina: t(p.pagina, 60), acao: t(p.acao, 60), mensagem: t(p.mensagem, 1000), detalhe: t(p.detalhe, 2000) });
+        return json({ ok: true });
+      }
       case 'cliente-salvar':
         return json(await salvarCliente(p));
       case 'auth-url': {

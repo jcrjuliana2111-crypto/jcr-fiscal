@@ -66,9 +66,17 @@
   .tab.active { border-color: var(--accent); color: var(--text); }
   textarea.saida { width: 100%; min-height: 160px; font-family: var(--mono); font-size: 12px; margin-top: 10px; }
   @media (max-width: 700px) { header { padding: 0 16px; } main { padding: 16px; } }
+  /* erro sempre visível, onde quer que a pessoa esteja na página */
+  #erroFixo { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(900px, calc(100% - 32px)); z-index: 9999;
+    background: #3b0d0d; color: #fecaca; border: 1px solid #f87171; border-radius: 12px; padding: 12px 44px 12px 14px; font-size: 13.5px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45); display: none; line-height: 1.5; }
+  #erroFixo b.t { color: #fff; display: block; margin-bottom: 2px; }
+  #erroFixo button { position: absolute; top: 8px; right: 10px; background: none; border: 0; color: #fecaca; font-size: 18px; cursor: pointer; }
+  #erroFixo .q { color: #fca5a5; font-size: 12px; margin-top: 4px; }
 </style>
 </head>
 <body>
+<div id="erroFixo" role="alert"><button onclick="this.parentElement.style.display='none'" title="Fechar">✕</button><b class="t">⚠️ Erro</b><div id="erroTxt"></div><div class="q" id="erroQuando"></div></div>
 
 <header>
   <div class="logo"><div class="logo-icon">🗓️</div>Contas a pagar do dia</div>
@@ -260,17 +268,43 @@ const cliente = () => $('cliente').value || 'principal';
 const dia = () => $('dia').value || hojeISO();
 let itens = [], saldos = [];
 
-function msg(tipo, html) { const el = $('msg'); el.className = `msg show ${tipo}`; el.innerHTML = html; }
+function msg(tipo, html) {
+  const el = $('msg'); el.className = `msg show ${tipo}`; el.innerHTML = html;
+  if (tipo === 'erro') mostrarErro(html);
+}
+// ---------- erros: faixa fixa na tela + registro no servidor (para a equipe consultar depois) ----------
+let ultimaAcao = '';
+function mostrarErro(html, acao) {
+  $('erroTxt').innerHTML = html;
+  $('erroQuando').textContent = `${new Date().toLocaleTimeString('pt-BR')}${(acao || ultimaAcao) ? ' · ação: ' + (acao || ultimaAcao) : ''} · o erro foi registrado para a equipe.`;
+  $('erroFixo').style.display = 'block';
+  reportarErro(String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), acao || ultimaAcao);
+}
+function reportarErro(mensagem, acao, detalhe) {
+  try {
+    if (!$('roboKey') || !$('roboKey').value) return;
+    fetch(FN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-action': 'erro-tela', 'x-robo-key': $('roboKey').value, 'x-cliente': cliente() },
+      body: JSON.stringify({ pagina: 'contas-pagar', acao: acao || '', mensagem, detalhe: detalhe || '' }) }).catch(() => {});
+  } catch (_) { /* nunca deixa o registro do erro quebrar a tela */ }
+}
+window.addEventListener('error', ev => mostrarErro('Erro inesperado na página: ' + esc(ev.message || 'desconhecido') + '. Recarregue com Ctrl+F5; se repetir, avise a equipe.', 'página'));
+window.addEventListener('unhandledrejection', ev => mostrarErro('Erro inesperado: ' + esc((ev.reason && ev.reason.message) || String(ev.reason || 'desconhecido')) + '.', 'página'));
+const NOME_ACAO = { 'contas-financeiras': 'carregar bancos', parcelas: 'carregar contas', baixar: 'dar baixa', previsao: 'previsão', clientes: 'verificar conexão', 'boleto-pdf': 'boleto' };
 
 // ---------- conexão (mesma chave e clientes da Conciliação) ----------
 async function api(action, body) {
-  const r = await fetch(FN_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-action': action, 'x-robo-key': $('roboKey').value, 'x-cliente': cliente() },
-    body: JSON.stringify(body || {})
-  });
+  ultimaAcao = NOME_ACAO[action] || action;
+  let r;
+  try {
+    r = await fetch(FN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-action': action, 'x-robo-key': $('roboKey').value, 'x-cliente': cliente() },
+      body: JSON.stringify(body || {})
+    });
+  } catch (e) { throw new Error(`Sem resposta do robô do Conta Azul ao ${ultimaAcao} (internet ou servidor fora do ar). Tente de novo em instantes.`); }
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.erro || `HTTP ${r.status}`);
+  if (r.status === 401) throw new Error('Chave do robô inválida: confira a chave e clique em Verificar.');
+  if (!r.ok) throw new Error(`Erro ao ${ultimaAcao}: ${data.erro || 'HTTP ' + r.status}`);
   return data;
 }
 async function verificar() {
@@ -748,7 +782,7 @@ async function lerDDA() {
   } catch (e) { msgDda('erro', esc(e.message)); }
   finally { $('btnDda').disabled = false; }
 }
-function msgDda(tipo, html) { const el = $('msgDda'); el.className = `msg show ${tipo}`; el.innerHTML = html; }
+function msgDda(tipo, html) { const el = $('msgDda'); el.className = `msg show ${tipo}`; el.innerHTML = html; if (tipo === 'erro') mostrarErro(html, 'DDA'); }
 function filtroDda(f) { ddaFiltro = f; renderDDA(); }
 const naLista = x => itens.some(i => i.ddaLinha && i.ddaLinha === (x.boleto.linha || x.boleto.id) || (x.parcela && i.id === x.parcela.id));
 function renderDDA() {

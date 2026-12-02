@@ -82,13 +82,13 @@ details.inst ol{padding-left:20px;line-height:1.65;margin-top:8px}
       <li><b>Cliente:</b> clique em <b>Novo</b>, escolha o cliente (vem da Gestão Fiscal; prospect pode ser digitado) e dê um nome ao caso. Clique em <b>Salvar</b> logo no início.</li>
       <li><b>1. Triagem:</b> informe o passivo estimado (ou deixe vazio para somar os débitos) e marque o que se aplica. Abaixo de R$ 100 mil = sem viabilidade; falta de acesso ou declaração omissa = pendência, não recusa.</li>
       <li><b>2. Débitos:</b> traga a lista por um destes caminhos:
-        <br>• <b>Robô do Regularize</b> (card 5): busca sozinho as inscrições da PGFN e a CAPAG;
+        <br>• <b>Robô Passivo Tributário</b> (card do robô, no topo): busca sozinho as inscrições da PGFN, a CAPAG e os débitos da Receita;
         <br>• <b>Planilha do Regularize</b> (card 2, "📥 Importar planilha do Regularize"): o arquivo .xlsx/.csv baixado na consulta de inscrições; as colunas são reconhecidas pelo título;
         <br>• <b>Colar do Excel</b>: colunas <i>Órgão · Descrição · Situação · Competência · Valor</i>, tiradas do Relatório de Situação Fiscal (e-CAC), Regularize, SEFAZ e prefeitura;
         <br>• <b>+ Débito</b>: um por um.</li>
       <li><b>3. CAPAG:</b> classe, valor e data de ciência (o robô preenche). O sistema calcula o prazo de 30 dias para pedir revisão.</li>
       <li><b>4. Honorários:</b> fixo e êxito da JCR; escritório parceiro só entra se houver tema jurídico (execução, protesto). São dois contratos separados.</li>
-      <li><b>5. Regularize (robô):</b> confira o CNPJ, clique em <b>Pedir consulta ao Regularize</b>, faça o login quando a Maju avisar e, depois de concluído, clique em <b>Trazer resultado do Regularize</b>. A fila e o formato ficam em <a href="regularize.html">Robô do Regularize</a>.</li>
+      <li><b>🤖 Robô Passivo Tributário</b> (logo abaixo do cliente): confira o CNPJ, clique em <b>Pedir consulta (PGFN + Receita)</b>, faça o login quando a Maju avisar (sua procuração ou o certificado do cliente) e, depois de concluído, clique em <b>Trazer resultado</b>. Os débitos da PGFN e da Receita entram no card 2; a certidão, as omissões e os PDFs aparecem no diagnóstico. A fila fica em <a href="regularize.html">Robô Passivo Tributário</a>.</li>
       <li><b>Resultado:</b> o diagnóstico à direita/abaixo mostra totais, estratégias administrativas, pontos para análise jurídica e a proposta. <b>Salvar</b> grava; <b>Diagnóstico PDF</b> gera o documento para o cliente.</li>
     </ol>
     <p class="help">Antes de entregar: confira editais, prazos e percentuais em fonte oficial. Prescrição, decadência e defesas em execução são sempre do advogado parceiro.</p>
@@ -101,6 +101,17 @@ details.inst ol{padding-left:20px;line-height:1.65;margin-top:8px}
       <div><label>Cliente (Gestão Fiscal)</label><input id="f-cliente" list="dl-cli" placeholder="Nome ou CNPJ" oninput="escolherCliente(this.value)"><datalist id="dl-cli"></datalist><div class="help">Prospect que ainda não é cliente: digite o nome livremente.</div></div>
       <div><label>Nome do caso</label><input id="f-nome" placeholder="Ex.: Diagnóstico de passivo 12/2026"></div>
     </div>
+  </div>
+
+  <div class="card no-print">
+    <h3>🤖 Robô Passivo Tributário (PGFN + Receita)</h3>
+    <div class="g g3">
+      <div><label>CNPJ para consulta</label><input id="r-cnpj" placeholder="00.000.000/0001-00"></div>
+      <div><label class="chk" style="margin-top:22px"><input type="checkbox" id="r-urgente"> Urgente</label></div>
+      <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><button class="btn sec" onclick="pedirRegularize()">Pedir consulta (PGFN + Receita)</button><a class="btn sec" href="regularize.html">Ver fila</a></div>
+    </div>
+    <div id="r-pedidos" class="help" style="margin-top:8px"></div>
+    <p class="help">O robô só consulta: PGFN (inscrições, CAPAG, modalidades) e Receita (Relatório de Situação Fiscal e certidão), pela sua procuração ou pelo certificado do cliente. Login, certificado e PIN são sempre seus. Os PDFs ficam em <i>G:\\Meu Drive\\01_JCR SOLUÇÕES TRIBUTÁRIAS\\Gestao de Passivo\\&lt;cliente&gt;</i>. Nada é aderido ou transmitido.</p>
   </div>
 
   <div class="card no-print">
@@ -150,16 +161,6 @@ details.inst ol{padding-left:20px;line-height:1.65;margin-top:8px}
     <p class="help">Dois contratos separados: o escritório contrata e cobra diretamente o cliente. Não há divisão de honorários advocatícios com a JCR.</p>
   </div>
 
-  <div class="card no-print">
-    <h3>5. Regularize (robô)</h3>
-    <div class="g g3">
-      <div><label>CNPJ para consulta</label><input id="r-cnpj" placeholder="00.000.000/0001-00"></div>
-      <div><label class="chk" style="margin-top:22px"><input type="checkbox" id="r-urgente"> Urgente</label></div>
-      <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><button class="btn sec" onclick="pedirRegularize()">Pedir consulta ao Regularize</button><a class="btn sec" href="regularize.html">Ver fila</a></div>
-    </div>
-    <div id="r-pedidos" class="help" style="margin-top:8px"></div>
-    <p class="help">O robô só consulta (inscrições, CAPAG, modalidades). Login gov.br/certificado é sempre seu. Nada é aderido ou transmitido.</p>
-  </div>
 
   <div id="res"></div>
   <p class="help" style="margin-top:14px">Apoio à decisão. Prescrição, decadência, defesas em execução e protesto são sempre analisados pelo advogado parceiro. Confira editais, prazos e percentuais em fonte oficial (Regularize, Receita, SEFAZ, prefeitura) antes de entregar ao cliente.</p>
@@ -236,6 +237,13 @@ function calcular() {
   </div>
   ${cp.classe ? `<div class="card"><h3>CAPAG</h3><p>Classe <b>${esc(cp.classe)}</b>${S.capag.valor ? ' · capacidade ' + brl(S.capag.valor) : ''}${cp.prazo ? ` · prazo de revisão até <b>${dbr(cp.prazo)}</b> (${cp.diasRestantes >= 0 ? cp.diasRestantes + ' dia(s)' : 'vencido'})` : ''}</p><p class="help">${esc(cp.situacao)}</p></div>` : ''}
   <div class="card"><h3>Estratégias administrativas (JCR)</h3>${lista(est.administrativo)}${(S.regularize && (S.regularize.modalidades || []).length) ? `<p style="margin-top:8px"><b>Modalidades disponíveis no Regularize</b> (consulta de ${esc(S.regularize.consultado_em || '')}):</p><ul class="l">${S.regularize.modalidades.map(m => `<li>${esc(m.nome)}${m.entrada ? ' · entrada ' + esc(m.entrada) : ''}${m.prazo ? ' · ' + esc(m.prazo) : ''}${m.desconto ? ' · desconto ' + esc(m.desconto) : ''}</li>`).join('')}</ul>` : ''}</div>
+  ${(S.regularize && (S.regularize.rfb || (S.regularize.arquivos || []).length)) ? (() => { const f = S.regularize.rfb || {};
+    return `<div class="card"><h3>Receita Federal (Relatório de Situação Fiscal)</h3>
+      ${f.certidao ? `<p>Certidão conjunta RFB/PGFN: <b>${esc(f.certidao)}</b>${f.acesso ? ' · consulta por ' + esc(f.acesso) : ''}</p>` : ''}
+      ${(f.omissoes || []).length ? `<p><b>Omissões de declaração</b></p><ul class="l">${f.omissoes.map(o => `<li>${esc(o.declaracao || '')}${o.periodo ? ' · ' + esc(o.periodo) : ''}</li>`).join('')}</ul>` : ''}
+      ${(f.parcelamentos || []).length ? `<p><b>Parcelamentos na Receita</b></p><ul class="l">${f.parcelamentos.map(o => `<li>${esc(o.tipo || '')}${o.situacao ? ' · ' + esc(o.situacao) : ''}</li>`).join('')}</ul>` : ''}
+      ${(f.processos || []).length ? `<p><b>Processos</b></p><ul class="l">${f.processos.map(o => `<li>${esc(o.numero)}${o.situacao ? ' · ' + esc(o.situacao) : ''}</li>`).join('')}</ul>` : ''}
+      ${(S.regularize.arquivos || []).length ? `<p class="help no-print">PDFs salvos: ${S.regularize.arquivos.map(esc).join(' · ')}</p>` : ''}</div>`; })() : ''}
   <div class="card"><h3>Para análise jurídica (escritório parceiro)</h3>${lista(est.juridico)}${est.alertas.length ? `<div class="aviso" style="margin-top:8px">${est.alertas.map(esc).join('<br>')}</div>` : ''}</div>
   <div class="card"><h3>Proposta</h3>
     <p><b>Contrato 1 · ${esc(pr.administrativo.contratada)}</b> — ${hon(pr.administrativo.fixo, pr.administrativo.exito_pct)}.</p>
@@ -304,7 +312,7 @@ async function pedidosDoCaso() {
   if (r.error) { $('r-pedidos').textContent = 'Fila indisponível: ' + r.error.message; return; }
   PEDIDOS = r.data || [];
   const nome = { pendente: 'pendente', em_execucao: 'em execução', aguardando_login: 'aguardando seu login', concluido: 'concluído', erro: 'erro', cancelado: 'cancelado' };
-  $('r-pedidos').innerHTML = PEDIDOS.length ? PEDIDOS.map(p => `• ${new Date(p.criado_em).toLocaleString('pt-BR').slice(0, 16)} · <b>${nome[p.status] || p.status}</b>${p.urgente ? ' · urgente' : ''}${p.resumo ? ' · ' + esc(p.resumo) : ''}${p.erro ? ' · ' + esc(p.erro) : ''}${p.status === 'concluido' && p.resultado ? ` <button class="btn min" onclick="trazerRegularize('${p.id}')">Trazer resultado do Regularize</button>` : ''}`).join('<br>') : 'Nenhuma consulta pedida para este caso.';
+  $('r-pedidos').innerHTML = PEDIDOS.length ? PEDIDOS.map(p => `• ${new Date(p.criado_em).toLocaleString('pt-BR').slice(0, 16)} · <b>${nome[p.status] || p.status}</b>${p.urgente ? ' · urgente' : ''}${p.resumo ? ' · ' + esc(p.resumo) : ''}${p.erro ? ' · ' + esc(p.erro) : ''}${p.status === 'concluido' && p.resultado ? ` <button class="btn min" onclick="trazerRegularize('${p.id}')">Trazer resultado</button>` : ''}`).join('<br>') : 'Nenhuma consulta pedida para este caso.';
 }
 async function pedirRegularize() {
   const cnpj = $('r-cnpj').value.trim();
@@ -370,12 +378,13 @@ async function importarPlanilhaRegularize(input) {
 function trazerRegularize(id) {
   const p = PEDIDOS.find(x => x.id === id); if (!p) return;
   const r = P.deRegularize(p.resultado);
-  const antes = S.itens.filter(i => i.origem === 'regularize').length;
-  S.itens = S.itens.filter(i => i.origem !== 'regularize').concat(r.itens);
+  const doRobo = i => i.origem === 'regularize' || i.origem === 'regularize-rfb';
+  const antes = S.itens.filter(doRobo).length;
+  S.itens = S.itens.filter(i => !doRobo(i)).concat(r.itens);
   if (r.capag) { S.capag = { ...S.capag, ...r.capag }; $('c-classe').value = S.capag.classe || ''; $('c-valor').value = S.capag.valor ? String(S.capag.valor).replace('.', ',') : ''; $('c-ciencia').value = S.capag.ciencia || ''; }
-  S.regularize = { cnpj: $('r-cnpj').value.trim(), consultado_em: r.consultado_em, modalidades: r.modalidades, observacoes: r.observacoes, pedido_id: id };
+  S.regularize = { cnpj: $('r-cnpj').value.trim(), consultado_em: r.consultado_em, modalidades: r.modalidades, observacoes: r.observacoes, rfb: r.rfb, arquivos: r.arquivos, pedido_id: id };
   desenharItens(); calcular();
-  toast(`${r.itens.length} inscrição(ões) trazidas${antes ? ' (substituindo ' + antes + ' da consulta anterior)' : ''}. Confira e clique em Salvar.`);
+  toast(`${r.itens.length} débito(s) trazidos (PGFN + Receita)${antes ? ' (substituindo ' + antes + ' da consulta anterior)' : ''}. Confira e clique em Salvar.`);
 }
 
 ['f-estimado', 'c-classe', 'c-valor', 'c-ciencia', ...H_CAMPOS.map(k => 'h-' + k)].forEach(id => $(id).addEventListener('input', calcular));

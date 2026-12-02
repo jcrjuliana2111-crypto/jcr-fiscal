@@ -216,7 +216,17 @@
     const capag = c.classe ? { classe: String(c.classe).trim().toUpperCase().slice(0, 1), valor: val(c.valor), ciencia } : null;
     if (capag && !/^[A-D]$/.test(capag.classe)) erros.push('classe da CAPAG deve ser A, B, C ou D');
     const modalidades = (r.modalidades || []).map(m => ({ nome: String(m.nome || '').trim(), entrada: String(m.entrada || '').trim(), prazo: String(m.prazo || '').trim(), desconto: String(m.desconto || '').trim() })).filter(m => m.nome);
-    return { itens, capag, modalidades, consultado_em: r.consultado_em || '', observacoes: r.observacoes || '', erros };
+    // Receita (e-CAC, Relatório de Situação Fiscal): débitos viram itens RFB; o resto fica para o diagnóstico
+    const f = r.rfb || null;
+    const compRfb = d => { const t = String(d || '').trim(); let m = t.match(/^(\d{1,2})\/(\d{4})$/); if (m) return `${m[2]}-${m[1].padStart(2, '0')}`; return comp(t); };
+    const sitRfb = s => { const u = String(s || '').toLowerCase();
+      if (u.includes('parcel')) return 'parcelado'; if (u.includes('suspen') || u.includes('julgamento') || u.includes('impugna') || u.includes('recurso')) return 'suspenso'; return 'devedor'; };
+    const itensRfb = f ? (f.debitos || []).map(d => ({ orgao: 'RFB', descricao: [d.tributo, d.periodo ? 'PA ' + d.periodo : '', d.situacao ? String(d.situacao).toLowerCase() : ''].filter(Boolean).join(' · '),
+      situacao: sitRfb(d.situacao), competencia: compRfb(d.periodo), valor: val(d.valor), origem: 'regularize-rfb' })) : [];
+    const rfb = f ? { acesso: String(f.acesso || ''), certidao: String(f.certidao || ''), omissoes: (f.omissoes || []).filter(o => o && (o.declaracao || o.periodo)),
+      parcelamentos: (f.parcelamentos || []).filter(o => o && (o.tipo || o.situacao)), processos: (f.processos || []).filter(o => o && o.numero) } : null;
+    const arquivos = (r.arquivos || []).map(String).filter(Boolean);
+    return { itens: itens.concat(itensRfb), capag, modalidades, rfb, arquivos, consultado_em: r.consultado_em || '', observacoes: r.observacoes || '', erros };
   }
 
   // Planilha baixada do Regularize (ou dos dados abertos da PGFN): linhas = array de arrays (1ª planilha do arquivo).

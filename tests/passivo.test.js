@@ -93,3 +93,19 @@ test('robô do Regularize: aponta resultado incompleto', () => {
   assert.strictEqual(r.erros.length, 2);
   assert.strictEqual(P.deRegularize({}).erros[0].includes('inscricoes'), true);
 });
+
+test('planilha do Regularize: colunas pelo título, linha de total ignorada, valores BR e número', () => {
+  const P = require('../passivo/passivo-core.js');
+  const linhas = [['Relação de inscrições'], [], ['Nº da Inscrição', 'Situação', 'Natureza da Dívida', 'Receita', 'Data de Inscrição', 'Valor Consolidado (R$)', 'Ajuizada', 'Processo'],
+    ['80 6 24 012345-67', 'Ativa em cobrança', 'Não Previdenciária', 'IRPJ', '15/03/2024', '12.345,67', 'Não', ''],
+    ['80 2 23 000111-22', 'Ativa', 'Previdenciária', 'CP', '10/01/2023', 98000, 'Sim', '5001234-11.2023.4.03.6105'],
+    ['Total', '', '', '', '', '110.345,67', '', '']];
+  const r = P.daPlanilhaRegularize(linhas);
+  assert.strictEqual(r.inscricoes.length, 2);
+  const itens = P.deRegularize({ inscricoes: r.inscricoes }).itens;
+  assert.deepStrictEqual(itens.map(i => [i.orgao, i.valor, i.competencia, i.situacao]), [['PGFN', 12345.67, '2024-03', 'inscrito'], ['PGFN', 98000, '2023-01', 'execucao']]);
+  // dados abertos da PGFN (títulos em maiúsculas, valor com ponto)
+  const d = P.daPlanilhaRegularize([['NUMERO_INSCRICAO', 'SITUACAO_INSCRICAO', 'DATA_INSCRICAO', 'VALOR_CONSOLIDADO'], ['FGSP1', 'ATIVA', '2020-05-02', '1500.5']]);
+  assert.strictEqual(P.deRegularize({ inscricoes: d.inscricoes }).itens[0].valor, 1500.5);
+  assert.ok(P.daPlanilhaRegularize([['a', 'b'], ['1', '2']]).avisos.length, 'planilha sem títulos avisa');
+});

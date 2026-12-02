@@ -129,3 +129,22 @@ test('CSV do Regularize ("Relatório Consolidado da Dívida"): cabeçalho, ";" e
   assert.ok(itens[0].descricao.includes('processo 5000001-65.2022.4.02.5107') && itens[0].descricao.includes('ajuizada'));
   assert.ok(!itens[2].descricao.includes('processo'), '"0000 000000/00-00" não é processo');
 });
+
+test('robô Passivo Tributário: débitos da Receita viram itens RFB e o resto vai para o diagnóstico', () => {
+  const r = P.deRegularize({ inscricoes: [{ numero: '80 4 23 001234-56', situacao: 'Ativa em cobrança', valor: '100,00' }],
+    rfb: { acesso: 'certificado', certidao: 'Positiva', debitos: [
+      { tributo: 'COFINS', periodo: '03/2025', valor: '1.234,56', situacao: 'Devedor' },
+      { tributo: 'IRPJ', periodo: '1º trim/2025', valor: 500, situacao: 'Parcelado' }],
+      omissoes: [{ declaracao: 'DCTFWeb', periodo: '05/2025' }, {}] },
+    arquivos: ['G:\\x\\a.pdf'] });
+  assert.strictEqual(r.itens.length, 3);
+  const rfb = r.itens.filter(i => i.orgao === 'RFB');
+  assert.deepStrictEqual(rfb.map(i => i.situacao), ['devedor', 'parcelado']);
+  assert.strictEqual(rfb[0].competencia, '2025-03');
+  assert.strictEqual(rfb[0].valor, 1234.56);
+  assert.strictEqual(rfb[0].origem, 'regularize-rfb');
+  assert.strictEqual(r.rfb.certidao, 'Positiva');
+  assert.strictEqual(r.rfb.omissoes.length, 1);
+  assert.strictEqual(r.arquivos.length, 1);
+  assert.strictEqual(P.deRegularize({ inscricoes: [] }).rfb, null);
+});

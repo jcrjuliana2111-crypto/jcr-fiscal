@@ -83,6 +83,7 @@ details.inst ol{padding-left:20px;line-height:1.65;margin-top:8px}
       <li><b>1. Triagem:</b> informe o passivo estimado (ou deixe vazio para somar os débitos) e marque o que se aplica. Abaixo de R$ 100 mil = sem viabilidade; falta de acesso ou declaração omissa = pendência, não recusa.</li>
       <li><b>2. Débitos:</b> traga a lista por um destes caminhos:
         <br>• <b>Robô do Regularize</b> (card 5): busca sozinho as inscrições da PGFN e a CAPAG;
+        <br>• <b>Planilha do Regularize</b> (card 2, "📥 Importar planilha do Regularize"): o arquivo .xlsx/.csv baixado na consulta de inscrições; as colunas são reconhecidas pelo título;
         <br>• <b>Colar do Excel</b>: colunas <i>Órgão · Descrição · Situação · Competência · Valor</i>, tiradas do Relatório de Situação Fiscal (e-CAC), Regularize, SEFAZ e prefeitura;
         <br>• <b>+ Débito</b>: um por um.</li>
       <li><b>3. CAPAG:</b> classe, valor e data de ciência (o robô preenche). O sistema calcula o prazo de 30 dias para pedir revisão.</li>
@@ -119,7 +120,10 @@ details.inst ol{padding-left:20px;line-height:1.65;margin-top:8px}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
       <button class="btn sec min" onclick="addItem()">+ Débito</button>
       <button class="btn sec min" onclick="$('colar').style.display=$('colar').style.display==='none'?'block':'none'">Colar do Excel</button>
+      <label class="btn sec min" style="cursor:pointer" title="Planilha baixada no Regularize (consulta de inscrições) ou nos dados abertos da PGFN">📥 Importar planilha do Regularize
+        <input type="file" id="f-reg" accept=".xlsx,.xls,.csv,.ods" style="display:none" onchange="importarPlanilhaRegularize(this)"></label>
     </div>
+    <div id="reg-info" class="help" style="margin-top:8px"></div>
     <div id="colar" style="display:none;margin-top:10px">
       <textarea id="f-colar" rows="5" placeholder="Órgão · Descrição · Situação · Competência · Valor (colunas separadas por TAB ou ;)"></textarea>
       <button class="btn min" style="margin-top:6px" onclick="colar()">Importar linhas</button>
@@ -311,6 +315,44 @@ async function pedirRegularize() {
   if (r.error) return toast('Não registrou: ' + r.error.message + '. A tabela regularize_pedidos já foi criada no Supabase?', true);
   toast('Consulta pedida. A Maju avisa quando precisar do seu login.'); pedidosDoCaso();
 }
+// ---- Planilha baixada do Regularize (.xlsx/.xls/.csv): vira débitos da PGFN, substituindo a importação anterior ----
+function carregarXLSX() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((ok, falha) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    sc.onload = ok; sc.onerror = () => falha(new Error('Não consegui carregar o leitor de planilhas. Verifique a internet.')); document.head.appendChild(sc); });
+}
+async function importarPlanilhaRegularize(input) {
+  const f = input.files[0]; input.value = ''; if (!f) return;
+  try {
+    await carregarXLSX();
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
+    const dd = n => String(n).padStart(2, '0');
+    // procura a aba que tem a lista de inscrições (a 1ª que o leitor reconhecer)
+    let lido = null;
+    for (const nome of wb.SheetNames) {
+      const linhas = XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: '' })
+        .map(l => l.map(c => c instanceof Date ? `${dd(c.getDate())}/${dd(c.getMonth() + 1)}/${c.getFullYear()}` : c));
+      const r = P.daPlanilhaRegularize(linhas);
+      if (r.inscricoes.length) { lido = r; break; }
+      if (!lido) lido = r;
+    }
+    if (!lido || !lido.inscricoes.length) {
+      $('reg-info').innerHTML = '⚠️ ' + esc((lido && lido.avisos.join(' ')) || 'Planilha vazia.') + ' Se a planilha for do Regularize mesmo, me mande uma cópia para eu ajustar o leitor.';
+      return toast('Nenhuma inscrição reconhecida na planilha.', true);
+    }
+    const r = P.deRegularize({ inscricoes: lido.inscricoes });
+    const antes = S.itens.filter(i => i.origem === 'regularize').length;
+    if (antes && !confirm(`Substituir as ${antes} inscrição(ões) da PGFN já importadas por ${r.itens.length} da planilha?`)) return;
+    S.itens = S.itens.filter(i => i.origem !== 'regularize').concat(r.itens);
+    const total = r.itens.reduce((t, i) => t + i.valor, 0);
+    $('reg-info').innerHTML = `📥 <b>${esc(f.name)}</b>: ${r.itens.length} inscrição(ões), total ${total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}. ` +
+      `Colunas lidas: ${Object.entries(lido.colunas).map(([k, v]) => esc(v)).join(' · ')}.` +
+      (lido.avisos.length ? ' ⚠️ ' + esc(lido.avisos.join(' ')) : '') + (r.erros.length ? ' ⚠️ ' + esc(r.erros.join('; ')) : '');
+    desenharItens(); calcular();
+    toast(`${r.itens.length} inscrição(ões) da PGFN importadas${antes ? ' (substituindo ' + antes + ')' : ''}. Confira e clique em Salvar.`);
+  } catch (e) { toast('Erro ao ler a planilha: ' + e.message, true); }
+}
+
 function trazerRegularize(id) {
   const p = PEDIDOS.find(x => x.id === id); if (!p) return;
   const r = P.deRegularize(p.resultado);

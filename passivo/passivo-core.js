@@ -217,7 +217,58 @@
     return { itens, capag, modalidades, consultado_em: r.consultado_em || '', observacoes: r.observacoes || '', erros };
   }
 
-  const api = { ORGAOS, SITUACOES, TRIAGEM, LIMITE_VIABILIDADE, PRAZO_CAPAG_DIAS, totais, triagem, capag, estrategias, proposta, lerColado, addDias, deRegularize };
+  // Planilha baixada do Regularize (ou dos dados abertos da PGFN): linhas = array de arrays (1ª planilha do arquivo).
+  // As colunas são reconhecidas pelo título, em qualquer ordem; a linha de títulos pode não ser a primeira.
+  // Devolve { inscricoes } no formato de deRegularize, mais as colunas reconhecidas e avisos para conferência.
+  const COLUNAS_REGULARIZE = [
+    ['numero', /(n[uú]mero|n[º°o]\.?|num\.?)\s*(da\s*)?inscri|^inscri[cç][aã]o$|^inscri[cç][aã]o\s*(em d[ií]vida)?$|numero_inscricao/],
+    ['situacao', /situa[cç][aã]o|^status$|situacao_inscricao/],
+    ['natureza', /natureza|tipo\s*de\s*(d[eé]bito|d[ií]vida)|previdenci|tipo_situacao|sistema/],
+    ['receita', /receita|tributo|descri[cç][aã]o|^origem$|receita_principal/],
+    ['data_inscricao', /data\s*(d[ae]\s*)?inscri|inscrit[oa]\s*em|data_inscricao|^data$/],
+    ['valor', /valor\s*(consolidado|total|atualizado|devido|da d[ií]vida)|saldo\s*(devedor|consolidado|atual)?|valor_consolidado|^valor(\s*\(r\$\))?$|^total$/],
+    ['ajuizado', /ajuiz|indicador_ajuizado|execu[cç][aã]o fiscal/],
+    ['processo', /processo|n[uú]mero\s*(do\s*)?(processo|execu)/],
+  ];
+  function daPlanilhaRegularize(linhas) {
+    const norm = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    const rows = (linhas || []).map(l => (l || []).map(norm));
+    const ehTitulo = l => l.some(c => /inscri/i.test(c)) && l.some(c => /valor|saldo|total/i.test(c));
+    const iTit = rows.findIndex(ehTitulo);
+    if (iTit < 0) return { inscricoes: [], colunas: {}, avisos: ['Não achei a linha de títulos (precisa ter uma coluna de inscrição e uma de valor). Confira se é a planilha do Regularize.'] };
+    const tit = rows[iTit].map(c => c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[º°]/g, 'o'));
+    const col = {};
+    COLUNAS_REGULARIZE.forEach(([k, re]) => {
+      const reN = new RegExp(re.source.normalize('NFD').replace(/[\u0300-\u036f]/g, ''), 'i');
+      const i = tit.findIndex((t, j) => t && reN.test(t) && !Object.values(col).includes(j));
+      if (i >= 0) col[k] = i;
+    });
+    // "valor": prefere o consolidado/total quando houver mais de uma coluna de valor
+    const iCons = tit.findIndex(t => /consolidad|total|saldo/.test(t));
+    if (iCons >= 0 && !Object.entries(col).some(([k, j]) => j === iCons && k !== 'valor')) col.valor = iCons;
+    const avisos = [];
+    if (col.numero == null) avisos.push('Coluna do número da inscrição não encontrada.');
+    if (col.valor == null) avisos.push('Coluna de valor não encontrada.');
+    const inscricoes = [];
+    rows.slice(iTit + 1).forEach(l => {
+      const pega = k => (col[k] != null ? l[col[k]] || '' : '');
+      const numero = pega('numero'), valorTxt = pega('valor');
+      if (!numero && !valorTxt) return;                               // linha vazia
+      if (/^(sub)?total/i.test(numero) || (!numero && /^(sub)?total/i.test(l.find(c => c) || ''))) return; // linha de total
+      // valor: "12.345,67" (BR), "12345.67" ou número da planilha
+      const t = valorTxt.replace(/\s|R\$/g, '');
+      const valor = /,/.test(t) ? +(t.replace(/\./g, '').replace(',', '.')) || 0 : +t || 0;
+      const ajuiz = /^(s|sim|true|1)$/i.test(pega('ajuizado')) || /ajuiz/i.test(pega('situacao'));
+      inscricoes.push({ numero, natureza: pega('natureza'), receita: pega('receita'),
+        situacao: ajuiz ? 'ajuizada ' + pega('situacao') : pega('situacao'), data_inscricao: pega('data_inscricao'), valor, processo: pega('processo') });
+    });
+    if (!inscricoes.length) avisos.push('Nenhuma inscrição encontrada abaixo da linha de títulos.');
+    const titulos = rows[iTit];
+    const colunas = Object.fromEntries(Object.entries(col).map(([k, i]) => [k, titulos[i]]));
+    return { inscricoes, colunas, avisos };
+  }
+
+  const api = { ORGAOS, SITUACOES, TRIAGEM, LIMITE_VIABILIDADE, PRAZO_CAPAG_DIAS, totais, triagem, capag, estrategias, proposta, lerColado, addDias, deRegularize, daPlanilhaRegularize };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Passivo = api;
 })(typeof window !== 'undefined' ? window : globalThis);

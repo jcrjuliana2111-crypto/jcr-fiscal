@@ -197,15 +197,17 @@
     const erros = [];
     if (!Array.isArray(r.inscricoes)) erros.push('falta a lista "inscricoes" (use [] se não houver)');
     const sitDe = s => { const u = String(s || '').toLowerCase();
-      if (u.includes('ajuiz') || u.includes('execu')) return 'execucao'; if (u.includes('protest')) return 'protesto';
+      // "ATIVA AJUIZADA NEGOCIADA NO SISPAR": está parcelada (negociada), mesmo ajuizada
       if (u.includes('parcel') || u.includes('transa') || u.includes('negocia')) return 'parcelado';
+      if (u.includes('ajuiz') || u.includes('execu')) return 'execucao'; if (u.includes('protest')) return 'protesto';
       if (u.includes('suspen') || u.includes('garanti')) return 'suspenso'; return 'inscrito'; };
     const val = v => typeof v === 'number' ? v : (+(String(v || '').replace(/\s|R\$/g, '').replace(/\./g, '').replace(',', '.')) || 0);
     const comp = d => { const t = String(d || ''); let m = t.match(/^(\d{4})-(\d{2})/); if (m) return `${m[1]}-${m[2]}`;
       m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}` : ''; };
     const itens = (r.inscricoes || []).map(i => ({
-      orgao: 'PGFN',
-      descricao: [i.numero ? 'Inscrição ' + i.numero : '', i.natureza, i.receita, i.processo ? 'processo ' + i.processo : ''].filter(Boolean).join(' · '),
+      orgao: /fgts/i.test(String(i.natureza || '')) ? 'FGTS' : 'PGFN',
+      descricao: [i.numero ? 'Inscrição ' + i.numero : '', i.natureza, i.receita, i.situacao ? String(i.situacao).replace(/^ajuizada\s+/i, '').toLowerCase() : '',
+        i.processo ? 'processo ' + i.processo : ''].filter(Boolean).join(' · '),
       situacao: sitDe(i.situacao), competencia: comp(i.data_inscricao), valor: val(i.valor), origem: 'regularize', numero: i.numero || '',
     }));
     itens.forEach((i, n) => { if (!i.valor) erros.push(`inscrição ${n + 1} sem valor`); });
@@ -228,12 +230,31 @@
     ['data_inscricao', /data\s*(d[ae]\s*)?inscri|inscrit[oa]\s*em|data_inscricao|^data$/],
     ['valor', /valor\s*(consolidado|total|atualizado|devido|da d[ií]vida)|saldo\s*(devedor|consolidado|atual)?|valor_consolidado|^valor(\s*\(r\$\))?$|^total$/],
     ['ajuizado', /ajuiz|indicador_ajuizado|execu[cç][aã]o fiscal/],
+    ['processo_judicial', /judicial|n[uú]mero\s*[uú]nico/],
     ['processo', /processo|n[uú]mero\s*(do\s*)?(processo|execu)/],
   ];
+  // CSV do Regularize: separador ";" (ou "," / TAB), campos entre aspas, linhas de cabeçalho antes da tabela
+  function lerCSV(texto) {
+    const t = String(texto || '').replace(/^\uFEFF/, '');
+    const linhas = t.split(/\r?\n/);
+    // separador: o que mais divide a linha mais "larga" do arquivo (as frases do cabeçalho têm vírgula nos valores)
+    const conta = c => Math.max(...linhas.map(l => l.split(c).length));
+    const sep = [';', '\t', ','].sort((a, b) => conta(b) - conta(a))[0];
+    return linhas.map(l => {
+      const out = []; let cur = '', q = false;
+      for (let i = 0; i < l.length; i++) {
+        const ch = l[i];
+        if (q) { if (ch === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+        else if (ch === '"') q = true; else if (ch === sep) { out.push(cur); cur = ''; } else cur += ch;
+      }
+      out.push(cur); return out;
+    });
+  }
   function daPlanilhaRegularize(linhas) {
     const norm = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
     const rows = (linhas || []).map(l => (l || []).map(norm));
-    const ehTitulo = l => l.some(c => /inscri/i.test(c)) && l.some(c => /valor|saldo|total/i.test(c));
+    // linha de títulos: várias colunas preenchidas, uma de inscrição e outra de valor (não a frase "Você possui N inscrições… totalizando")
+    const ehTitulo = l => l.filter(Boolean).length >= 3 && l.some(c => /inscri/i.test(c) && c.length <= 40) && l.some(c => /valor|saldo|total/i.test(c) && c.length <= 40);
     const iTit = rows.findIndex(ehTitulo);
     if (iTit < 0) return { inscricoes: [], colunas: {}, avisos: ['Não achei a linha de títulos (precisa ter uma coluna de inscrição e uma de valor). Confira se é a planilha do Regularize.'] };
     const tit = rows[iTit].map(c => c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[º°]/g, 'o'));
@@ -249,7 +270,7 @@
     const avisos = [];
     if (col.numero == null) avisos.push('Coluna do número da inscrição não encontrada.');
     if (col.valor == null) avisos.push('Coluna de valor não encontrada.');
-    const inscricoes = [];
+    const inscricoes = []; let extintas = 0;
     rows.slice(iTit + 1).forEach(l => {
       const pega = k => (col[k] != null ? l[col[k]] || '' : '');
       const numero = pega('numero'), valorTxt = pega('valor');
@@ -257,18 +278,35 @@
       if (/^(sub)?total/i.test(numero) || (!numero && /^(sub)?total/i.test(l.find(c => c) || ''))) return; // linha de total
       // valor: "12.345,67" (BR), "12345.67" ou número da planilha
       const t = valorTxt.replace(/\s|R\$/g, '');
-      const valor = /,/.test(t) ? +(t.replace(/\./g, '').replace(',', '.')) || 0 : +t || 0;
+      const valor = /,/.test(t) ? +(t.replace(/\./g, '').replace(',', '.')) || 0
+        : /^\d{1,3}(\.\d{3})+$/.test(t) ? +t.replace(/\./g, '') : +t || 0;   // "1.200" = mil e duzentos
+      if (/extint/i.test(pega('situacao'))) { extintas++; return; }   // extinta: o próprio relatório não soma
       const ajuiz = /^(s|sim|true|1)$/i.test(pega('ajuizado')) || /ajuiz/i.test(pega('situacao'));
+      const sem = v => (/^[-\s0/.]*$/.test(v) ? '' : v);            // "-" e "0000 000000/00-00" = sem processo
       inscricoes.push({ numero, natureza: pega('natureza'), receita: pega('receita'),
-        situacao: ajuiz ? 'ajuizada ' + pega('situacao') : pega('situacao'), data_inscricao: pega('data_inscricao'), valor, processo: pega('processo') });
+        situacao: ajuiz && !/ajuiz/i.test(pega('situacao')) ? 'ajuizada ' + pega('situacao') : pega('situacao'), data_inscricao: pega('data_inscricao'), valor,
+        processo: sem(pega('processo_judicial')) || sem(pega('processo')) });
     });
     if (!inscricoes.length) avisos.push('Nenhuma inscrição encontrada abaixo da linha de títulos.');
     const titulos = rows[iTit];
     const colunas = Object.fromEntries(Object.entries(col).map(([k, i]) => [k, titulos[i]]));
-    return { inscricoes, colunas, avisos };
+    // cabeçalho do relatório (antes da tabela): devedor, CNPJ, quantidade e valor informados pelo Regularize
+    const topo = rows.slice(0, iTit).map(l => l.filter(Boolean).join(' '));
+    const achar = re => { for (const l of topo) { const m = l.match(re); if (m) return m[1].trim(); } return ''; };
+    const brl = v => (v ? +v.replace(/\./g, '').replace(',', '.') : null);
+    const relatorio = {
+      devedor: achar(/devedor:\s*(.+)/i), cnpj: achar(/cpf\/cnpj:\s*([\d./-]+)/i),
+      quantidade: +achar(/quantidade de inscri[cç][oõ]es selecionadas\*?:\s*(\d+)/i) || null,
+      total: brl(achar(/valor das inscri[cç][oõ]es selecionadas\*?:\s*R\$\s*([\d.,]+)/i) || achar(/totalizando\s*R\$\s*([\d.,]+)/i)),
+      gerado_em: achar(/gerado em\s*([\d/]+\s*[\d:]*)/i),
+    };
+    const soma = Math.round(inscricoes.reduce((t, i) => t + i.valor, 0) * 100) / 100;
+    if (relatorio.total != null && Math.abs(soma - relatorio.total) > 0.05) avisos.push(`A soma lida (R$ ${soma.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}) não bate com o total do relatório (R$ ${relatorio.total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}).`);
+    if (relatorio.quantidade != null && relatorio.quantidade !== inscricoes.length) avisos.push(`O relatório diz ${relatorio.quantidade} inscrição(ões) e foram lidas ${inscricoes.length}.`);
+    return { inscricoes, colunas, avisos, extintas, relatorio, soma };
   }
 
-  const api = { ORGAOS, SITUACOES, TRIAGEM, LIMITE_VIABILIDADE, PRAZO_CAPAG_DIAS, totais, triagem, capag, estrategias, proposta, lerColado, addDias, deRegularize, daPlanilhaRegularize };
+  const api = { ORGAOS, SITUACOES, TRIAGEM, LIMITE_VIABILIDADE, PRAZO_CAPAG_DIAS, totais, triagem, capag, estrategias, proposta, lerColado, addDias, deRegularize, daPlanilhaRegularize, lerCSV };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Passivo = api;
 })(typeof window !== 'undefined' ? window : globalThis);

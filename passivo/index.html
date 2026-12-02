@@ -324,17 +324,25 @@ function carregarXLSX() {
 async function importarPlanilhaRegularize(input) {
   const f = input.files[0]; input.value = ''; if (!f) return;
   try {
+    let lido = null;
+    if (/\.csv$/i.test(f.name)) {
+      // CSV do Regularize ("Relatório Consolidado da Dívida"): separador ";" e cabeçalho antes da tabela
+      const buf = await f.arrayBuffer();
+      let texto = new TextDecoder('utf-8').decode(buf);
+      if (texto.includes('\uFFFD')) texto = new TextDecoder('windows-1252').decode(buf);
+      lido = P.daPlanilhaRegularize(P.lerCSV(texto));
+    } else {
     await carregarXLSX();
     const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
     const dd = n => String(n).padStart(2, '0');
     // procura a aba que tem a lista de inscrições (a 1ª que o leitor reconhecer)
-    let lido = null;
     for (const nome of wb.SheetNames) {
       const linhas = XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: '' })
         .map(l => l.map(c => c instanceof Date ? `${dd(c.getDate())}/${dd(c.getMonth() + 1)}/${c.getFullYear()}` : c));
       const r = P.daPlanilhaRegularize(linhas);
       if (r.inscricoes.length) { lido = r; break; }
       if (!lido) lido = r;
+    }
     }
     if (!lido || !lido.inscricoes.length) {
       $('reg-info').innerHTML = '⚠️ ' + esc((lido && lido.avisos.join(' ')) || 'Planilha vazia.') + ' Se a planilha for do Regularize mesmo, me mande uma cópia para eu ajustar o leitor.';
@@ -345,7 +353,13 @@ async function importarPlanilhaRegularize(input) {
     if (antes && !confirm(`Substituir as ${antes} inscrição(ões) da PGFN já importadas por ${r.itens.length} da planilha?`)) return;
     S.itens = S.itens.filter(i => i.origem !== 'regularize').concat(r.itens);
     const total = r.itens.reduce((t, i) => t + i.valor, 0);
-    $('reg-info').innerHTML = `📥 <b>${esc(f.name)}</b>: ${r.itens.length} inscrição(ões), total ${total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}. ` +
+    const rel = lido.relatorio || {}, brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const cnpjCaso = ($('r-cnpj') && $('r-cnpj').value || '').replace(/\D/g, ''), cnpjRel = (rel.cnpj || '').replace(/\D/g, '');
+    if (cnpjCaso && cnpjRel && cnpjCaso !== cnpjRel) toast(`Atenção: o relatório é do CNPJ ${rel.cnpj} (${rel.devedor || ''}), diferente do CNPJ deste caso.`, true);
+    $('reg-info').innerHTML = (rel.devedor ? `<b>${esc(rel.devedor)}</b>${rel.cnpj ? ' · ' + esc(rel.cnpj) : ''}${rel.gerado_em ? ' · relatório de ' + esc(rel.gerado_em) : ''}<br>` : '') +
+      `📥 <b>${esc(f.name)}</b>: ${r.itens.length} inscrição(ões), total ${brl(total)}` +
+      (rel.total != null && Math.abs(rel.total - total) < 0.05 ? ' ✅ confere com o total do Regularize' : '') +
+      (lido.extintas ? ` · ${lido.extintas} extinta(s) não importada(s)` : '') + '. ' +
       `Colunas lidas: ${Object.entries(lido.colunas).map(([k, v]) => esc(v)).join(' · ')}.` +
       (lido.avisos.length ? ' ⚠️ ' + esc(lido.avisos.join(' ')) : '') + (r.erros.length ? ' ⚠️ ' + esc(r.erros.join('; ')) : '');
     desenharItens(); calcular();

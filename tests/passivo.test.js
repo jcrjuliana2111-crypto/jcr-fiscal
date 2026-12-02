@@ -109,3 +109,23 @@ test('planilha do Regularize: colunas pelo título, linha de total ignorada, val
   assert.strictEqual(P.deRegularize({ inscricoes: d.inscricoes }).itens[0].valor, 1500.5);
   assert.ok(P.daPlanilhaRegularize([['a', 'b'], ['1', '2']]).avisos.length, 'planilha sem títulos avisa');
 });
+
+test('CSV do Regularize ("Relatório Consolidado da Dívida"): cabeçalho, ";" e situações reais', () => {
+  const P = require('../passivo/passivo-core.js');
+  const csv = '﻿Relatório Consolidado da Dívida\r\nDevedor: EMPRESA EXEMPLO LTDA.\r\nCPF/CNPJ: 11.222.333/0001-81\r\n\r\nRelatório gerado em 02/12/2026 12:39\r\n' +
+    '"Você possui 4 inscrições em Dívida Ativa da União e do FGTS, totalizando R$ 3.400,5."\r\n\r\nQuantidade de inscrições selecionadas*: 3\r\n"Valor das inscrições selecionadas*: R$ 3.400,5"\r\n\r\n' +
+    'Inscrição;Valor Total Consolidado;Natureza da Inscrição;Situação da Inscrição;Data da Inscrição;Nome Devedor Principal;CPF/CNPJ Devedor Principal;Processo Administrativo;Número Único do Processo Judicial;PFN Responsável\r\n' +
+    '"70 6 20 000001-01";"1.200,5";"Tributária";"ATIVA AJUIZADA NEGOCIADA NO SISPAR";"04/05/2020";"EMPRESA EXEMPLO LTDA.";"11.222.333/0001-81";"19321 000001/2020-23";"5000001-65.2022.4.02.5107";"SEGUNDA REGIAO"\r\n' +
+    '"70 6 21 000002-05";"0";"Tributária";"EXTINTA POR PAGAMENTO DEVOLVIDA OU ARQUIVADA";"06/07/2021";"EMPRESA EXEMPLO LTDA.";"11.222.333/0001-81";"19321 000002/2021-30";"-";"SEGUNDA REGIAO"\r\n' +
+    '"157000001";"1.200";"Previdenciária";"NEGOCIADO NO SISPAR";"04/05/2019";"EMPRESA EXEMPLO LTDA.";"11.222.333/0001-81";"-";"-";"SEGUNDA REGIÃO"\r\n' +
+    '"70 9 25 000003-96";"1.000";"FGTS";"ATIVA EM COBRANCA";"09/07/2025";"EMPRESA EXEMPLO LTDA";"11.222.333/0001-81";"0000 000000/00-00";"-";"-"\r\n';
+  const r = P.daPlanilhaRegularize(P.lerCSV(csv));
+  assert.deepStrictEqual(r.avisos, []);
+  assert.strictEqual(r.extintas, 1);
+  assert.deepStrictEqual([r.relatorio.devedor, r.relatorio.cnpj, r.relatorio.quantidade, r.relatorio.total], ['EMPRESA EXEMPLO LTDA.', '11.222.333/0001-81', 3, 3400.5]);
+  const itens = P.deRegularize({ inscricoes: r.inscricoes }).itens;
+  assert.deepStrictEqual(itens.map(i => [i.orgao, i.situacao, i.competencia, i.valor]),
+    [['PGFN', 'parcelado', '2020-05', 1200.5], ['PGFN', 'parcelado', '2019-05', 1200], ['FGTS', 'inscrito', '2025-07', 1000]]);
+  assert.ok(itens[0].descricao.includes('processo 5000001-65.2022.4.02.5107') && itens[0].descricao.includes('ajuizada'));
+  assert.ok(!itens[2].descricao.includes('processo'), '"0000 000000/00-00" não é processo');
+});

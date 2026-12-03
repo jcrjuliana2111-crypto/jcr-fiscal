@@ -588,10 +588,10 @@ async function lerReferenciasCentro() {
     [e.competencia, e.vencimento, e.dataPagamento].some(d => d && d >= a.de && d <= a.ate));
   if (!falta.length) return msg('ok', 'Todos os recebimentos do período já têm o código de referência lido.');
   let lidos = 0, achados = 0;
-  for (let i = 0; i < falta.length; i += 40) {
+  for (let i = 0; i < falta.length; i += 60) {
     msg('info', `Lendo o nº da nota (código de referência) no Conta Azul… ${i}/${falta.length}`);
     try {
-      for (const r of await api('referencias', { ids: falta.slice(i, i + 40).map(e => e.id) })) {
+      for (const r of await api('referencias', { ids: falta.slice(i, i + 60).map(e => e.id) })) {
         if (r.erro) continue;
         cache[r.id] = { ...(cache[r.id] || {}), referencia: r.referencia }; lidos++;
         if (r.referencia) achados++;

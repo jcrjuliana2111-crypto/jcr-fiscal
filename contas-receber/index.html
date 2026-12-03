@@ -261,8 +261,10 @@ async function buscarCA() {
       msg('info', `Buscando contas a receber no Conta Azul (vencimento de ${C.dt(a)} a ${C.dt(b)})${partes.length > 1 ? ` — parte ${i + 1} de ${partes.length}` : ''}…`);
       for (const x of await api('parcelas', { de: a, ate: b, tipos: ['receber'], todos: true })) if (!vistos.has(x.id)) { vistos.add(x.id); ps.push(x); }
     }
-    contas = ps.map(p => ({ id: p.id, cliente: p.nome || '—', documento: p.documento || '', id_cliente: p.id_cliente || '', valor: p.valor, total: p.total || p.valor, vencimento: p.vencimento,
-      competencia: p.competencia || '', descricao: p.descricao || '', criado_em: p.criado_em || '', status: p.status || '', pago: p.pago || 0, referencia: p.referencia || '' }));
+    // mantém o que já foi lido antes (código de referência, CNPJ): não lê de novo
+    const antes = new Map(contas.map(c => [c.id, c]));
+    contas = ps.map(p => ({ ...(antes.has(p.id) ? { referencia: antes.get(p.id).referencia || '', refLida: antes.get(p.id).refLida, documento: antes.get(p.id).documento || '' } : {}), id: p.id, cliente: p.nome || '—', documento: p.documento || (antes.get(p.id) || {}).documento || '', id_cliente: p.id_cliente || '', valor: p.valor, total: p.total || p.valor, vencimento: p.vencimento,
+      competencia: p.competencia || '', descricao: p.descricao || '', criado_em: p.criado_em || '', status: p.status || '', pago: p.pago || 0, referencia: p.referencia || (antes.get(p.id) || {}).referencia || '', refLida: (antes.get(p.id) || {}).refLida }));
     salvarLocal(); render();
     msg('ok', `${contas.length} conta(s) a receber do Conta Azul carregadas.`);
     if (contas.length && !contas.some(c => c.criado_em)) diagnosticarDataLancamento();
@@ -301,14 +303,15 @@ async function lerReferencias() {
   } catch (_) {}
   if (!alvo.length) return;
   let lidas = 0, achadas = 0;
-  for (let i = 0; i < alvo.length; i += 40) {
-    msg('info', `Lendo o “Código de referência” no Conta Azul… ${i}/${alvo.length}`);
+  for (let i = 0; i < alvo.length; i += 60) {
+    msg('info', `Lendo o “Código de referência” no Conta Azul… ${i}/${alvo.length} (só na 1ª vez; depois fica guardado)`);
     try {
-      for (const r of await api('referencias', { ids: alvo.slice(i, i + 40).map(c => c.id) })) {
+      for (const r of await api('referencias', { ids: alvo.slice(i, i + 60).map(c => c.id) })) {
         const c = contas.find(x => x.id === r.id); lidas++;
         if (c && !r.erro) c.refLida = true;
         if (c && r.referencia) { c.referencia = r.referencia; achadas++; }
       }
+      salvarLocal();                                   // guarda a cada lote: se fechar a página, não lê de novo
     } catch (e) { msg('erro', esc(e.message)); break; }
   }
   salvarLocal(); render();

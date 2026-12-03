@@ -104,11 +104,22 @@ async function caRaw(cliente: string, path: string, init: RequestInit = {}) {
   });
 }
 async function ca(cliente: string, path: string, init: RequestInit = {}) {
-  const r = await caRaw(cliente, path, init);
+  let r = await caRaw(cliente, path, init);
+  for (let t = 1; r.status === 429 && t <= 4; t++) {           // limite de requisições: espera e tenta de novo
+    await new Promise((ok) => setTimeout(ok, 800 * t));
+    r = await caRaw(cliente, path, init);
+  }
   const txt = await r.text();
   const body = txt ? (() => { try { return JSON.parse(txt); } catch { return txt; } })() : null;
   if (!r.ok) throw new Error(`Conta Azul ${r.status} em ${path.split('?')[0]}: ${typeof body === 'string' ? body : JSON.stringify(body)}`);
   return body;
+}
+// executa fn em até n itens ao mesmo tempo, mantendo a ordem do resultado
+async function emParalelo<T, R>(itens: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(itens.length);
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, itens.length) }, async () => { while (i < itens.length) { const k = i++; out[k] = await fn(itens[k]); } }));
+  return out;
 }
 const itensDe = (r: any) => r?.itens ?? r?.items ?? (Array.isArray(r) ? r : []);
 // "Código de referência" do lançamento, em qualquer dos nomes que a API usa (na parcela ou no evento)
@@ -415,12 +426,10 @@ async function camposReceber(cliente: string, id: string) {
 }
 // "Código de referência" de várias contas (quando a lista não traz): lê a parcela de cada uma
 async function referencias(cliente: string, ids: string[]) {
-  const out = [];
-  for (const id of ids.slice(0, 40)) {
-    try { const p = await ca(cliente, `/v1/financeiro/eventos-financeiros/parcelas/${id}`); out.push({ id, referencia: String(refDe(p) ?? '') }); }
-    catch (e) { out.push({ id, referencia: '', erro: String((e as Error).message).slice(0, 160) }); }
-  }
-  return out;
+  return emParalelo(ids.slice(0, 60), 8, async (id) => {
+    try { const p = await ca(cliente, `/v1/financeiro/eventos-financeiros/parcelas/${id}`); return { id, referencia: String(refDe(p) ?? '') }; }
+    catch (e) { return { id, referencia: '', erro: String((e as Error).message).slice(0, 160) }; }
+  });
 }
 
 // ---------- provisão → nota: atualiza valor (líquido da nota) e código de referência (nº da nota) ----------
@@ -473,12 +482,10 @@ async function atualizarProvisao(cliente: string, x: { parcela_id: string; valor
 }
 // CNPJ/CPF dos clientes (a lista de contas a receber nem sempre traz)
 async function documentos(cliente: string, ids: string[]) {
-  const out = [];
-  for (const id of [...new Set(ids)].slice(0, 80)) {
-    try { const p = await ca(cliente, `/v1/pessoas/${id}`); out.push({ id, documento: String(p?.documento ?? p?.cnpj ?? p?.cpf ?? '').replace(/\D/g, ''), nome: p?.nome ?? '' }); }
-    catch (e) { out.push({ id, documento: '', erro: String((e as Error).message).slice(0, 160) }); }
-  }
-  return out;
+  return emParalelo([...new Set(ids)].slice(0, 80), 8, async (id) => {
+    try { const p = await ca(cliente, `/v1/pessoas/${id}`); return { id, documento: String(p?.documento ?? p?.cnpj ?? p?.cpf ?? '').replace(/\D/g, ''), nome: p?.nome ?? '' }; }
+    catch (e) { return { id, documento: '', erro: String((e as Error).message).slice(0, 160) }; }
+  });
 }
 
 // ---------- previsão de pagamento (contas a pagar do dia) ----------

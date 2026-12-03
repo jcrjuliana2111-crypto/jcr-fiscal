@@ -150,3 +150,14 @@ test('período: só as notas emitidas no período contam; duplicada (XML + plani
   const r = R.conciliar(j.notas, [], {}, { de: '2026-11-01', ate: '2026-11-30' });
   assert.equal(r.resumo.notas, 1); assert.equal(r.resumo.foraPeriodo, 2); assert.equal(r.linhas.length, 1);
 });
+
+test('não sugere conta que vence antes da emissão nem conta que cita outra nota na descrição', () => {
+  const n = { tipo: 'NFS-e', numero: '430', emissao: '2026-11-25', valor: 9300, liquido: 8728.05, tomador: 'CLIENTE TESTE', documento: '11222333000181' };
+  const c = (id, venc, descricao) => ({ id, cliente: 'CLIENTE TESTE', documento: '11222333000181', total: 8728.05, valor: 8728.05, vencimento: venc, competencia: venc, descricao });
+  let r = R.conciliar([n], [c('a', '2026-07-17', 'Cobrança paciente março')]);
+  assert.equal(r.resumo.sugestoes, 0); assert.equal(r.resumo.faltantes, 1);
+  r = R.conciliar([n], [c('b', '2027-06-20', 'NFS 201 cobrança administrativa')]);
+  assert.equal(r.resumo.sugestoes, 0);
+  r = R.conciliar([n], [c('d', '2027-06-20', 'Cobrança administrativa')]);
+  assert.equal(r.resumo.sugestoes, 1);
+});

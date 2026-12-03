@@ -214,10 +214,15 @@
       if (c) { usadas.add(c.id); linhas.push({ tipo: 'cancelada', nota: n, conta: c, aviso: `a nota ${n.numero} foi CANCELADA, mas está lançada no Conta Azul — exclua ou ajuste o lançamento` }); }
     }
     const provTxt = new Map(contas.map(c => [c.id, ehProvisaoTexto(c)]));
+    // descrição que cita OUTRA nota ("NFS 201 ...") não é desta nota
+    const notasDesc = new Map(contas.map(c => [c.id, [...norm(c.descricao).matchAll(/\b(?:nfs-?e|nf-?e|nfs|nf|nota)s?\s*(?:n[º°o.]*\s*)?(\d+)/g)].map(m => m[1].replace(/^0+/, ''))]));
+    const outraNota = (n, c) => { const l = notasDesc.get(c.id); return l.length > 0 && !l.includes(semZero(n.numero)); };
+    // conta que vence antes da emissão da nota não é dela (a conta nasce da nota)
+    const venceAntes = (n, c, folga = 5) => !!(n.emissao && c.vencimento && dd(n.emissao, c.vencimento) < -folga);
     const livre = c => !usadas.has(c.id) && !refC.get(c.id);    // sem código de referência de outra nota
     // 3. automático: mesmo cliente (CNPJ ou nome) + valor + data perto (ou nº da nota na descrição)
     for (const n of [...resto]) {
-      const c = melhor(n, c => (livre(c) && valorOk(n, c) && (perto(n, c) || temNumero(n, c)) && mesmoCliente(n, c) ? (temNumero(n, c) ? 200 : 100) + (mesmoDoc(n, c) ? 20 : 0) - Math.min(distancia(n, c), 99) : null));
+      const c = melhor(n, c => (livre(c) && valorOk(n, c) && (temNumero(n, c) || (perto(n, c) && !outraNota(n, c))) && mesmoCliente(n, c) ? (temNumero(n, c) ? 200 : 100) + (mesmoDoc(n, c) ? 20 : 0) - Math.min(distancia(n, c), 99) : null));
       if (c) { conc(n, c, { pelo: mesmoDoc(n, c) ? 'CNPJ' : 'nome' }); tirar(n); }
     }
     // 4. nº da nota na descrição com valor diferente
@@ -227,13 +232,13 @@
     }
     // 5. sugestões (confirmar à mão): mesmo CNPJ/cliente e mesmo valor, mas data longe
     for (const n of [...resto]) {
-      const c = melhor(n, c => (livre(c) && valorOk(n, c) && mesmoCliente(n, c) ? (mesmoDoc(n, c) ? 1000 : 0) - distancia(n, c) : null));
+      const c = melhor(n, c => (livre(c) && valorOk(n, c) && !venceAntes(n, c) && !outraNota(n, c) && mesmoCliente(n, c) ? (mesmoDoc(n, c) ? 1000 : 0) - distancia(n, c) : null));
       if (c) { usadas.add(c.id); tirar(n); linhas.push({ tipo: 'sugestao', nota: n, conta: c, pelo: mesmoDoc(n, c) ? 'CNPJ' : 'nome', ...conferirValor(n, c),
         aviso: `sugestão pelo ${mesmoDoc(n, c) ? 'CNPJ' : 'nome do cliente'} e valor (datas distantes) — confira e aceite` }); }
     }
     // 6. provisão: conta do mesmo cliente, sem código de referência, perto da emissão (ou com "provisão" na descrição) e valor diferente
     for (const n of [...resto]) {
-      const c = melhor(n, c => (livre(c) && (perto(n, c, 45, 75) || (provTxt.get(c.id) && perto(n, c, 90, 150))) && mesmoCliente(n, c) ? (provTxt.get(c.id) ? 500 : 0) + (mesmoDoc(n, c) ? 50 : 0) - distancia(n, c) : null));
+      const c = melhor(n, c => (livre(c) && !outraNota(n, c) && !venceAntes(n, c, 15) && (perto(n, c, 45, 75) || (provTxt.get(c.id) && perto(n, c, 90, 150))) && mesmoCliente(n, c) ? (provTxt.get(c.id) ? 500 : 0) + (mesmoDoc(n, c) ? 50 : 0) - distancia(n, c) : null));
       if (c) { usadas.add(c.id); tirar(n); const liq = n.liquido || n.valor;
         linhas.push({ tipo: 'provisao', nota: n, conta: c, pelo: mesmoDoc(n, c) ? 'CNPJ' : 'nome', diferenca: r2(r2(c.total || c.valor) - liq),
           aviso: `provisão do Conta Azul (${r2(c.total || c.valor).toFixed(2)}) para esta nota: atualizar para o líquido ${liq.toFixed(2)} e pôr o nº ${n.numero} no código de referência — não criar outro lançamento` }); }

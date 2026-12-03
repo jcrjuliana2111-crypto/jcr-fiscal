@@ -51,7 +51,21 @@ details.inst{background:var(--surface);border:1px solid var(--border);border-rad
 details.inst summary{cursor:pointer;font-weight:700}
 details.inst ol{padding-left:20px;line-height:1.65;margin-top:8px}
 @media (max-width:860px){main{padding:16px 16px 90px}.g2,.g3,.g4,.kpis{grid-template-columns:1fr}}
+/* Ver relatório na tela: mesmo visual do PDF */
+#prev-bar{display:none}
+html:has(body.preview),body.preview{background:#e9ebf0}
+body.preview main{background:#fff;color:#111;max-width:900px;margin:64px auto 40px;padding:32px 36px;border-radius:6px;box-shadow:0 4px 24px rgba(0,0,0,.18);font-size:13px}
+body.preview .no-print,body.preview #jcr-portal-pill{display:none!important}
+body.preview .card,body.preview .kpi{border:1px solid #ccc;background:#fff;color:#111}
+body.preview .card h3,body.preview th,body.preview .kpi span,body.preview .help{color:#444}
+body.preview td{border-color:#ddd}
+body.preview .aviso{background:#fff8e1;color:#333}
+body.preview #rel-cab{display:flex!important;align-items:center;gap:14px;border-bottom:3px solid var(--cor,#212839);padding-bottom:10px;margin-bottom:14px}
+body.preview #rel-cab img{max-height:56px}
+body.preview #prev-bar{display:flex;position:fixed;top:0;left:0;right:0;z-index:50;gap:8px;align-items:center;justify-content:center;padding:10px;background:#212839;color:#fff}
 @media print{
+  #prev-bar{display:none!important}
+  body.preview main{margin:0;padding:0;box-shadow:none;max-width:none}
   body,html{background:#fff;color:#000;font-size:11.5px}
   .no-print,#jcr-portal-pill{display:none!important}
   .card,.kpi{border:1px solid #ccc;background:#fff;break-inside:avoid}
@@ -63,6 +77,9 @@ details.inst ol{padding-left:20px;line-height:1.65;margin-top:8px}
 </style>
 </head>
 <body>
+<div id="prev-bar"><b style="margin-right:10px">Relatório de Gestão de Passivo · visualização</b>
+  <button class="btn" onclick="window.print()">Imprimir / PDF</button>
+  <button class="btn sec" onclick="verRelatorio(false)">✕ Fechar</button></div>
 <main>
   <div id="rel-cab"></div>
   <div class="head no-print">
@@ -72,6 +89,7 @@ details.inst ol{padding-left:20px;line-height:1.65;margin-top:8px}
       <a class="btn sec" href="biblioteca.html">📚 Estudo e modelos</a>
       <button class="btn sec" onclick="novo()">Novo</button>
       <button class="btn sec" onclick="salvar()">Salvar</button>
+      <button class="btn sec" onclick="verRelatorio(true)">👁 Ver relatório</button>
       <button class="btn" onclick="window.print()">Diagnóstico PDF</button>
     </div>
   </div>
@@ -89,7 +107,7 @@ details.inst ol{padding-left:20px;line-height:1.65;margin-top:8px}
       <li><b>3. CAPAG:</b> classe, valor e data de ciência (o robô preenche). O sistema calcula o prazo de 30 dias para pedir revisão.</li>
       <li><b>4. Honorários:</b> fixo e êxito da JCR; escritório parceiro só entra se houver tema jurídico (execução, protesto). São dois contratos separados.</li>
       <li><b>🤖 Robô Passivo Tributário</b> (logo abaixo do cliente): confira o CNPJ, clique em <b>Pedir consulta (PGFN + Receita)</b>, faça o login quando a Maju avisar (sua procuração ou o certificado do cliente) e, depois de concluído, clique em <b>Trazer resultado</b>. Os débitos da PGFN e da Receita entram no card 2; a certidão, as omissões e os PDFs aparecem no diagnóstico. A fila fica em <a href="regularize.html">Robô Passivo Tributário</a>.</li>
-      <li><b>Resultado:</b> o diagnóstico à direita/abaixo mostra totais, estratégias administrativas, pontos para análise jurídica e a proposta. <b>Salvar</b> grava; <b>Diagnóstico PDF</b> gera o documento para o cliente.</li>
+      <li><b>Resultado:</b> o diagnóstico à direita/abaixo mostra totais, débitos, estratégias administrativas, pontos para análise jurídica e a proposta. <b>Salvar</b> grava; <b>👁 Ver relatório</b> mostra na tela exatamente como o cliente vai receber (Esc fecha); <b>Diagnóstico PDF</b> gera o documento.</li>
     </ol>
     <p class="help">Antes de entregar: confira editais, prazos e percentuais em fonte oficial. Prescrição, decadência e defesas em execução são sempre do advogado parceiro.</p>
   </details>
@@ -235,6 +253,8 @@ function calcular() {
     ${tri.observacoes.length ? `<p class="help">Observações: ${esc(tri.observacoes.join('; '))}.</p>` : ''}
     ${linhasOrg ? `<div class="tbl" style="margin-top:10px"><table><thead><tr><th>Órgão</th><th class="n">Valor</th></tr></thead><tbody>${linhasOrg}</tbody></table></div>` : ''}
   </div>
+  ${S.itens.length ? `<div class="card"><h3>Débitos levantados</h3><div class="tbl"><table><thead><tr><th>Órgão</th><th>Descrição</th><th>Situação</th><th>Competência</th><th class="n">Valor</th></tr></thead><tbody>${S.itens.map(i => `<tr><td>${esc((P.ORGAOS[i.orgao] || {}).nome || i.orgao)}</td><td>${esc(i.descricao)}</td><td>${esc(P.SITUACOES[i.situacao] || i.situacao)}</td><td>${esc(i.competencia ? i.competencia.split('-').reverse().join('/') : '')}</td><td class="n">${brl(i.valor)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+  ${S.obs ? `<div class="card"><h3>Observações</h3><p style="white-space:pre-line">${esc(S.obs)}</p></div>` : ''}
   ${cp.classe ? `<div class="card"><h3>CAPAG</h3><p>Classe <b>${esc(cp.classe)}</b>${S.capag.valor ? ' · capacidade ' + brl(S.capag.valor) : ''}${cp.prazo ? ` · prazo de revisão até <b>${dbr(cp.prazo)}</b> (${cp.diasRestantes >= 0 ? cp.diasRestantes + ' dia(s)' : 'vencido'})` : ''}</p><p class="help">${esc(cp.situacao)}</p></div>` : ''}
   <div class="card"><h3>Estratégias administrativas (JCR)</h3>${lista(est.administrativo)}${(S.regularize && (S.regularize.modalidades || []).length) ? `<p style="margin-top:8px"><b>Modalidades disponíveis no Regularize</b> (consulta de ${esc(S.regularize.consultado_em || '')}):</p><ul class="l">${S.regularize.modalidades.map(m => `<li>${esc(m.nome)}${m.entrada ? ' · entrada ' + esc(m.entrada) : ''}${m.prazo ? ' · ' + esc(m.prazo) : ''}${m.desconto ? ' · desconto ' + esc(m.desconto) : ''}</li>`).join('')}</ul>` : ''}</div>
   ${(S.regularize && (S.regularize.rfb || (S.regularize.arquivos || []).length)) ? (() => { const f = S.regularize.rfb || {};
@@ -288,16 +308,18 @@ function preencher() {
 function abrir(id) {
   const x = CASOS.find(c => c.id === id); if (!x) return novo();
   const d = x.dados || {};
-  S = { id: x.id, cliente_id: x.cliente_id, cliente_nome: x.cliente_nome || '', nome: x.nome, triagem: d.triagem || {}, itens: d.itens || [], capag: d.capag || {}, honorarios: d.honorarios || {}, regularize: d.regularize || {} };
+  S = { id: x.id, cliente_id: x.cliente_id, cliente_nome: x.cliente_nome || '', nome: x.nome, triagem: d.triagem || {}, itens: d.itens || [], capag: d.capag || {}, honorarios: d.honorarios || {}, regularize: d.regularize || {}, obs: d.observacoes || '' };
   preencher();
 }
+function verRelatorio(on) { calcular(); document.body.classList.toggle('preview', !!on); window.scrollTo(0, 0); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('preview')) verRelatorio(false); });
 function novo() { S = vazio(); $('sel-caso').value = ''; preencher(); }
 
 async function salvar() {
   lerForm();
   S.nome = $('f-nome').value.trim() || 'Diagnóstico de passivo ' + new Date().toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' });
   const linha = { nome: S.nome, cliente_id: S.cliente_id || null, cliente_nome: S.cliente_nome || null,
-    dados: { tipo: 'passivo', triagem: S.triagem, itens: S.itens, capag: S.capag, honorarios: S.honorarios, regularize: S.regularize || {}, resultado: S.resultado || null }, updated_at: new Date().toISOString() };
+    dados: { tipo: 'passivo', triagem: S.triagem, itens: S.itens, capag: S.capag, honorarios: S.honorarios, regularize: S.regularize || {}, resultado: S.resultado || null, observacoes: S.obs || '' }, updated_at: new Date().toISOString() };
   const r = S.id ? await sb.from('rt_simulacoes').update(linha).eq('id', S.id).select().single() : await sb.from('rt_simulacoes').insert(linha).select().single();
   if (r.error) return toast('Não salvou: ' + r.error.message, true);
   S.id = r.data.id; await carregar(); toast('Caso salvo.');

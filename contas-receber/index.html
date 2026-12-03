@@ -399,9 +399,9 @@ function render() {
     ['Notas sem lançamento', `${rs.faltantes} <small style="font-size:12px">${brl(rs.valorFaltantes)}</small>`],
     ['Recebimentos sem nota', `${rs.semNota} <small style="font-size:12px">${brl(rs.valorSemNota)}</small>`], ['Contas no Conta Azul', contas.length],
   ].map(([l, v]) => `<div class="stat"><div class="stat-label">${l}</div><div class="stat-value">${v}</div></div>`).join('');
-  const naAba = (l, t) => t === 'todas' || l.tipo === t || (t === 'divergente' && l.tipo === 'conciliada' && l.valorStatus && l.valorStatus !== 'ok');
+  const naAba = (l, t) => t === 'todas' || l.tipo === t || (t === 'divergente' && l.tipo === 'conciliada' && l.valorStatus && l.valorStatus !== 'ok') || (t === 'ajustes' && !!l.ajustes && !l.grupoSeguinte);
   const qtd = t => resultado.linhas.filter(l => naAba(l, t)).length;
-  $('tabs').innerHTML = [['todas', 'Todas'], ['faltante', 'Notas sem lançamento'], ['provisao', 'Provisões'], ['sugestao', 'Sugestões'], ['divergente', 'Valor divergente'], ['cancelada', 'Canceladas lançadas'], ['sem_nota', 'Recebimentos sem nota'], ['conciliada', 'Conciliadas']]
+  $('tabs').innerHTML = [['todas', 'Todas'], ['faltante', 'Notas sem lançamento'], ['provisao', 'Provisões'], ['sugestao', 'Sugestões'], ['divergente', 'Valor divergente'], ['ajustes', 'Ajustes no Conta Azul'], ['cancelada', 'Canceladas lançadas'], ['sem_nota', 'Recebimentos sem nota'], ['conciliada', 'Conciliadas']]
     .map(([t, n]) => `<div class="tab ${aba === t ? 'active' : ''}" onclick="aba='${t}';render()">${n} (${qtd(t)})</div>`).join('');
   const q = C.norm($('busca').value);
   const vis = resultado.linhas.filter(l => naAba(l, aba) && passaFiltros(l) &&
@@ -411,7 +411,7 @@ function render() {
     const n = l.nota, c = l.conta, [cls, nome] = SIT[l.tipo], kn = n ? resultado.chave(n) : '';
     return `<tr>
       <td>${l.tipo === 'faltante' ? `<input type="checkbox" style="width:auto" ${marcadas.has(kn) ? 'checked' : ''} onchange="marcar('${esc(kn)}', this.checked)">` : ''}</td>
-      <td><span class="pill ${cls}">${nome}</span>${l.manual ? '<small>vínculo manual</small>' : ''}${l.grupo ? `<small>lançamento único de ${l.grupo.numeros.length} notas</small>` : ''}${l.pelaRef ? '<small>pelo código de referência</small>' : l.pelo ? `<small>pelo ${esc(l.pelo)}</small>` : ''}${l.provisao ? '<small>parece provisão</small>' : ''}${l.aviso ? `<div class="av ${l.tipo === 'cancelada' || l.valorStatus === 'diverge' || l.valorStatus === 'bruto' ? 'alto' : 'medio'}">${esc(l.aviso)}</div>` : ''}</td>
+      <td><span class="pill ${cls}">${nome}</span>${l.manual ? '<small>vínculo manual</small>' : ''}${l.grupo ? `<small>lançamento único de ${l.grupo.numeros.length} notas</small>` : ''}${l.pelaRef ? '<small>pelo código de referência</small>' : l.pelo ? `<small>pelo ${esc(l.pelo)}</small>` : ''}${l.provisao ? '<small>parece provisão</small>' : ''}${l.ajustes ? `<div class="av medio">✏️ Ajustar no Conta Azul:<br>${l.ajustes.map(a => a.campo === 'referencia' ? `• Código de referência${a.de ? ` “${esc(a.de)}”` : ''} → <b>${esc(a.para)}</b> (${esc(a.motivo)})` : `• Descrição: ${esc(a.motivo)}`).join('<br>')}</div>` : ''}${l.aviso ? `<div class="av ${l.tipo === 'cancelada' || l.valorStatus === 'diverge' || l.valorStatus === 'bruto' ? 'alto' : 'medio'}">${esc(l.aviso)}</div>` : ''}</td>
       <td>${esc(n ? n.tomador : c.cliente)}${n && n.documento ? `<small>${esc(n.documento)}</small>` : ''}</td>
       <td class="mono">${n ? esc(n.numero) + `<small>${esc(n.tipo)}</small>` : '—'}</td>
       <td class="mono">${n ? C.dt(n.emissao) : '—'}</td>
@@ -424,7 +424,7 @@ function render() {
         ${l.tipo === 'faltante' ? `<button class="link" onclick="abrirCriar('${esc(kn)}')">Criar no Conta Azul</button> · <button class="link" onclick="abrirVincular('${esc(kn)}')">Vincular</button> · ` : ''}
         ${l.tipo === 'provisao' ? `<button class="link" onclick="atualizarProvisao('${esc(kn)}')"><b>Atualizar provisão</b></button> · <button class="link" onclick="abrirCriar('${esc(kn)}')">Criar outro</button> · ` : ''}
         ${l.tipo === 'sugestao' ? `<button class="link" onclick="aceitar('${esc(kn)}', '${esc(c.id)}')"><b>Aceitar</b></button> · <button class="link" onclick="abrirVincular('${esc(kn)}')">Outra conta</button> · ` : ''}
-        ${l.tipo === 'conciliada' && !l.grupoSeguinte && !(l.grupo && l.grupo.faltam.length) && ((l.valorStatus !== 'ok' && !(c.pago > 0)) || !c.referencia) ? `<button class="link" onclick="atualizarProvisao('${esc(kn)}')">${l.valorStatus !== 'ok' && !(c.pago > 0) ? 'Corrigir p/ líquido' : 'Gravar nº no cód. referência'}</button> · ` : ''}
+        ${l.tipo === 'conciliada' && !l.grupoSeguinte && !(l.grupo && l.grupo.faltam.length) && ((l.valorStatus !== 'ok' && !(c.pago > 0)) || refAjuste(l)) ? `<button class="link" onclick="atualizarProvisao('${esc(kn)}')">${l.valorStatus !== 'ok' && !(c.pago > 0) ? 'Corrigir p/ líquido' : `Gravar “${esc(refAjuste(l))}” no cód. referência`}</button> · ` : ''}
         ${n ? `<button class="link" onclick="editarNota('${esc(kn)}')">Editar nota</button>` : ''}
         ${c ? `${n ? ' · ' : ''}<button class="link" onclick="abrirEditarConta('${esc(c.id)}')">Editar no Conta Azul</button>` : ''}
         ${l.manual ? ` · <button class="link danger" onclick="desvincular('${esc(kn)}')">desvincular</button>` : ''}
@@ -603,17 +603,19 @@ function abrirVincular(kn) {
 function vincular(kn) { const id = $('mVinc').value; if (!id) return; vinculos[kn] = id; salvarLocal(); fecharModal(); render(); }
 function aceitar(kn, id) { vinculos[kn] = id; salvarLocal(); render(); msg('ok', 'Sugestão aceita (vínculo manual).'); }
 // provisão → nota (ou conciliada com valor errado / sem referência): grava no Conta Azul o líquido da nota e o nº no código de referência
+// código de referência a gravar (padrão "NFS 201" / "NFs 450 A 452"), quando o lançamento não está no padrão
+const refAjuste = l => { const a = (l.ajustes || []).find(a => a.campo === 'referencia'); return a ? a.para : (l.tipo === 'provisao' && !l.conta.referencia ? R.refPadrao([l.nota]) : ''); };
 async function atualizarProvisao(kn) {
   const l = resultado.linhas.find(x => x.nota && resultado.chave(x.nota) === kn && x.conta);
   if (!l) return;
   const n = l.nota, c = l.conta, liq = l.grupo ? l.grupo.liquido : n.liquido || n.valor, desc = l.grupo ? '' : (c.descricao || '').match(new RegExp(`(^|\\D)0*${n.numero}(\\D|$)`)) ? '' : `${(c.descricao || '').trim()} - NF ${n.numero}`.replace(/^ - /, '');
-  const muda = [r2(c.total || c.valor) !== liq ? `valor ${brl(c.total || c.valor)} → ${brl(liq)} (${l.grupo ? `soma dos líquidos das notas ${l.grupo.notas.join(', ')}` : 'líquido da nota'})` : '', !c.referencia ? `código de referência → ${n.numero}` : '', desc ? `descrição → “${desc}”` : ''].filter(Boolean);
+  const muda = [r2(c.total || c.valor) !== liq ? `valor ${brl(c.total || c.valor)} → ${brl(liq)} (${l.grupo ? `soma dos líquidos das notas ${l.grupo.notas.join(', ')}` : 'líquido da nota'})` : '', refAjuste(l) ? `código de referência${c.referencia ? ` “${c.referencia}”` : ''} → ${refAjuste(l)}` : '', desc ? `descrição → “${desc}”` : ''].filter(Boolean);
   if (!muda.length) return msg('ok', 'Nada para alterar.');
   if (c.status === 'RECEBIDO' || c.pago > 0) return msg('erro', 'Esta conta já tem recebimento: altere o valor direto no Conta Azul (desfazendo a baixa, se preciso).');
   if (!confirm(`Alterar no Conta Azul a conta de ${c.cliente} (venc. ${C.dt(c.vencimento)}):\n• ${muda.join('\n• ')}\n\nNão cria outro lançamento.`)) return;
   try {
     msg('info', 'Atualizando no Conta Azul…');
-    const r = await api('atualizar-provisao', { parcela_id: c.id, valor: r2(c.total || c.valor) !== liq ? liq : undefined, referencia: c.referencia ? undefined : n.numero, descricao: desc || undefined });
+    const r = await api('atualizar-provisao', { parcela_id: c.id, valor: r2(c.total || c.valor) !== liq ? liq : undefined, referencia: refAjuste(l) || undefined, descricao: desc || undefined });
     if (r.feito.includes('valor')) { c.total = liq; c.valor = liq; }
     if (r.referencia) c.referencia = r.referencia;
     if (r.descricao) c.descricao = r.descricao;

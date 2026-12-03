@@ -161,3 +161,27 @@ test('não sugere conta que vence antes da emissão nem conta que cita outra not
   r = R.conciliar([n], [c('d', '2027-06-20', 'Cobrança administrativa')]);
   assert.equal(r.resumo.sugestoes, 1);
 });
+
+test('referência e descrição com NFS / NF / NFe: tipo da nota respeitado e ajustes sugeridos', () => {
+  assert.deepEqual(R.citacoes('NFS-e nº 0201'), [{ num: '201', tipo: 'nfs' }]);
+  assert.deepEqual(R.citacoes('NFe 1234'), [{ num: '1234', tipo: 'nfe' }]);
+  assert.deepEqual(R.citacoes('Contrato 15'), []);
+  assert.deepEqual(R.citacoes('Plano 30 dias', true), []);
+  assert.equal(R.refPadrao([{ numero: '452' }, { numero: '450' }, { numero: '451' }]), 'NFs 450 A 452');
+  const nfs = { tipo: 'NFS-e', numero: '77', emissao: '2026-11-05', valor: 100, liquido: 100, tomador: 'CLIENTE TESTE', documento: '11222333000181' };
+  const nfe = { ...nfs, tipo: 'NF-e', valor: 300, liquido: 300 };
+  const conta = (id, referencia, total, descricao = 'x') => ({ id, cliente: 'CLIENTE TESTE', documento: '11222333000181', referencia, total, valor: total, vencimento: '2026-12-05', competencia: '2026-11-05', descricao });
+  // NFS-e 77 e NF-e 77 do mesmo cliente: cada referência fica com a nota do seu tipo
+  let r = R.conciliar([nfs, nfe], [conta('a', 'NFe 77', 300), conta('b', 'NFS 77', 100)]);
+  const de = t => r.linhas.find(l => l.nota && l.nota.tipo === t).conta.id;
+  assert.equal(de('NFS-e'), 'b'); assert.equal(de('NF-e'), 'a');
+  // só existe a NFS-e: referência "NFe 77" ainda casa, com ajuste sugerido
+  r = R.conciliar([nfs], [conta('a', 'NFe 77', 100)]);
+  assert.equal(r.resumo.conciliadas, 1); assert.equal(r.linhas[0].ajustes[0].para, 'NFS 77');
+  // sem referência: sugere preencher
+  r = R.conciliar([nfs], [conta('a', '', 100)]);
+  assert.equal(r.linhas[0].ajustes[0].para, 'NFS 77'); assert.equal(r.resumo.ajustes, 1);
+  // descrição cita outra nota no lançamento conciliado pela referência
+  r = R.conciliar([nfs], [conta('a', 'NFS 77', 100, 'NFS 70 serviço')]);
+  assert.ok(r.linhas[0].ajustes.some(a => a.campo === 'descricao'));
+});

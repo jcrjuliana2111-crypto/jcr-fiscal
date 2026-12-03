@@ -124,18 +124,51 @@
     const naBaixa = c.pago > 0 && dif < 0 ? ` — provável desconto/tarifa lançado na baixa do recebimento (${(-dif).toFixed(2)}): confira as baixas no Conta Azul` : '';
     return { valorStatus: 'diverge', diferenca: dif, naBaixa: !!naBaixa, aviso: `valor diverge: líquido da nota ${liq.toFixed(2)} × Conta Azul ${v.toFixed(2)} (diferença ${dif.toFixed(2)})${naBaixa}` };
   }
-  // números de nota no "Código de referência": "417", "NFs 450 A 452", "450, 451 e 452", "450/451", "450-452"
-  function numerosRef(txt) {
-    const s = norm(txt), out = [];
-    const re = /(\d+)(?:\s*(?:-|–|\ba\b|\bate\b|\bao\b)\s*(\d+))?/g;
-    let m;
+  // ---------- números de nota citados num texto (código de referência ou descrição) ----------
+  // Aceita NFS / NFS-e / NFSe (serviço), NF-e / NFe / DANFE (produto), NF / Nota / nº (qualquer uma);
+  // listas e faixas: "NFs 450 A 452", "NF 450, 451 e 452", "NFS 450/451", "NFS-e 450-452".
+  // Ignora: ano depois de barra ("417/2026"), série/parcela menor depois de hífen ("201-1"), números de
+  // contrato/pedido/parcela/boleto/OS/CPF/CNPJ e, na descrição (exigePrefixo), números soltos sem NF antes.
+  const IGNORAR = /^(contratos?|pedidos?|parcelas?|boletos?|os|o\.s|faturas?|propostas?|cpf|cnpj|tel|fone|cep|rps|lotes?|processos?|guias?|matriculas?|cod|codigo|ref)$/;
+  const tipoDoPrefixo = w => /^nfs/.test(w) ? 'nfs' : /^(nf-?e|danfe)$/.test(w) ? 'nfe' : /^(nf|nfs?|notas?|n|no|nº|n°|numero|numeros)$/.test(w) ? '' : null;
+  function citacoes(txt, exigePrefixo = false) {
+    const s = norm(txt).replace(/n\s*[º°]/g, ' nº ').replace(/\bnotas?\s+fisca(l|is)\b/g, ' nota ');
+    const out = [], re = /(nfs-?e|nf-?e|[a-zº°]+)|(\d+)|([,;\/&–-])/g;
+    let tipo = null, bloq = false, ult = null, faixa = false, barra = false, hifen = false, m;
+    const add = (num, t) => { const z = String(num); if (z !== '0' && z.length <= 7 && !out.some(o => o.num === z && o.tipo === t)) out.push({ num: z, tipo: t }); };
     while ((m = re.exec(s))) {
-      if (m.index > 0 && s[m.index - 1] === '/' && /^(19|20)\d\d$/.test(m[1]) && m[2] == null) continue;   // "417/2026": o ano não é nota
-      const a = +m[1], b = m[2] != null ? +m[2] : null;
-      if (b != null && b > a && b - a <= 60) for (let i = a; i <= b; i++) out.push(String(i));
-      else { out.push(String(a)); if (b != null) out.push(String(b)); }
+      if (m[1]) {
+        const w = m[1], t = tipoDoPrefixo(w);
+        if (t !== null && !(t === '' && (w === 'n' || w === 'no') && tipo !== null)) { tipo = t === '' && tipo ? tipo : t; bloq = false; ult = null; faixa = false; continue; }
+        if (/^(a|ate|ao|à)$/.test(w) && ult != null) { faixa = true; continue; }
+        if (w === 'e' || w === 's') continue;
+        if (IGNORAR.test(w)) { bloq = true; tipo = null; ult = null; continue; }
+        tipo = null; ult = null; bloq = false;                                                             // outra palavra encerra a citação
+        faixa = false; continue;
+      }
+      if (m[3]) { if (m[3] === '/') barra = true; else if (/[-–]/.test(m[3])) { if (ult != null) faixa = true; hifen = true; } continue; }
+      const n = +m[2], antes = s[m.index - 1] || '', antes2 = s[m.index - 2] || '';
+      const eraBarra = barra, eraHifen = hifen; barra = hifen = false;
+      const depois = s.slice(m.index + m[2].length, m.index + m[2].length + 2);
+      if (((antes === '.' || antes === ',') && /\d/.test(antes2)) || /^[.,]\d/.test(depois)) { ult = null; continue; } // 8.728,05: valor, não nota
+      if (bloq || (exigePrefixo && tipo === null)) { ult = n; faixa = false; continue; }
+      if (eraBarra && /^(19|20)\d\d$/.test(m[2])) { faixa = false; continue; }                              // 417/2026
+      if (faixa && ult != null && n > ult && n - ult <= 60) { for (let i = ult + 1; i <= n; i++) add(i, tipo || ''); ult = n; faixa = false; continue; }
+      if (eraHifen && ult != null && n < ult) { faixa = false; continue; }                                    // 201-1: série/parcela
+      if (eraBarra && ult != null && n <= 12 && /^(0?[1-9]|1[0-2])$/.test(m[2]) && s[m.index + m[2].length] === '/') { faixa = false; continue; } // 10/11/2026
+      faixa = false; add(n, tipo || ''); ult = n;
     }
-    return [...new Set(out.filter(x => x !== '0'))];
+    return out;
+  }
+  const numerosRef = txt => [...new Set(citacoes(txt).map(c => c.num))];
+  const tipoNota = n => (n.tipo === 'NF-e' ? 'nfe' : n.tipo === 'manual' ? '' : 'nfs');
+  const compat = (t, n) => !t || !tipoNota(n) || t === tipoNota(n);
+  // código de referência no padrão do escritório: "NFS 201", "NFe 1234", "NFS 450 A 452"
+  function refPadrao(lista) {
+    const ns = lista.map(n => +String(n.numero).replace(/\D/g, '')).filter(Boolean).sort((a, b) => a - b), nfe = lista.some(n => tipoNota(n) === 'nfe'), pre = nfe ? 'NFe' : 'NFS', pl = nfe ? 'NFes' : 'NFs';
+    if (!ns.length) return '';
+    const seguidos = ns.every((v, i) => !i || v === ns[i - 1] + 1);
+    return ns.length === 1 ? `${pre} ${ns[0]}` : seguidos ? `${pl} ${ns[0]} A ${ns[ns.length - 1]}` : `${pl} ${ns.join(', ')}`;
   }
   // opts.de / opts.ate (AAAA-MM-DD): só as notas emitidas no período entram na lista e nos totais
   // (as de fora continuam valendo para achar a conta, para o recebimento delas não virar "sem nota")
@@ -143,19 +176,26 @@
     contas = contas || [];
     const usadas = new Set(); let linhas = [];
     let validas = (notas || []).filter(n => !n.cancelada);
-    const chave = n => `${n.documento || norm(n.tomador)}|${n.numero}`;
+    const chave = n => `${n.tipo === 'NF-e' ? 'nfe|' : ''}${n.documento || norm(n.tomador)}|${n.numero}`;   // NF-e e NFS-e podem ter o mesmo número
     // caches: a comparação de nomes é cara e se repete (mesmo cliente × mesmo tomador em muitas contas)
     const semZero = s => soDig(s).replace(/^0+/, '');
     const docC = new Map(contas.map(c => [c.id, soDig(c.documento)]));
-    const refsC = new Map(contas.map(c => [c.id, numerosRef(c.referencia)]));       // nº(s) de nota do código de referência
+    const citRef = new Map(contas.map(c => [c.id, citacoes(c.referencia)]));             // nº(s) de nota do código de referência (com o tipo)
+    const refsC = new Map(contas.map(c => [c.id, [...new Set(citRef.get(c.id).map(x => x.num))]]));
     const refC = new Map(contas.map(c => [c.id, refsC.get(c.id).join(',')]));
+    const citDesc = new Map(contas.map(c => [c.id, citacoes(c.descricao, true)]));       // notas citadas na descrição ("NFS 201 ...")
+    const existeNota = new Set((notas || []).map(n => `${tipoNota(n)}|${semZero(n.numero)}`));
+    // a referência serve para a nota? mesmo número e tipo compatível; tipo trocado ("NFe" numa NFS-e) só vale se não existir nota do outro tipo com o número
+    const refServe = (n, c) => { const z = semZero(n.numero), l = citRef.get(c.id).filter(x => x.num === z);
+      if (l.some(x => compat(x.tipo, n))) return 'ok';
+      return l.some(x => !existeNota.has(`${x.tipo}|${z}`)) ? 'tipo' : null; };
     const vC = new Map(contas.map(c => [c.id, r2(c.total || c.valor)]));
     const nomes = new Map(), reNum = new Map();
     const mesmoDoc = (n, c) => !!(n.documento && docC.get(c.id) && docC.get(c.id) === n.documento);
     const mesmoNome = (a, b) => { const k = `${a}\u0000${b}`; let r = nomes.get(k); if (r === undefined) { r = !!mesmoCredor(a, b); nomes.set(k, r); } return r; };
     const mesmoCliente = (n, c) => mesmoDoc(n, c) || mesmoNome(c.cliente, n.tomador);
-    const temNumero = (n, c) => { if (!n.numero) return false; let re = reNum.get(n.numero); if (!re) { re = new RegExp(`(^|\\D)0*${n.numero}(\\D|$)`); reNum.set(n.numero, re); } return re.test(String(c.descricao || '')); };
-    const mesmaRef = (n, c) => refsC.get(c.id).includes(semZero(n.numero));
+    const temNumero = (n, c) => citDesc.get(c.id).some(x => x.num === semZero(n.numero) && compat(x.tipo, n));
+    const mesmaRef = (n, c) => refServe(n, c) != null;
     const valorOk = (n, c) => { const v = vC.get(c.id); return v === n.valor || v === n.liquido; };
     const diaN = new Map(), dia = d => { let v = diaN.get(d); if (v === undefined) { v = Math.round(Date.parse(d + 'T12:00:00') / 864e5); diaN.set(d, v); } return v; };
     const dd = (a, b) => dia(b) - dia(a);                                   // = dias(a, b), com cache
@@ -183,7 +223,7 @@
     const canceladaNum = new Map((notas || []).filter(n => n.cancelada).map(n => [semZero(n.numero), n]));
     for (const c of contas) {
       const nums = refsC.get(c.id); if (nums.length < 2 || usadas.has(c.id)) continue;
-      let doGrupo = nums.map(z => (porNum.get(z) || []).filter(n => resto.includes(n))).map(l => l.find(n => mesmoCliente(n, c)) || l[0]).filter(Boolean);
+      let doGrupo = nums.map(z => (porNum.get(z) || []).filter(n => resto.includes(n) && mesmaRef(n, c))).map(l => l.find(n => mesmoCliente(n, c)) || l[0]).filter(Boolean);
       if (doGrupo.some(n => mesmoCliente(n, c))) doGrupo = doGrupo.filter(n => mesmoCliente(n, c));   // números iguais de outro cliente ficam fora
       if (!doGrupo.length) continue;
       const achados = new Set(doGrupo.map(n => semZero(n.numero)));
@@ -205,8 +245,9 @@
     }
     const melhorEm = (lista, nota) => { let m = null, mp = -Infinity; for (const c of lista || []) { if (usadas.has(c.id)) continue; const p = nota(c); if (p != null && p > mp) { mp = p; m = c; } } return m; };
     for (const n of [...resto]) {
-      const c = melhorEm((porRef.get(semZero(n.numero)) || []).filter(c => refsC.get(c.id).length === 1), c => (mesmoCliente(n, c) ? 20 : 0) + (valorOk(n, c) ? 10 : 0));
-      if (c) { conc(n, c, { pelaRef: true }); tirar(n); }
+      const c = melhorEm((porRef.get(semZero(n.numero)) || []).filter(c => refsC.get(c.id).length === 1 && mesmaRef(n, c)),
+        c => (refServe(n, c) === 'ok' ? 40 : 0) + (mesmoCliente(n, c) ? 20 : 0) + (valorOk(n, c) ? 10 : 0));
+      if (c) { conc(n, c, { pelaRef: true, tipoTrocado: refServe(n, c) === 'tipo' }); tirar(n); }
     }
     // notas canceladas que estão lançadas no Conta Azul (pelo código de referência ou nº na descrição do mesmo cliente)
     for (const n of (notas || []).filter(n => n.cancelada)) {
@@ -215,8 +256,7 @@
     }
     const provTxt = new Map(contas.map(c => [c.id, ehProvisaoTexto(c)]));
     // descrição que cita OUTRA nota ("NFS 201 ...") não é desta nota
-    const notasDesc = new Map(contas.map(c => [c.id, [...norm(c.descricao).matchAll(/\b(?:nfs-?e|nf-?e|nfs|nf|nota)s?\s*(?:n[º°o.]*\s*)?(\d+)/g)].map(m => m[1].replace(/^0+/, ''))]));
-    const outraNota = (n, c) => { const l = notasDesc.get(c.id); return l.length > 0 && !l.includes(semZero(n.numero)); };
+    const outraNota = (n, c) => { const l = citDesc.get(c.id); return l.length > 0 && !temNumero(n, c); };
     // conta que vence antes da emissão da nota não é dela (a conta nasce da nota)
     const venceAntes = (n, c, folga = 5) => !!(n.emissao && c.vencimento && dd(n.emissao, c.vencimento) < -folga);
     const livre = c => !usadas.has(c.id) && !refC.get(c.id);    // sem código de referência de outra nota
@@ -245,6 +285,19 @@
     }
     for (const n of resto) linhas.push({ tipo: 'faltante', nota: n });
     for (const c of contas) if (!usadas.has(c.id)) linhas.push({ tipo: 'sem_nota', conta: c, provisao: !refC.get(c.id) && ehProvisaoTexto(c) });
+    // ajustes a fazer no Conta Azul para deixar o lançamento no padrão (referência = nº da nota; descrição sem nota errada)
+    const porConta = new Map(); for (const l of linhas) if (l.conta && l.nota && l.tipo !== 'cancelada') (porConta.get(l.conta.id) || porConta.set(l.conta.id, []).get(l.conta.id)).push(l);
+    for (const [, ls] of porConta) {
+      const c = ls[0].conta, notasL = ls.map(l => l.nota), ajustes = [];
+      const padrao = refPadrao(notasL), cit = citRef.get(c.id);
+      if (!String(c.referencia || '').trim()) ajustes.push({ campo: 'referencia', para: padrao, motivo: 'código de referência vazio' });
+      else if (ls.some(l => l.tipoTrocado)) ajustes.push({ campo: 'referencia', de: c.referencia, para: padrao, motivo: `a referência indica ${cit.some(x => x.tipo === 'nfe') ? 'NF-e (produto)' : 'NFS-e (serviço)'}, mas a nota é ${tipoNota(notasL[0]) === 'nfe' ? 'NF-e' : 'NFS-e'}` });
+      else if (!notasL.every(n => refsC.get(c.id).includes(semZero(n.numero)))) ajustes.push({ campo: 'referencia', de: c.referencia, para: padrao, motivo: 'a referência não traz o número desta nota' });
+      else if (!cit.length) ajustes.push({ campo: 'referencia', de: c.referencia, para: padrao, motivo: 'referência sem número de nota' });
+      const erradas = citDesc.get(c.id).filter(x => !notasL.some(n => semZero(n.numero) === x.num));
+      if (erradas.length && ls[0].tipo === 'conciliada') ajustes.push({ campo: 'descricao', motivo: `a descrição cita a nota ${erradas.map(x => x.num).join(', ')}, mas o lançamento é da nota ${notasL.map(n => n.numero).join(', ')}` });
+      if (ajustes.length) for (const l of ls) l.ajustes = ajustes;
+    }
     const noPeriodo = n => !n.emissao || ((!opts.de || n.emissao >= opts.de) && (!opts.ate || n.emissao <= opts.ate));
     const foraPeriodo = (notas || []).filter(n => !noPeriodo(n)).length;
     if (foraPeriodo) { linhas = linhas.filter(l => !l.nota || noPeriodo(l.nota)); notas = notas.filter(noPeriodo); validas = validas.filter(noPeriodo); }
@@ -253,7 +306,7 @@
     const divergentes = linhas.filter(l => l.tipo === 'conciliada' && l.valorStatus !== 'ok');
     return { linhas, resumo: { notas: validas.length, canceladas: (notas || []).length - validas.length, canceladasLancadas: conta('cancelada'),
       conciliadas: conta('conciliada'), divergentes: divergentes.length, valorDivergente: r2(divergentes.reduce((s, l) => s + l.diferenca, 0)),
-      sugestoes: conta('sugestao'), provisoes: conta('provisao'), faltantes: conta('faltante'), semNota: conta('sem_nota'),
+      sugestoes: conta('sugestao'), ajustes: new Set(linhas.filter(l => l.ajustes).map(l => l.conta.id)).size, provisoes: conta('provisao'), faltantes: conta('faltante'), semNota: conta('sem_nota'),
       valorFaltantes: soma('faltante'), valorSemNota: soma('sem_nota'), foraPeriodo }, chave };
   }
 
@@ -279,7 +332,7 @@
       competencia: n.emissao, vencimento: venc, observacao: n.descricao ? `Nota ${n.numero}: ${n.descricao}`.slice(0, 200) : '' };
   }
 
-  const api = { lerXML, lerPlanilha, conciliar, conferirValor, numerosRef, juntarNotas, sugestao, tag };
+  const api = { lerXML, lerPlanilha, conciliar, conferirValor, numerosRef, citacoes, refPadrao, juntarNotas, sugestao, tag };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ContasReceber = api;
 })(typeof window !== 'undefined' ? window : globalThis);

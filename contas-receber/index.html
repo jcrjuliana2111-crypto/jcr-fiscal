@@ -150,10 +150,12 @@
     <div class="toolbar">
       <label>🔎 Buscar <input id="busca" placeholder="cliente, nº da nota, descrição" oninput="render()"></label>
       <label>Situação no Conta Azul <select id="fStatus" onchange="render()"><option value="">Todas</option><option value="aberto">Em aberto</option><option value="atrasado">Atrasadas</option><option value="recebido">Recebidas</option><option value="semconta">Sem conta (nota sem lançamento)</option></select></label>
-      <label>Vencimento de <input type="date" id="fVencDe" onchange="render()"></label>
-      <label>até <input type="date" id="fVencAte" onchange="render()"></label>
-      <label>Emissão da nota de <input type="date" id="fEmDe" onchange="render()"></label>
-      <label>até <input type="date" id="fEmAte" onchange="render()"></label>
+      <label>Vencimento <select id="pVenc" onchange="aplicarPeriodo('Venc')"></select></label>
+      <label class="perso" id="cVenc" style="display:none">de <input type="date" id="fVencDe" onchange="render()"></label>
+      <label class="perso" id="cVenc2" style="display:none">até <input type="date" id="fVencAte" onchange="render()"></label>
+      <label>Emissão da nota <select id="pEm" onchange="aplicarPeriodo('Em')"></select></label>
+      <label class="perso" id="cEm" style="display:none">de <input type="date" id="fEmDe" onchange="render()"></label>
+      <label class="perso" id="cEm2" style="display:none">até <input type="date" id="fEmAte" onchange="render()"></label>
       <label>Valor mín. <input id="fMin" style="width:100px" placeholder="0,00" oninput="render()"></label>
       <label>Valor máx. <input id="fMax" style="width:100px" placeholder="0,00" oninput="render()"></label>
       <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="fSemCliente" style="width:auto" onchange="render()"> Só sem cliente no Conta Azul</label>
@@ -523,8 +525,34 @@ function passaFiltros(l) {
   if ($('fSemCliente').checked && !(c && (!c.cliente || c.cliente === '—'))) return false;
   return true;
 }
+// períodos prontos dos filtros de data (caixinha): este mês, mês passado, meses do ano, este ano… ou personalizado
+const NOMES_MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+function intervalo(op) {
+  const h = new Date(), a = h.getFullYear(), m = h.getMonth(), d = (y, mm, dd) => C.data(new Date(y, mm, dd));
+  if (op === 'este_mes') return [d(a, m, 1), d(a, m + 1, 0)];
+  if (op === 'mes_passado') return [d(a, m - 1, 1), d(a, m, 0)];
+  if (op === 'proximo_mes') return [d(a, m + 1, 1), d(a, m + 2, 0)];
+  if (op === 'este_ano') return [d(a, 0, 1), d(a, 11, 31)];
+  if (op === 'ano_passado') return [d(a - 1, 0, 1), d(a - 1, 11, 31)];
+  const mm = /^m(\d{4})-(\d{1,2})$/.exec(op || ''); if (mm) return [d(+mm[1], +mm[2], 1), d(+mm[1], +mm[2] + 1, 0)];
+  return ['', ''];
+}
+function opcoesPeriodo(comProximo) {
+  const a = new Date().getFullYear();
+  return `<option value="">Todos</option><option value="este_mes">Este mês</option><option value="mes_passado">Mês passado</option>${comProximo ? '<option value="proximo_mes">Próximo mês</option>' : ''}
+    <optgroup label="${a}">${NOMES_MES.map((n, i) => `<option value="m${a}-${i}">${n}</option>`).join('')}</optgroup>
+    <option value="este_ano">Este ano</option><option value="ano_passado">Ano passado</option><option value="perso">Personalizado…</option>`;
+}
+function aplicarPeriodo(q) {
+  const op = $('p' + q).value, perso = op === 'perso';
+  $('c' + q).style.display = $('c' + q + '2').style.display = perso ? '' : 'none';
+  if (!perso) { const [de, ate] = intervalo(op); $('f' + q + 'De').value = de; $('f' + q + 'Ate').value = ate; }
+  render();
+}
+$('pVenc').innerHTML = opcoesPeriodo(true); $('pEm').innerHTML = opcoesPeriodo(false);
 function limparFiltros() {
-  ['busca', 'fStatus', 'fVencDe', 'fVencAte', 'fEmDe', 'fEmAte', 'fMin', 'fMax'].forEach(id => { $(id).value = ''; });
+  ['busca', 'fStatus', 'fVencDe', 'fVencAte', 'fEmDe', 'fEmAte', 'fMin', 'fMax', 'pVenc', 'pEm'].forEach(id => { $(id).value = ''; });
+  ['cVenc', 'cVenc2', 'cEm', 'cEm2'].forEach(id => { $(id).style.display = 'none'; });
   $('fSemCliente').checked = false; $('fZero').checked = false; render();
 }
 // ---------- recolher / abrir cada seção (fica lembrado) ----------

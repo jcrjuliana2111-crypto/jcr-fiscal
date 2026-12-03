@@ -113,3 +113,9 @@ test('sugestão pelo CNPJ (data longe) e provisão (valor estimado, sem referên
   assert.strictEqual(p.conta.id, 'p'); assert.strictEqual(p.diferenca, -200);
   assert.ok(prov.linhas.some(l => l.tipo === 'sem_nota' && l.conta.id === 'o'));   // referência de outra nota não casa por valor
 });
+
+test('divergência por desconto/tarifa na baixa é explicada', () => {
+  const n = { valor: 105251.32, liquido: 105251.32 };
+  const r = R.conferirValor(n, { total: 55194.42, pago: 49943.10 });
+  assert.strictEqual(r.diferenca, -50056.9); assert.ok(r.naBaixa); assert.match(r.aviso, /baixa do recebimento \(50056\.90\)/);
+});

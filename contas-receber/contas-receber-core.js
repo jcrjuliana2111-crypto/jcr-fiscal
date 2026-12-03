@@ -118,7 +118,9 @@
     if (v === liq) return { valorStatus: 'ok', diferenca: 0, aviso: '' };
     if (v === n.valor && n.valor !== liq)
       return { valorStatus: 'bruto', diferenca: dif, aviso: `lançado pelo valor BRUTO ${n.valor.toFixed(2)}; o certo é o líquido ${liq.toFixed(2)} (diferença ${dif.toFixed(2)})` };
-    return { valorStatus: 'diverge', diferenca: dif, aviso: `valor diverge: líquido da nota ${liq.toFixed(2)} × Conta Azul ${v.toFixed(2)} (diferença ${dif.toFixed(2)})` };
+    // já tem recebimento e o total ficou menor: o Conta Azul desconta da conta o desconto/tarifa informado na baixa
+    const naBaixa = c.pago > 0 && dif < 0 ? ` — provável desconto/tarifa lançado na baixa do recebimento (${(-dif).toFixed(2)}): confira as baixas no Conta Azul` : '';
+    return { valorStatus: 'diverge', diferenca: dif, naBaixa: !!naBaixa, aviso: `valor diverge: líquido da nota ${liq.toFixed(2)} × Conta Azul ${v.toFixed(2)} (diferença ${dif.toFixed(2)})${naBaixa}` };
   }
   function conciliar(notas, contas, vinculos = {}) {
     contas = contas || [];

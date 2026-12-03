@@ -216,3 +216,15 @@ test('lançamento com descrição diferente da nota vira ajuste com a descriçã
   r = R.conciliar([n], [c('NFS 430 - Home care da paciente Maria Teste')]);
   assert.equal(r.linhas[0].ajustes, undefined);
 });
+
+test('cliente do lançamento diferente do tomador da nota vira ajuste', () => {
+  const n = { tipo: 'NFS-e', numero: '500', emissao: '2026-11-05', valor: 100, liquido: 100, tomador: 'CLIENTE CERTO LTDA', documento: '11222333000181', descricao: '' };
+  const c = (cliente, documento) => ({ id: 'a', cliente, documento, referencia: 'NFS 500', total: 100, valor: 100, vencimento: '2026-12-05', competencia: '2026-11-05', descricao: 'NFS 500' });
+  let r = R.conciliar([n], [c('OUTRA EMPRESA SA', '99888777000166')]);
+  const a = r.linhas[0].ajustes.find(a => a.campo === 'cliente');
+  assert.match(a.para, /CLIENTE CERTO LTDA \(11\.222\.333\/0001-81\)/); assert.match(a.motivo, /CNPJ/);
+  r = R.conciliar([n], [c('CLIENTE CERTO LTDA', '11222333000181')]);
+  assert.equal(r.linhas[0].ajustes, undefined);
+  r = R.conciliar([n], [c('—', '')]);
+  assert.match(r.linhas[0].ajustes.find(a => a.campo === 'cliente').motivo, /sem cliente/);
+});

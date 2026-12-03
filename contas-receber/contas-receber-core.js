@@ -184,17 +184,20 @@
     const refsC = new Map(contas.map(c => [c.id, [...new Set(citRef.get(c.id).map(x => x.num))]]));
     const refC = new Map(contas.map(c => [c.id, refsC.get(c.id).join(',')]));
     const citDesc = new Map(contas.map(c => [c.id, citacoes(c.descricao, true)]));       // notas citadas na descrição ("NFS 201 ...")
+    // empresa sem NF-e (só serviço): NF / NFS / NFe na referência valem igual — conta só o número
+    const temNFe = (notas || []).some(n => tipoNota(n) === 'nfe');
+    const compatL = (t, n) => !temNFe || compat(t, n);
     const existeNota = new Set((notas || []).map(n => `${tipoNota(n)}|${semZero(n.numero)}`));
     // a referência serve para a nota? mesmo número e tipo compatível; tipo trocado ("NFe" numa NFS-e) só vale se não existir nota do outro tipo com o número
     const refServe = (n, c) => { const z = semZero(n.numero), l = citRef.get(c.id).filter(x => x.num === z);
-      if (l.some(x => compat(x.tipo, n))) return 'ok';
+      if (l.some(x => compatL(x.tipo, n))) return 'ok';
       return l.some(x => !existeNota.has(`${x.tipo}|${z}`)) ? 'tipo' : null; };
     const vC = new Map(contas.map(c => [c.id, r2(c.total || c.valor)]));
     const nomes = new Map(), reNum = new Map();
     const mesmoDoc = (n, c) => !!(n.documento && docC.get(c.id) && docC.get(c.id) === n.documento);
     const mesmoNome = (a, b) => { const k = `${a}\u0000${b}`; let r = nomes.get(k); if (r === undefined) { r = !!mesmoCredor(a, b); nomes.set(k, r); } return r; };
     const mesmoCliente = (n, c) => mesmoDoc(n, c) || mesmoNome(c.cliente, n.tomador);
-    const temNumero = (n, c) => citDesc.get(c.id).some(x => x.num === semZero(n.numero) && compat(x.tipo, n));
+    const temNumero = (n, c) => citDesc.get(c.id).some(x => x.num === semZero(n.numero) && compatL(x.tipo, n));
     const mesmaRef = (n, c) => refServe(n, c) != null;
     const valorOk = (n, c) => { const v = vC.get(c.id); return v === n.valor || v === n.liquido; };
     const diaN = new Map(), dia = d => { let v = diaN.get(d); if (v === undefined) { v = Math.round(Date.parse(d + 'T12:00:00') / 864e5); diaN.set(d, v); } return v; };

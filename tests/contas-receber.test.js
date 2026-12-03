@@ -175,9 +175,9 @@ test('referência e descrição com NFS / NF / NFe: tipo da nota respeitado e aj
   let r = R.conciliar([nfs, nfe], [conta('a', 'NFe 77', 300), conta('b', 'NFS 77', 100)]);
   const de = t => r.linhas.find(l => l.nota && l.nota.tipo === t).conta.id;
   assert.equal(de('NFS-e'), 'b'); assert.equal(de('NF-e'), 'a');
-  // só existe a NFS-e: referência "NFe 77" ainda casa, com ajuste sugerido
+  // empresa só de serviço (sem NF-e): "NFe 77" vale só pelo número, sem ajuste
   r = R.conciliar([nfs], [conta('a', 'NFe 77', 100)]);
-  assert.equal(r.resumo.conciliadas, 1); assert.equal(r.linhas[0].ajustes[0].para, 'NFS 77');
+  assert.equal(r.resumo.conciliadas, 1); assert.equal(r.linhas[0].ajustes, undefined);
   // sem referência: sugere preencher
   r = R.conciliar([nfs], [conta('a', '', 100)]);
   assert.equal(r.linhas[0].ajustes[0].para, 'NFS 77'); assert.equal(r.resumo.ajustes, 1);

@@ -133,6 +133,7 @@
       <div class="tab" data-tab="fluxo" onclick="trocarAba('fluxo')">💧 Fluxo de caixa</div>
       <div class="tab" data-tab="balanco" onclick="trocarAba('balanco')">⚖️ Balanço gerencial</div>
       <div class="tab" data-tab="despesas" onclick="trocarAba('despesas')">📉 Despesas mês a mês</div>
+      <div class="tab" data-tab="centro" onclick="trocarAba('centro')">🚑 Centro de custo</div>
       <div class="tab" data-tab="mapa" onclick="trocarAba('mapa')">🗂️ Categorias da DRE</div>
       <span style="margin-left:auto" class="row">
         <button class="btn btn-outline" onclick="exportarExcel()">⬇ Excel</button>
@@ -148,6 +149,8 @@
   </div>
 </main>
 
+<script src="../contas-pagar/contas-pagar-core.js"></script>
+<script src="../contas-receber/contas-receber-core.js"></script>
 <script src="relatorios-core.js"></script>
 <!-- gráficos e Excel carregam sem travar a página (se a rede bloquear, o resto continua funcionando) -->
 <script async src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" onload="window.render && render()"></script>
@@ -223,6 +226,7 @@ function aplicarCache() {
     if (!e.categoria && c.categoria) e.categoria = c.categoria;
     if (!e.dataPagamento && c.dataPagamento) e.dataPagamento = c.dataPagamento;
     if (!e.competencia && c.competencia) e.competencia = c.competencia;
+    if (!e.referencia && c.referencia) e.referencia = c.referencia;
   }
 }
 async function carregar() {
@@ -358,6 +362,7 @@ function desenhar() {
   else if (aba === 'fluxo') renderFluxo(a, b);
   else if (aba === 'balanco') renderBalanco(a, b);
   else if (aba === 'despesas') renderDespesas(a);
+  else if (aba === 'centro') renderCentro(a);
   else renderMapa(a);
 }
 
@@ -554,6 +559,117 @@ function renderMapa(a) {
 function mudarGrupo(k, g) { const m = mapa(); m[k] = g; store.set(`rel_mapa_${cliente()}`, JSON.stringify(m)); }
 
 // ---------- Excel ----------
+
+// ---------- centro de custo (Ambulância × Home Care) ----------
+// Receita: NBS da nota emitida (importada no Contas a receber) ligada ao lançamento. Despesa: regra por fornecedor/categoria.
+const kRegras = () => `rel_cc_${cliente()}`;
+const regrasCC = () => { const r = store.json(kRegras(), {}); return { nbs: r.nbs || {}, contato: r.contato || {}, categoria: r.categoria || {} }; };
+function setRegra(tipo, chave, valor) {
+  const r = regrasCC();
+  if (valor) r[tipo][chave] = valor; else delete r[tipo][chave];
+  store.set(kRegras(), JSON.stringify(r)); render();
+}
+function ctxCentro() {
+  const cli = cliente(), notas = store.json(`cr_${cli}_notas`, []).filter(n => !n.cancelada);
+  const contasCR = store.json(`cr_${cli}_contas`, []), vinc = store.json(`cr_${cli}_vinculos`, {});
+  const notaDaConta = new Map();
+  if (window.ContasReceber && notas.length && contasCR.length)
+    for (const l of ContasReceber.conciliar(notas, contasCR, vinc).linhas) if (l.tipo === 'conciliada') notaDaConta.set(l.conta.id, l.nota);
+  // código de referência já lido no Contas a receber
+  const refCR = new Map(contasCR.filter(c => c.referencia).map(c => [c.id, c.referencia]));
+  for (const e of eventos) if (!e.referencia && refCR.has(e.id)) e.referencia = refCR.get(e.id);
+  const semZ = x => String(x || '').replace(/\D/g, '').replace(/^0+/, '');
+  return { notas, notaDaConta, notasPorNumero: new Map(notas.map(n => [semZ(n.numero), n])), regras: regrasCC() };
+}
+// lê o "Código de referência" (nº da nota) dos recebimentos do período que ainda não têm nota ligada
+async function lerReferenciasCentro() {
+  const a = perA(), ctx = ctxCentro(), cache = store.json(kCache(), {});
+  const falta = eventos.filter(e => e.tipo === 'receber' && !e.referencia && !ctx.notaDaConta.has(e.id) && !(cache[e.id] && 'referencia' in cache[e.id]) &&
+    [e.competencia, e.vencimento, e.dataPagamento].some(d => d && d >= a.de && d <= a.ate));
+  if (!falta.length) return msg('ok', 'Todos os recebimentos do período já têm o código de referência lido.');
+  let lidos = 0, achados = 0;
+  for (let i = 0; i < falta.length; i += 40) {
+    msg('info', `Lendo o nº da nota (código de referência) no Conta Azul… ${i}/${falta.length}`);
+    try {
+      for (const r of await api('referencias', { ids: falta.slice(i, i + 40).map(e => e.id) })) {
+        if (r.erro) continue;
+        cache[r.id] = { ...(cache[r.id] || {}), referencia: r.referencia }; lidos++;
+        if (r.referencia) achados++;
+      }
+      store.set(kCache(), JSON.stringify(cache));
+    } catch (e) { msg('erro', esc(e.message)); break; }
+  }
+  aplicarCache(); render();
+  msg('ok', `Código de referência lido em ${lidos} recebimento(s); ${achados} com nº de nota.`);
+}
+const optsCentro = (atual, vazio = '— classificar —') => `<option value="">${vazio}</option>` +
+  Object.entries(R.CENTROS).map(([k, n]) => `<option value="${k}" ${atual === k ? 'selected' : ''}>${n}</option>`).join('');
+const selRegra = (tipo, chave, atual) => `<select style="width:auto;padding:3px 6px" onchange="setRegra('${tipo}', decodeURIComponent('${encodeURIComponent(chave)}'), this.value)">${optsCentro(atual)}</select>`;
+let ultimasSugestoes = [];
+function renderCentro(a) {
+  const ctx = ctxCentro(), C = R.centroCusto(eventos, ctx, a.de, a.ate, hoje()), K = Object.keys(R.CENTROS), N = R.CENTROS;
+  const T = k => C.centros[k].total, semCentro = C.classificados.filter(x => !x.centro);
+  const valorEv = x => x.ev.total || x.ev.pago || x.ev.aberto || 0;
+  $('stats').innerHTML = K.map(k => `<div class="stat"><div class="stat-label">${N[k]} — geração de caixa</div><div class="stat-value ${T(k).geracao < 0 ? 'neg' : ''}">${brl(T(k).geracao)}</div>
+      <div class="stat-sub">entradas ${brl(T(k).entradas + T(k).entradasPrev)} · saídas ${brl(T(k).saidas + T(k).saidasPrev)}</div></div>
+    <div class="stat"><div class="stat-label">${N[k]} — resultado (competência)</div><div class="stat-value ${T(k).resultado < 0 ? 'neg' : ''}">${brl(T(k).resultado)}</div>
+      <div class="stat-sub">receita ${brl(T(k).receita)} · despesa ${brl(T(k).despesa)}${T(k).margem != null ? ` · margem ${pct(T(k).margem)}` : ''}</div></div>`).join('') +
+    `<div class="stat"><div class="stat-label">A classificar</div><div class="stat-value ${semCentro.length ? 'neg' : ''}">${semCentro.length}</div><div class="stat-sub">${brl(semCentro.reduce((t, x) => t + valorEv(x), 0))}</div></div>`;
+  const cel = v => `<td class="num">${brl(v)}</td>`;
+  let html = `<p class="muted no-print">Receitas: pelo <b>NBS</b> da nota emitida (notas importadas no <a href="../contas-receber/index.html">Contas a receber</a>, ligadas pela conciliação ou pelo código de referência).
+    Despesas: pela regra do fornecedor ou da categoria. ${ctx.notas.length ? `${ctx.notas.length} nota(s) importada(s) deste cliente.` : '<b>Nenhuma nota importada para este cliente no Contas a receber.</b>'}
+    <button class="btn btn-outline" style="padding:4px 10px" onclick="lerReferenciasCentro()">Ler nº das notas no Conta Azul</button></p>
+    <h3>Fluxo de caixa por centro de custo</h3><div class="table-wrap"><table><thead><tr><th>Mês</th>${K.map(k => `<th class="num">${N[k]}<br>entradas</th><th class="num">saídas</th><th class="num">geração</th>`).join('')}<th class="num">A classificar<br>líquido</th></tr></thead><tbody>` +
+    C.meses.map((m, i) => `<tr><td>${esc(C.rotulos[i])}</td>${K.map(k => { const x = C.centros[k].meses[m]; return cel(x.entradas + x.entradasPrev) + cel(x.saidas + x.saidasPrev) + `<td class="num">${sinal(x.geracao)}</td>`; }).join('')}<td class="num">${sinal(C.centros[''].meses[m].geracao)}</td></tr>`).join('') +
+    `<tr class="total"><td>Total</td>${K.map(k => cel(T(k).entradas + T(k).entradasPrev) + cel(T(k).saidas + T(k).saidasPrev) + `<td class="num">${sinal(T(k).geracao)}</td>`).join('')}<td class="num">${sinal(C.centros[''].total.geracao)}</td></tr></tbody></table></div>
+    <p class="muted">Pago na data do pagamento + em aberto no vencimento (atrasados contam para hoje).</p>
+    <h3>Resultado por centro de custo (competência)</h3><div class="table-wrap"><table><thead><tr><th>Mês</th>${K.map(k => `<th class="num">${N[k]}<br>receita</th><th class="num">despesa</th><th class="num">resultado</th>`).join('')}</tr></thead><tbody>` +
+    C.meses.map((m, i) => `<tr><td>${esc(C.rotulos[i])}</td>${K.map(k => { const x = C.centros[k].meses[m]; return cel(x.receita) + cel(x.despesa) + `<td class="num">${sinal(x.resultado)}</td>`; }).join('')}</tr>`).join('') +
+    `<tr class="total"><td>Total</td>${K.map(k => cel(T(k).receita) + cel(T(k).despesa) + `<td class="num">${sinal(T(k).resultado)}</td>`).join('')}</tr></tbody></table></div>`;
+  // --- sugestões de categoria (cruzamento NBS × categoria do Conta Azul)
+  ultimasSugestoes = R.sugestoesCategoria(C.classificados, ctx.regras);
+  html += `<h3>Sugestões de alteração de categoria no Conta Azul (${ultimasSugestoes.length})</h3>` + (ultimasSugestoes.length
+    ? `<p class="muted">A categoria do lançamento não bate com o centro indicado pelo NBS da nota (ou pelo fornecedor). <button class="btn btn-outline no-print" style="padding:4px 10px" onclick="baixarSugestoes()">Baixar lista (Excel)</button></p>
+      <div class="table-wrap"><table><thead><tr><th>Data</th><th>Cliente/fornecedor</th><th>Descrição</th><th>Nota / NBS</th><th>Categoria atual</th><th>Sugerida</th><th class="num">Valor</th><th>Motivo</th></tr></thead><tbody>` +
+      ultimasSugestoes.slice(0, 300).map(x => `<tr><td class="mono">${R.dt(x.ev.competencia || x.ev.vencimento)}</td><td>${esc(x.ev.contato)}</td><td>${esc(x.ev.descricao)}</td>
+        <td class="mono">${x.codigo ? esc(x.codigo) : '—'}</td><td>${esc(x.categoriaAtual || '(sem categoria)')}</td><td><b>${esc(x.sugerida || `uma categoria de ${N[x.centro]}`)}</b></td><td class="num">${brl(x.ev.total)}</td><td class="muted">${esc(x.motivo)}</td></tr>`).join('') + '</tbody></table></div>'
+    : '<p class="muted">Nenhuma divergência entre o centro (NBS/fornecedor) e a categoria do Conta Azul.</p>');
+  // --- classificação: NBS das notas
+  const porCod = {};
+  for (const n of ctx.notas) { const cod = n.nbs || n.codServico || ''; if (!cod) continue; const o = porCod[cod] = porCod[cod] || { qtd: 0, valor: 0, ex: '' }; o.qtd++; o.valor += n.valor; if (!o.ex && n.descricao) o.ex = n.descricao; }
+  const semCod = ctx.notas.filter(n => !n.nbs && !n.codServico).length;
+  html += `<h3 class="no-print">Classificar — NBS das notas emitidas</h3>` + (Object.keys(porCod).length
+    ? `<div class="table-wrap no-print"><table><thead><tr><th>NBS / cód. serviço</th><th class="num">Notas</th><th class="num">Valor</th><th>Exemplo de discriminação</th><th>Centro</th></tr></thead><tbody>` +
+      Object.entries(porCod).sort((x, y) => y[1].valor - x[1].valor).map(([cod, o]) => `<tr><td class="mono">${esc(cod)}</td><td class="num">${o.qtd}</td><td class="num">${brl(o.valor)}</td><td class="muted">${esc(o.ex.slice(0, 120))}</td>
+        <td>${selRegra('nbs', cod, ctx.regras.nbs[cod] || '')}${!ctx.regras.nbs[cod] && R.palpiteCentro(o.ex) ? ` <small class="muted">palpite: ${N[R.palpiteCentro(o.ex)]}</small>` : ''}</td></tr>`).join('') + '</tbody></table></div>'
+    : `<p class="muted no-print">${ctx.notas.length ? '' : 'Importe os XML das notas no Contas a receber. '}Nenhum NBS encontrado nas notas importadas.</p>`) +
+    (semCod ? `<p class="muted no-print">${semCod} nota(s) sem NBS — importadas antes desta versão: importe os XML de novo no Contas a receber (não duplica).</p>` : '');
+  // --- classificação: o que sobrou (sem centro ou só por palpite), por cliente/fornecedor e por categoria
+  const pend = C.classificados.filter(x => !x.centro || x.origem === 'palpite');
+  const agrupa = f => { const g = {}; for (const x of pend) { const k = f(x); if (!k) continue; const o = g[k] = g[k] || { qtd: 0, valor: 0, tipos: new Set(), cats: new Set(), palpite: x.origem === 'palpite' ? x.centro : '' }; o.qtd++; o.valor += valorEv(x); o.tipos.add(x.ev.tipo); if (x.ev.categoria) o.cats.add(x.ev.categoria); } return Object.entries(g).sort((p, q) => q[1].valor - p[1].valor).slice(0, 150); };
+  const porContato = agrupa(x => R.norm(x.ev.contato)), porCat = agrupa(x => x.ev.categoria || '');
+  const nomeContato = Object.fromEntries(pend.map(x => [R.norm(x.ev.contato), x.ev.contato]));
+  html += `<h3 class="no-print">Classificar — lançamentos sem centro ou por palpite (${pend.length})</h3>` + (pend.length ? `<div class="g2 no-print" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div class="table-wrap"><table><thead><tr><th>Cliente / fornecedor</th><th class="num">Lanç.</th><th class="num">Valor</th><th>Centro</th></tr></thead><tbody>` +
+      porContato.map(([k, o]) => `<tr><td>${esc(nomeContato[k] || k)}<small class="muted"> ${[...o.tipos].map(t => t === 'receber' ? 'receita' : 'despesa').join('/')} · ${esc([...o.cats].slice(0, 2).join(', '))}</small></td><td class="num">${o.qtd}</td><td class="num">${brl(o.valor)}</td><td>${selRegra('contato', k, '')}${o.palpite ? ` <small class="muted">palpite: ${N[o.palpite]}</small>` : ''}</td></tr>`).join('') +
+    `</tbody></table></div><div class="table-wrap"><table><thead><tr><th>Categoria</th><th class="num">Lanç.</th><th class="num">Valor</th><th>Centro</th></tr></thead><tbody>` +
+      porCat.map(([k, o]) => `<tr><td>${esc(k)}</td><td class="num">${o.qtd}</td><td class="num">${brl(o.valor)}</td><td>${selRegra('categoria', k, '')}${o.palpite ? ` <small class="muted">palpite: ${N[o.palpite]}</small>` : ''}</td></tr>`).join('') +
+    `</tbody></table></div></div><p class="muted no-print">A regra do cliente/fornecedor vale antes da regra da categoria. Receitas com nota usam sempre o NBS.</p>` : '<p class="muted no-print">Tudo classificado. ✔</p>');
+  const regrasAtivas = Object.entries(ctx.regras).flatMap(([t, o]) => Object.entries(o).map(([k, v]) => [t, k, v]));
+  if (regrasAtivas.length) html += `<details class="no-print"><summary>Regras salvas (${regrasAtivas.length})</summary><div class="table-wrap"><table><tbody>` +
+    regrasAtivas.map(([t, k, v]) => `<tr><td>${t === 'nbs' ? 'NBS' : t === 'contato' ? 'Cliente/fornecedor' : 'Categoria'}</td><td>${esc(t === 'contato' ? (nomeContato[k] || k) : k)}</td><td>${selRegra(t, k, v)}</td></tr>`).join('') + '</tbody></table></div></details>';
+  $('conteudo').innerHTML = html;
+  grafico('Geração de caixa por centro de custo', { type: 'bar', data: { labels: C.rotulos, datasets: K.map((k, i) => ({ label: N[k], data: C.meses.map(m => C.centros[k].meses[m].geracao), backgroundColor: i ? COR.b : COR.a })) } });
+  grafico('Resultado por centro (competência)', { type: 'bar', data: { labels: C.rotulos, datasets: K.map((k, i) => ({ label: N[k], data: C.meses.map(m => C.centros[k].meses[m].resultado), backgroundColor: i ? COR.b : COR.a })) } });
+}
+function baixarSugestoes() {
+  if (!window.XLSX) return msg('erro', 'Não carregou o gerador de Excel.');
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Data', 'Tipo', 'Cliente/fornecedor', 'Descrição', 'NBS/cód.', 'Categoria atual', 'Categoria sugerida', 'Centro', 'Valor', 'Motivo'],
+    ...ultimasSugestoes.map(x => [x.ev.competencia || x.ev.vencimento, x.ev.tipo, x.ev.contato, x.ev.descricao, x.codigo, x.categoriaAtual, x.sugerida, R.CENTROS[x.centro], x.ev.total, x.motivo])]), 'Sugestões de categoria');
+  XLSX.writeFile(wb, `sugestoes_categoria_${cliente()}.xlsx`);
+}
+
 function exportarExcel() {
   if (!window.XLSX) return msg('erro', 'Não carregou o gerador de Excel.');
   const a = perA(), b = perB(), reg = $('regime').value, m = mapa(), wb = XLSX.utils.book_new();
@@ -580,6 +696,12 @@ function exportarExcel() {
   }
   linhasDM.push(['Total das despesas', ...DM.totalPorMes, DM.totalPorMes.reduce((t, v) => t + v, 0)]);
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(linhasDM), 'Despesas mês a mês');
+  const CC = R.centroCusto(eventos, ctxCentro(), a.de, a.ate, hoje()), KC = Object.keys(R.CENTROS);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Mês', ...KC.flatMap(k => [`${R.CENTROS[k]} entradas`, 'saídas', 'geração', 'receita (comp.)', 'despesa (comp.)', 'resultado'])],
+    ...CC.meses.map((m, i) => [CC.rotulos[i], ...KC.flatMap(k => { const x = CC.centros[k].meses[m]; return [x.entradas + x.entradasPrev, x.saidas + x.saidasPrev, x.geracao, x.receita, x.despesa, x.resultado]; })]),
+    ['Total', ...KC.flatMap(k => { const x = CC.centros[k].total; return [x.entradas + x.entradasPrev, x.saidas + x.saidasPrev, x.geracao, x.receita, x.despesa, x.resultado]; })]]), 'Centro de custo');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Data', 'Tipo', 'Cliente/fornecedor', 'Descrição', 'Categoria', 'Centro', 'Origem', 'NBS/cód.', 'Valor'],
+    ...CC.classificados.map(x => [x.ev.competencia || x.ev.vencimento, x.ev.tipo, x.ev.contato, x.ev.descricao, x.ev.categoria, R.CENTROS[x.centro] || 'A classificar', x.origem, x.codigo || '', x.ev.total])]), 'Lançamentos por centro');
   XLSX.writeFile(wb, `relatorios_${cliente()}_${a.de}_${a.ate}.xlsx`);
 }
 

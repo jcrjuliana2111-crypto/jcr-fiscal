@@ -30,7 +30,8 @@
   }
   const nota = o => ({ tipo: o.tipo, numero: String(o.numero || '').replace(/^0+(?=\d)/, ''), emissao: data(String(o.emissao || '').slice(0, 10)),
     tomador: String(o.tomador || '').trim(), documento: soDig(o.documento), valor: r2(valor(o.valor)), liquido: r2(valor(o.liquido || o.valor)),
-    descricao: String(o.descricao || '').trim().slice(0, 300), cancelada: !!o.cancelada, chave: o.chave || '' });
+    descricao: String(o.descricao || '').trim().slice(0, 300), cancelada: !!o.cancelada, chave: o.chave || '',
+    nbs: soDig(o.nbs), codServico: String(o.codServico || '').trim() });   // NBS e código do serviço: centro de custo
 
   // Um arquivo XML pode ter uma nota (NF-e, NFS-e Nacional) ou várias (lote ABRASF das prefeituras)
   function lerXML(xml) {
@@ -48,7 +49,7 @@
       const dps = bloco(b, 'infDPS') || b, toma = bloco(dps, 'toma'), vals = bloco(b, 'valores');
       notas.push(nota({ tipo: 'NFS-e Nacional', numero: tag(b, 'nNFSe'), emissao: tag(dps, 'dhEmi') || tag(b, 'dhProc'), tomador: tag(toma, 'xNome'),
         documento: tag(toma, 'CNPJ', 'CPF'), valor: tag(bloco(dps, 'vServPrest') || dps, 'vServ') || tag(vals, 'vBC'), liquido: tag(vals, 'vLiq'),
-        descricao: tag(dps, 'xDescServ') }));
+        descricao: tag(dps, 'xDescServ'), nbs: tag(bloco(dps, 'cServ') || dps, 'cNBS'), codServico: tag(bloco(dps, 'cServ') || dps, 'cTribNac') }));
     }
     if (notas.length) return notas;
     // NFS-e das prefeituras (ABRASF e variações): uma por <InfNfse>
@@ -58,7 +59,8 @@
       const numero = tag(b, 'Numero');
       notas.push(nota({ tipo: 'NFS-e', numero, emissao: tag(b, 'DataEmissao', 'DataEmissaoNfse', 'Competencia'), tomador: tag(toma, 'RazaoSocial', 'NomeRazaoSocial', 'Nome'),
         documento: tag(bloco(toma, 'CpfCnpj', 'IdentificacaoTomador') || toma, 'Cnpj', 'Cpf'), valor: tag(vals, 'ValorServicos', 'BaseCalculo'),
-        liquido: tag(vals, 'ValorLiquidoNfse'), descricao: tag(b, 'Discriminacao'), cancelada: cancelados.has(numero) || /<(?:\w+:)?(SituacaoNfse|Situacao)>\s*2\s*</i.test(b) }));
+        liquido: tag(vals, 'ValorLiquidoNfse'), descricao: tag(b, 'Discriminacao'), nbs: tag(b, 'CodigoNbs', 'CodigoNBS', 'cNBS'),
+        codServico: tag(b, 'ItemListaServico') || tag(b, 'CodigoTributacaoMunicipio', 'CodigoServico'), cancelada: cancelados.has(numero) || /<(?:\w+:)?(SituacaoNfse|Situacao)>\s*2\s*</i.test(b) }));
     }
     return notas;
   }
@@ -72,6 +74,8 @@
     ['liquido', /l[ií]quid/],
     ['valor', /valor\s*(dos?\s*)?(servi[cç]os?|total|bruto|da nota|nf)|^valor$|^total$/],
     ['situacao', /situa[cç][aã]o|status|cancel/],
+    ['nbs', /\bnbs\b/],
+    ['codServico', /c[oó]d(igo)?\.?\s*(do\s*)?servi[cç]o|item\s*(da\s*)?lista|c[oó]d(igo)?\.?\s*tribut/],
     ['descricao', /discrimina|descri[cç][aã]o|servi[cç]o prestado/],
   ];
   function lerPlanilha(linhas) {
@@ -94,7 +98,7 @@
       if (!num || /^total/i.test(num)) continue;
       const em = g('emissao');
       notas.push(nota({ tipo: 'planilha', numero: num, emissao: em instanceof Date ? data(em) : data(String(em).slice(0, 10)), tomador: g('tomador'), documento: g('documento'),
-        valor: g('valor') !== '' ? g('valor') : g('liquido'), liquido: g('liquido') || g('valor'), descricao: g('descricao'), cancelada: /cancel/i.test(String(g('situacao'))) }));
+        valor: g('valor') !== '' ? g('valor') : g('liquido'), liquido: g('liquido') || g('valor'), descricao: g('descricao'), nbs: g('nbs'), codServico: g('codServico'), cancelada: /cancel/i.test(String(g('situacao'))) }));
     }
     const colunas = Object.fromEntries(Object.entries(col).map(([k, i]) => [k, rows[iTit][i]]));
     return { notas, colunas, avisos };

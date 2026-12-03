@@ -110,10 +110,10 @@
       </label>
       <span id="statusCA" class="pill off">não verificado</span>
       <label>Notas emitidas de
-        <input type="date" id="de">
+        <input type="date" id="de" onchange="versao++; render()">
       </label>
       <label>até
-        <input type="date" id="ate">
+        <input type="date" id="ate" onchange="versao++; render()">
       </label>
       <button class="btn btn-primary" id="btnBuscar" onclick="buscarCA()">⟳ Buscar contas a receber no Conta Azul</button>
     </div>
@@ -246,9 +246,11 @@ async function verificar() {
 function trocarCliente() { store.set('robo_cliente', cliente()); carregarLocal(); verificar(); }
 function carregarLocal() {
   versao++;
-  notas = store.json(k('notas'), []); contas = store.json(k('contas'), []); vinculos = store.json(k('vinculos'), {});
+  notas = R.juntarNotas([], store.json(k('notas'), [])).notas;   // tira duplicadas de importações antigas
+  contas = store.json(k('contas'), []); vinculos = store.json(k('vinculos'), {});
   render();
 }
+const periodo = () => ({ de: $('de').value, ate: $('ate').value });
 let versao = 0, versaoCalc = -1;   // a conciliação só é refeita quando os dados mudam (filtros/busca reaproveitam)
 function salvarLocal() { versao++; store.setJson(k('notas'), notas); store.setJson(k('contas'), contas); store.setJson(k('vinculos'), vinculos); }
 
@@ -293,7 +295,7 @@ async function lerDocumentos() {
 // (valor igual ao de alguma nota importada e sem nota casada), em lotes de 40.
 async function lerReferencias() {
   const valores = new Set(notas.filter(n => !n.cancelada).flatMap(n => [n.valor, n.liquido].map(v => Math.round(v * 100))));
-  const casadas = new Set(R.conciliar(notas, contas, vinculos).linhas.filter(l => l.tipo === 'conciliada').map(l => l.conta.id));
+  const casadas = new Set(R.conciliar(notas, contas, vinculos, periodo()).linhas.filter(l => l.tipo === 'conciliada').map(l => l.conta.id));
   // candidatas: sem referência, não casadas, com valor de alguma nota OU com data perto das notas (provisões)
   const ems = notas.map(n => n.emissao).filter(Boolean).sort(), ini = ems.length ? somar(ems[0], -60) : '', fim = ems.length ? somar(ems[ems.length - 1], 150) : '';
   const perto = c => ini && [c.competencia, c.vencimento].some(d => d && d >= ini && d <= fim);
@@ -335,7 +337,7 @@ function juntar(novas, origem) {
   const j = R.juntarNotas(notas, novas);
   notas = j.notas; salvarLocal(); render();
   const canc = novas.filter(n => n.cancelada).length;
-  $('notasInfo').innerHTML = `${origem}: <b>${novas.length}</b> nota(s) lida(s), <b>${j.novas}</b> nova(s)${canc ? `, ${canc} cancelada(s) (ficam fora da conciliação)` : ''}. Total importado: ${notas.length}.`;
+  $('notasInfo').innerHTML = `${origem}: <b>${novas.length}</b> nota(s) lida(s), <b>${j.novas}</b> nova(s)${canc ? `, ${canc} cancelada(s) (ficam fora da conciliação)` : ''}. Total importado: ${notas.length} (a lista mostra só as emitidas no período escolhido em 1).`;
 }
 async function importarXML(input) {
   const files = [...input.files]; input.value = '';
@@ -380,10 +382,10 @@ const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
 const SIT = { conciliada: ['ok', 'Conciliada'], faltante: ['off', 'Nota sem lançamento'], sem_nota: ['warn', 'Recebimento sem nota'],
   sugestao: ['warn', 'Sugestão'], provisao: ['warn', 'Provisão → nota'], cancelada: ['off', 'Cancelada lançada'] };
 function render() {
-  if (!resultado || versaoCalc !== versao) { resultado = R.conciliar(notas, contas, vinculos); versaoCalc = versao; }
+  if (!resultado || versaoCalc !== versao) { resultado = R.conciliar(notas, contas, vinculos, periodo()); versaoCalc = versao; }
   const rs = resultado.resumo;
   $('stats').innerHTML = [
-    ['Notas emitidas', rs.notas + (rs.canceladas ? ` <small style="font-size:11px;color:var(--text3)">+${rs.canceladas} cancel.</small>` : '')],
+    ['Notas emitidas', rs.notas + (rs.canceladas ? ` <small style="font-size:11px;color:var(--text3)">+${rs.canceladas} cancel.</small>` : '') + (rs.foraPeriodo ? ` <small style="font-size:11px;color:var(--text3)">(${rs.foraPeriodo} fora do período, não contadas)</small>` : '')],
     ['Conciliadas', rs.conciliadas + (rs.divergentes ? ` <small style="font-size:11px;color:var(--danger,#c0392b)">${rs.divergentes} c/ valor divergente (${brl(rs.valorDivergente)})</small>` : '')],
     ['Sugestões / provisões', `${rs.sugestoes} / ${rs.provisoes}`],
     ...(rs.canceladasLancadas ? [['Canceladas lançadas', `<span style="color:var(--danger,#c0392b)">${rs.canceladasLancadas}</span>`]] : []),
@@ -668,7 +670,7 @@ async function salvarConta(id) {
 // ---------- início ----------
 $('roboKey').value = store.get('robo_key') || '';
 $('de').value = C.data(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1));
-$('ate').value = hojeISO();
+$('ate').value = C.data(new Date(new Date().getFullYear(), new Date().getMonth(), 0));   // padrão: o mês passado inteiro
 carregarLocal();
 prepararRecolher();
 if ($('roboKey').value) verificar();

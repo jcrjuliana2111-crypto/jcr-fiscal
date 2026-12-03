@@ -137,10 +137,12 @@
     }
     return [...new Set(out.filter(x => x !== '0'))];
   }
-  function conciliar(notas, contas, vinculos = {}) {
+  // opts.de / opts.ate (AAAA-MM-DD): só as notas emitidas no período entram na lista e nos totais
+  // (as de fora continuam valendo para achar a conta, para o recebimento delas não virar "sem nota")
+  function conciliar(notas, contas, vinculos = {}, opts = {}) {
     contas = contas || [];
-    const usadas = new Set(), linhas = [];
-    const validas = (notas || []).filter(n => !n.cancelada);
+    const usadas = new Set(); let linhas = [];
+    let validas = (notas || []).filter(n => !n.cancelada);
     const chave = n => `${n.documento || norm(n.tomador)}|${n.numero}`;
     // caches: a comparação de nomes é cara e se repete (mesmo cliente × mesmo tomador em muitas contas)
     const semZero = s => soDig(s).replace(/^0+/, '');
@@ -238,22 +240,31 @@
     }
     for (const n of resto) linhas.push({ tipo: 'faltante', nota: n });
     for (const c of contas) if (!usadas.has(c.id)) linhas.push({ tipo: 'sem_nota', conta: c, provisao: !refC.get(c.id) && ehProvisaoTexto(c) });
+    const noPeriodo = n => !n.emissao || ((!opts.de || n.emissao >= opts.de) && (!opts.ate || n.emissao <= opts.ate));
+    const foraPeriodo = (notas || []).filter(n => !noPeriodo(n)).length;
+    if (foraPeriodo) { linhas = linhas.filter(l => !l.nota || noPeriodo(l.nota)); notas = notas.filter(noPeriodo); validas = validas.filter(noPeriodo); }
     const conta = t => linhas.filter(l => l.tipo === t).length;
     const soma = t => r2(linhas.filter(l => l.tipo === t).reduce((s, l) => s + (l.nota ? (l.nota.liquido || l.nota.valor) : r2(l.conta.total || l.conta.valor)), 0));
     const divergentes = linhas.filter(l => l.tipo === 'conciliada' && l.valorStatus !== 'ok');
     return { linhas, resumo: { notas: validas.length, canceladas: (notas || []).length - validas.length, canceladasLancadas: conta('cancelada'),
       conciliadas: conta('conciliada'), divergentes: divergentes.length, valorDivergente: r2(divergentes.reduce((s, l) => s + l.diferenca, 0)),
       sugestoes: conta('sugestao'), provisoes: conta('provisao'), faltantes: conta('faltante'), semNota: conta('sem_nota'),
-      valorFaltantes: soma('faltante'), valorSemNota: soma('sem_nota') }, chave };
+      valorFaltantes: soma('faltante'), valorSemNota: soma('sem_nota'), foraPeriodo }, chave };
   }
 
   // junta notas novas às já importadas (sem duplicar a mesma nota do mesmo tomador)
   function juntarNotas(antigas, novas) {
-    const k = n => `${n.tipo === 'NF-e' ? 'nfe' : 'nfs'}|${n.documento || norm(n.tomador)}|${n.numero}`;
-    const m = new Map((antigas || []).map(n => [k(n), n]));
+    // mesma nota = mesmo tipo e número (sem zeros à esquerda), salvo se os CNPJs/CPFs dos tomadores forem diferentes
+    // (XML e planilha da mesma nota, ou planilha sem o documento do tomador, não duplicam)
+    const num = n => `${n.tipo === 'NF-e' ? 'nfe' : 'nfs'}|${soDig(n.numero).replace(/^0+/, '') || norm(n.numero)}`;
+    const porNum = new Map(), lista = [];
+    const achar = n => (porNum.get(num(n)) || []).find(a => !a.documento || !n.documento || a.documento === n.documento);
+    const por = n => { const a = achar(n); if (a) { Object.assign(a, Object.fromEntries(Object.entries(n).filter(([, v]) => v !== '' && v != null))); return false; }
+      const o = { ...n }; lista.push(o); (porNum.get(num(o)) || porNum.set(num(o), []).get(num(o))).push(o); return true; };
+    for (const n of antigas || []) por(n);
     let novasQtd = 0;
-    for (const n of novas || []) { if (!m.has(k(n))) novasQtd++; m.set(k(n), { ...m.get(k(n)), ...n }); }
-    return { notas: [...m.values()], novas: novasQtd };
+    for (const n of novas || []) if (por(n)) novasQtd++;
+    return { notas: lista, novas: novasQtd };
   }
 
   // sugestão para lançar a nota faltante no Conta Azul

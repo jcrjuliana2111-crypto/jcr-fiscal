@@ -53,7 +53,7 @@ test('concilia: nota × conta do Conta Azul, faltante, recebimento sem nota e ca
   const r = R.conciliar(notas, contas);
   const por = t => r.linhas.filter(l => l.tipo === t);
   assert.deepStrictEqual(por('conciliada').map(l => [l.nota.numero, l.conta.id]), [['777', 'c2'], ['123', 'c1']]);
-  assert.match(por('conciliada')[1].aviso, /líquido/);
+  assert.strictEqual(por('conciliada')[1].valorStatus, 'ok');   // Conta Azul com o líquido = certo
   assert.deepStrictEqual(por('faltante').map(l => l.nota.numero), ['45']);
   assert.deepStrictEqual(por('sem_nota').map(l => l.conta.id), ['c3']);
   assert.deepStrictEqual([r.resumo.notas, r.resumo.canceladas, r.resumo.faltantes, r.resumo.semNota, r.resumo.valorFaltantes], [3, 1, 1, 1, 2000]);
@@ -68,4 +68,48 @@ test('juntar notas sem duplicar e sugestão de lançamento', () => {
   assert.strictEqual(j.notas.length, 3); assert.strictEqual(j.novas, 1);
   const s = R.sugestao(R.lerXML(NACIONAL)[0]);
   assert.deepStrictEqual([s.descricao, s.valor, s.competencia, s.vencimento], ['NFS-e 45 - HOSPITAL MODELO S.A.', 2000, '2026-11-20', '2026-12-20']);
+});
+
+test('concilia pelo Código de referência do Conta Azul (nº da nota), mesmo sem cliente e com data distante', () => {
+  const notas = R.lerXML(NACIONAL);   // nota 45, R$ 2.000, emitida em 20/11/2026
+  const contas = [
+    { id: 'z1', cliente: '—', referencia: '045', valor: 2000, total: 2000, vencimento: '2027-06-01', competencia: '2027-06-01', descricao: 'Plantão' },
+    { id: 'z2', cliente: 'HOSPITAL MODELO S.A.', referencia: '', valor: 2000, total: 2000, vencimento: '2026-12-20', competencia: '2026-11-20', descricao: 'outro' },
+  ];
+  const r = R.conciliar(notas, contas);
+  const c = r.linhas.find(l => l.tipo === 'conciliada');
+  assert.strictEqual(c.conta.id, 'z1'); assert.ok(c.pelaRef);
+  const r2 = R.conciliar(notas, [{ ...contas[0], total: 1900, valor: 1900 }]);
+  assert.match(r2.linhas.find(l => l.tipo === 'conciliada').aviso, /valor diverge/);
+});
+
+test('valor: Conta Azul deve ter o líquido; bruto lançado e divergência aparecem', () => {
+  const n = R.lerXML(ABRASF)[0];   // nota 123: bruto 1000, líquido 950
+  assert.strictEqual(R.conferirValor(n, { total: 950 }).valorStatus, 'ok');
+  const b = R.conferirValor(n, { total: 1000 });
+  assert.deepStrictEqual([b.valorStatus, b.diferenca], ['bruto', 50]); assert.match(b.aviso, /BRUTO/);
+  assert.deepStrictEqual(R.conferirValor(n, { total: 900 }).valorStatus, 'diverge');
+  const r = R.conciliar([n], [{ id: 'a', cliente: 'CLINICA EXEMPLO', valor: 1000, total: 1000, competencia: '2026-11-10', vencimento: '2026-12-10' }]);
+  assert.deepStrictEqual([r.resumo.conciliadas, r.resumo.divergentes, r.resumo.valorDivergente], [1, 1, 50]);
+});
+
+test('nota cancelada lançada no Conta Azul é apontada', () => {
+  const notas = R.lerXML(ABRASF);   // 124 cancelada
+  const r = R.conciliar(notas, [{ id: 'k', cliente: '—', referencia: '124', valor: 300, total: 300, vencimento: '2026-12-12' }]);
+  const l = r.linhas.find(x => x.tipo === 'cancelada');
+  assert.strictEqual(l.conta.id, 'k'); assert.match(l.aviso, /CANCELADA/); assert.strictEqual(r.resumo.canceladasLancadas, 1);
+});
+
+test('sugestão pelo CNPJ (data longe) e provisão (valor estimado, sem referência)', () => {
+  const n = R.lerXML(NACIONAL)[0];   // 45, CNPJ 99888777000166, líquido 2000, 20/11/2026
+  const sug = R.conciliar([n], [{ id: 's', cliente: 'Outro nome', documento: '99.888.777/0001-66', valor: 2000, total: 2000, vencimento: '2027-08-01', competencia: '2027-08-01' }]);
+  assert.deepStrictEqual(sug.linhas.map(l => [l.tipo, l.pelo]), [['sugestao', 'CNPJ']]);
+  // provisão: mesmo cliente, sem código de referência, valor estimado
+  const prov = R.conciliar([n], [
+    { id: 'p', cliente: 'HOSPITAL MODELO', valor: 1800, total: 1800, vencimento: '2026-12-10', competencia: '2026-11-01', descricao: 'Provisão plantões novembro' },
+    { id: 'o', cliente: 'HOSPITAL MODELO', referencia: '44', valor: 2000, total: 2000, vencimento: '2026-12-10', competencia: '2026-11-01' },   // é de outra nota
+  ]);
+  const p = prov.linhas.find(l => l.tipo === 'provisao');
+  assert.strictEqual(p.conta.id, 'p'); assert.strictEqual(p.diferenca, -200);
+  assert.ok(prov.linhas.some(l => l.tipo === 'sem_nota' && l.conta.id === 'o'));   // referência de outra nota não casa por valor
 });

@@ -412,7 +412,7 @@ function render() {
         ${l.tipo === 'faltante' ? `<button class="link" onclick="abrirCriar('${esc(kn)}')">Criar no Conta Azul</button> · <button class="link" onclick="abrirVincular('${esc(kn)}')">Vincular</button> · ` : ''}
         ${l.tipo === 'provisao' ? `<button class="link" onclick="atualizarProvisao('${esc(kn)}')"><b>Atualizar provisão</b></button> · <button class="link" onclick="abrirCriar('${esc(kn)}')">Criar outro</button> · ` : ''}
         ${l.tipo === 'sugestao' ? `<button class="link" onclick="aceitar('${esc(kn)}', '${esc(c.id)}')"><b>Aceitar</b></button> · <button class="link" onclick="abrirVincular('${esc(kn)}')">Outra conta</button> · ` : ''}
-        ${l.tipo === 'conciliada' && (l.valorStatus !== 'ok' || !c.referencia) ? `<button class="link" onclick="atualizarProvisao('${esc(kn)}')">${l.valorStatus !== 'ok' ? 'Corrigir p/ líquido' : 'Gravar nº no cód. referência'}</button> · ` : ''}
+        ${l.tipo === 'conciliada' && ((l.valorStatus !== 'ok' && !(c.pago > 0)) || !c.referencia) ? `<button class="link" onclick="atualizarProvisao('${esc(kn)}')">${l.valorStatus !== 'ok' && !(c.pago > 0) ? 'Corrigir p/ líquido' : 'Gravar nº no cód. referência'}</button> · ` : ''}
         ${n ? `<button class="link" onclick="editarNota('${esc(kn)}')">Editar nota</button>` : ''}
         ${c ? `${n ? ' · ' : ''}<button class="link" onclick="abrirEditarConta('${esc(c.id)}')">Editar no Conta Azul</button>` : ''}
         ${l.manual ? ` · <button class="link danger" onclick="desvincular('${esc(kn)}')">desvincular</button>` : ''}

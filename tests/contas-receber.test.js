@@ -228,3 +228,14 @@ test('cliente do lançamento diferente do tomador da nota vira ajuste', () => {
   r = R.conciliar([n], [c('—', '')]);
   assert.match(r.linhas[0].ajustes.find(a => a.campo === 'cliente').motivo, /sem cliente/);
 });
+
+test('referência antiga gravada pelo robô ("receber:...:448") vale pelo nº e é sinalizada para o padrão', () => {
+  const nota = { tipo: 'NFS-e Nacional', numero: '448', valor: 500, liquido: 500, emissao: '2026-11-02', tomador: 'CLIENTE TESTE', documento: '11222333000181', descricao: 'atendimento' };
+  const conta = { id: 'c1', cliente: 'CLIENTE TESTE', documento: '11222333000181', valor: 500, total: 500, vencimento: '2026-12-02', descricao: 'NFS 448 - atendimento', referencia: 'receber:NFS-e Nacional:11222333000181:448' };
+  const r = R.conciliar([nota], [conta], {}, { de: '2026-11-01', ate: '2026-11-30' });
+  const l = r.linhas.find(x => x.nota && x.conta);
+  assert.ok(l, 'casou a conta pela referência');
+  const aj = (l.ajustes || []).find(a => a.campo === 'referencia');
+  assert.strictEqual(aj.para, 'NFS 448');
+  assert.match(aj.motivo, /robô/);
+});

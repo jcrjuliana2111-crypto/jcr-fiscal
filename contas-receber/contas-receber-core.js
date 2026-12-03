@@ -321,6 +321,14 @@
       else if (!notasL.every(n => refsC.get(c.id).includes(semZero(n.numero)))) ajustes.push({ campo: 'referencia', de: c.referencia, para: padrao, motivo: 'a referência não traz o número desta nota' });
       else if (!cit.length) ajustes.push({ campo: 'referencia', de: c.referencia, para: padrao, motivo: 'referência sem número de nota' });
       const erradas = citDesc.get(c.id).filter(x => !notasL.some(n => semZero(n.numero) === x.num));
+      // cliente do lançamento diferente do tomador da nota (pelo CNPJ/CPF; sem documento no Conta Azul, pelo nome)
+      const fmtDoc = d => d.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : d;
+      const outros = notasL.filter(n => !mesmoCliente(n, c));
+      if (outros.length) {
+        const n = outros[0], semCli = !c.cliente || c.cliente === '—', dc = docC.get(c.id);
+        ajustes.push({ campo: 'cliente', de: semCli ? '' : `${c.cliente}${dc ? ` (${fmtDoc(dc)})` : ''}`, para: `${n.tomador}${n.documento ? ` (${fmtDoc(n.documento)})` : ''}`,
+          motivo: semCli ? 'lançamento sem cliente' : dc && n.documento ? 'CNPJ/CPF do cliente diferente do tomador da nota' : 'nome do cliente diferente do tomador da nota — confira' });
+      }
       // descrição do lançamento deve seguir a da nota ("NFS 430 - <discriminação>"); lançamento de várias notas fica como está
       const esperada = ls.length === 1 && notasL[0].descricao ? descricaoLancamento(notasL[0]).texto : '';
       const motivos = [];

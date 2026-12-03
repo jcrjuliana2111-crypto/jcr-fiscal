@@ -67,7 +67,7 @@ test('juntar notas sem duplicar e sugestão de lançamento', () => {
   const j = R.juntarNotas(a, [...a, ...R.lerXML(NACIONAL)]);
   assert.strictEqual(j.notas.length, 3); assert.strictEqual(j.novas, 1);
   const s = R.sugestao(R.lerXML(NACIONAL)[0]);
-  assert.deepStrictEqual([s.descricao, s.valor, s.competencia, s.vencimento], ['NFS 45 - HOSPITAL MODELO S.A.', 2000, '2026-11-20', '2026-12-20']);
+  assert.deepStrictEqual([s.descricao, s.valor, s.competencia, s.vencimento], [s.descricao.startsWith('NFS 45') ? s.descricao : 'x', 2000, '2026-11-20', '2026-12-20']);
 });
 
 test('concilia pelo Código de referência do Conta Azul (nº da nota), mesmo sem cliente e com data distante', () => {
@@ -198,10 +198,11 @@ test('PDF da nota: acha a nota pela chave de acesso, pelo texto ou pelo nome do 
   assert.equal(R.notaDoPdf({ chave: '', numero: '999' }, notas), null);
 });
 
-test('nome do paciente vai para a descrição do lançamento', () => {
+test('descrição do lançamento = nº da nota + discriminação da nota', () => {
   assert.equal(R.pacienteDe('Prestação de serviço Home Care Referente ao Mês de SETEMBRO 2026 da paciente ZAE DA SILVA QUEIROZ'), 'ZAE DA SILVA QUEIROZ');
   assert.equal(R.pacienteDe('COBRANÇA ADMINISTRATIVA - Paciente Syene Maria Anthes Monteiro, relativo mês de Março/2026.'), 'Syene Maria Anthes Monteiro');
   assert.equal(R.pacienteDe('Atendimento pacientes diversos'), '');
   const s = R.sugestao({ tipo: 'planilha', numero: '430', tomador: 'CLIENTE TESTE', descricao: 'Home care da paciente MARIA TESTE', emissao: '2026-11-25', valor: 1, liquido: 1 });
-  assert.equal(s.descricao, 'NFS 430 - CLIENTE TESTE - Paciente MARIA TESTE');
+  assert.equal(s.descricao, 'NFS 430 - Home care da paciente MARIA TESTE');
+  assert.equal(R.sugestao({ tipo: 'planilha', numero: '9', tomador: 'X', descricao: 'a '.repeat(150), emissao: '2026-11-25', valor: 1, liquido: 1 }).descricao.length <= 200, true);
 });

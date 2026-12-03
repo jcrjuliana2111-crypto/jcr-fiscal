@@ -233,7 +233,7 @@
   const CENTROS = { ambulancia: 'Ambulância', homecare: 'Home Care' };
   function palpiteCentro(texto) {
     const t = norm(texto);
-    if (/ambulan|remoc|resgate|uti movel|transporte (de |inter)?(pacient|hospital|sanit)|socorr|simples remocao/.test(t)) return 'ambulancia';
+    if (/ambulan|remoc|resgate|uti movel|transporte (de |inter)?(pacient|hospital|sanit)|socorr|simples remocao|area protegida|\barp\b|\balta\b|evento|transferencia|\baph\b|pre.?hospitalar|transporte de /.test(t)) return 'ambulancia';
     if (/home ?care|domicil|atendimento em casa|internacao domiciliar|cuidador|enfermagem|fisioterap|fonoaud/.test(t)) return 'homecare';
     return '';
   }
@@ -250,9 +250,12 @@
       if (nota) {
         const cod = codigoServico(nota);
         if (cod && R0.nbs[cod]) return { centro: R0.nbs[cod], origem: 'NBS', codigo: cod, nota };
+        // mesmo código para os dois serviços (ex.: 04.21.01): separa pela discriminação da nota
         const p = palpiteCentro(nota.descricao);
-        if (p) return { centro: p, origem: 'palpite', codigo: cod, nota };
-        if (cod) return { centro: '', origem: '', codigo: cod, nota };
+        if (p) return { centro: p, origem: 'discriminação', codigo: cod, nota };
+        const cn = R0.contato[norm(ev.contato)];
+        if (cn) return { centro: cn, origem: 'cliente', codigo: cod, nota };
+        return { centro: '', origem: '', codigo: cod, nota };
       }
     }
     const c = R0.contato[norm(ev.contato)] || R0.categoria[ev.categoria || ''];
@@ -300,8 +303,8 @@
       const sug = melhor(x.ev.tipo, x.centro);
       if (!sug && cc === '') continue;                              // genérica e não há categoria do centro: nada a sugerir
       out.push({ ev: x.ev, centro: x.centro, origem: x.origem, codigo: x.codigo || '', categoriaAtual: cat, centroCategoria: cc, sugerida: sug,
-        motivo: cc ? `categoria é de ${CENTROS[cc]}, mas ${x.origem === 'NBS' ? `o NBS ${x.codigo} da nota` : `o ${x.origem}`} indica ${CENTROS[x.centro]}`
-          : `categoria genérica; ${x.origem === 'NBS' ? `NBS ${x.codigo}` : x.origem} indica ${CENTROS[x.centro]}` });
+        motivo: cc ? `categoria é de ${CENTROS[cc]}, mas ${x.origem === 'NBS' ? `o NBS ${x.codigo} da nota` : x.nota ? `a ${x.origem} da nota ${x.nota.numero}` : `o ${x.origem}`} indica ${CENTROS[x.centro]}`
+          : `categoria genérica; ${x.origem === 'NBS' ? `NBS ${x.codigo}` : x.nota ? `a ${x.origem} da nota ${x.nota.numero}` : x.origem} indica ${CENTROS[x.centro]}` });
     }
     return out;
   }

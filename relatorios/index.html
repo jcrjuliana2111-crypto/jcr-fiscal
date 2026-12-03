@@ -616,7 +616,7 @@ function renderCentro(a) {
       <div class="stat-sub">receita ${brl(T(k).receita)} · despesa ${brl(T(k).despesa)}${T(k).margem != null ? ` · margem ${pct(T(k).margem)}` : ''}</div></div>`).join('') +
     `<div class="stat"><div class="stat-label">A classificar</div><div class="stat-value ${semCentro.length ? 'neg' : ''}">${semCentro.length}</div><div class="stat-sub">${brl(semCentro.reduce((t, x) => t + valorEv(x), 0))}</div></div>`;
   const cel = v => `<td class="num">${brl(v)}</td>`;
-  let html = `<p class="muted no-print">Receitas: pelo <b>NBS</b> da nota emitida (notas importadas no <a href="../contas-receber/index.html">Contas a receber</a>, ligadas pela conciliação ou pelo código de referência).
+  let html = `<p class="muted no-print">Receitas: pelo <b>NBS</b> da nota emitida ou, quando o código é o mesmo para os dois serviços, pela <b>discriminação</b> da nota (notas importadas no <a href="../contas-receber/index.html">Contas a receber</a>, ligadas pela conciliação ou pelo código de referência).
     Despesas: pela regra do fornecedor ou da categoria. ${ctx.notas.length ? `${ctx.notas.length} nota(s) importada(s) deste cliente.` : '<b>Nenhuma nota importada para este cliente no Contas a receber.</b>'}
     <button class="btn btn-outline" style="padding:4px 10px" onclick="lerReferenciasCentro()">Ler nº das notas no Conta Azul</button></p>
     <h3>Fluxo de caixa por centro de custo</h3><div class="table-wrap"><table><thead><tr><th>Mês</th>${K.map(k => `<th class="num">${N[k]}<br>entradas</th><th class="num">saídas</th><th class="num">geração</th>`).join('')}<th class="num">A classificar<br>líquido</th></tr></thead><tbody>` +
@@ -636,12 +636,12 @@ function renderCentro(a) {
     : '<p class="muted">Nenhuma divergência entre o centro (NBS/fornecedor) e a categoria do Conta Azul.</p>');
   // --- classificação: NBS das notas
   const porCod = {};
-  for (const n of ctx.notas) { const cod = n.nbs || n.codServico || ''; if (!cod) continue; const o = porCod[cod] = porCod[cod] || { qtd: 0, valor: 0, ex: '' }; o.qtd++; o.valor += n.valor; if (!o.ex && n.descricao) o.ex = n.descricao; }
+  for (const n of ctx.notas) { const cod = n.nbs || n.codServico || ''; if (!cod) continue; const o = porCod[cod] = porCod[cod] || { qtd: 0, valor: 0, ex: '', tipos: new Set() }; o.qtd++; o.valor += n.valor; if (!o.ex && n.descricao) o.ex = n.descricao; const pc = R.palpiteCentro(n.descricao); if (pc) o.tipos.add(pc); }
   const semCod = ctx.notas.filter(n => !n.nbs && !n.codServico).length;
   html += `<h3 class="no-print">Classificar — NBS das notas emitidas</h3>` + (Object.keys(porCod).length
     ? `<div class="table-wrap no-print"><table><thead><tr><th>NBS / cód. serviço</th><th class="num">Notas</th><th class="num">Valor</th><th>Exemplo de discriminação</th><th>Centro</th></tr></thead><tbody>` +
       Object.entries(porCod).sort((x, y) => y[1].valor - x[1].valor).map(([cod, o]) => `<tr><td class="mono">${esc(cod)}</td><td class="num">${o.qtd}</td><td class="num">${brl(o.valor)}</td><td class="muted">${esc(o.ex.slice(0, 120))}</td>
-        <td>${selRegra('nbs', cod, ctx.regras.nbs[cod] || '')}${!ctx.regras.nbs[cod] && R.palpiteCentro(o.ex) ? ` <small class="muted">palpite: ${N[R.palpiteCentro(o.ex)]}</small>` : ''}</td></tr>`).join('') + '</tbody></table></div>'
+        <td>${o.tipos.size > 1 && !ctx.regras.nbs[cod] ? '<small class="muted">usado nos dois serviços: separado pela discriminação de cada nota (não classifique pelo código)</small>' : selRegra('nbs', cod, ctx.regras.nbs[cod] || '') + (!ctx.regras.nbs[cod] && R.palpiteCentro(o.ex) ? ` <small class="muted">palpite: ${N[R.palpiteCentro(o.ex)]}</small>` : '')}</td></tr>`).join('') + '</tbody></table></div>'
     : `<p class="muted no-print">${ctx.notas.length ? '' : 'Importe os XML das notas no Contas a receber. '}Nenhum NBS encontrado nas notas importadas.</p>`) +
     (semCod ? `<p class="muted no-print">${semCod} nota(s) sem NBS — importadas antes desta versão: importe os XML de novo no Contas a receber (não duplica).</p>` : '');
   // --- classificação: o que sobrou (sem centro ou só por palpite), por cliente/fornecedor e por categoria

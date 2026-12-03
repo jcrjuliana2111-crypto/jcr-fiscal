@@ -92,7 +92,7 @@ test('centro de custo: receita pelo NBS da nota, despesa por fornecedor/categori
     { id: 'p3', tipo: 'pagar', descricao: 'Aluguel', contato: 'Imobiliária', categoria: 'Aluguel', competencia: '2026-11-01', vencimento: '2026-11-05', dataPagamento: '2026-11-05', total: 900, pago: 900, aberto: 0 },
   ];
   assert.deepStrictEqual(ev.map(e => [R.centroDe(e, ctx).centro, R.centroDe(e, ctx).origem]),
-    [['ambulancia', 'NBS'], ['homecare', 'palpite'], ['ambulancia', 'fornecedor'], ['homecare', 'categoria'], ['', '']]);
+    [['ambulancia', 'NBS'], ['homecare', 'discriminação'], ['ambulancia', 'fornecedor'], ['homecare', 'categoria'], ['', '']]);
   const c = R.centroCusto(ev, ctx, '2026-11-01', '2026-12-31', '2026-11-30');
   assert.deepStrictEqual([c.centros.ambulancia.total.entradas, c.centros.ambulancia.total.saidas, c.centros.ambulancia.total.resultado], [1000, 300, 700]);
   assert.deepStrictEqual([c.centros.homecare.total.entradasPrev, c.centros.homecare.total.despesa, c.centros.homecare.meses['2026-12'].entradasPrev], [500, 200, 500]);
@@ -110,4 +110,15 @@ test('cruza centro do NBS com a categoria do Conta Azul e sugere a troca', () =>
   const s = R.sugestoesCategoria(c.classificados, ctx.regras);
   assert.deepStrictEqual(s.map(x => [x.ev.id, x.categoriaAtual, x.sugerida]), [['b', 'Receita Home Care', 'Receita Remoções'], ['c', 'Receita de serviços', 'Receita Home Care']]);
   assert.match(s[0].motivo, /NBS 111/);
+});
+
+test('mesmo código para os dois serviços: separa pela discriminação da nota', () => {
+  const R = require('../relatorios/relatorios-core.js');
+  assert.deepStrictEqual(['Prestação de Serviços de Ambulância Unimed', 'Serviços Prestados de Home Care - Protocolo 1', 'Serviço de área protegida (ARP) - Dezembro',
+    'Prestação de Serviço referente a ALTA realizada saindo do HSL para RESIDÊNCIA', 'atendimento médico pediatra'].map(R.palpiteCentro),
+    ['ambulancia', 'homecare', 'ambulancia', 'ambulancia', '']);
+  const nota = { numero: '9', codServico: '04.21.01', descricao: 'atendimento médico pediatra' };
+  const ctx = { notasPorNumero: new Map([['9', nota]]), regras: { contato: { 'pronto senior': 'homecare' } } };
+  const ev = { id: 'x', tipo: 'receber', referencia: '9', contato: 'Pronto Senior', categoria: '', total: 1 };
+  assert.deepStrictEqual([R.centroDe(ev, ctx).centro, R.centroDe(ev, ctx).origem], ['homecare', 'cliente']);
 });

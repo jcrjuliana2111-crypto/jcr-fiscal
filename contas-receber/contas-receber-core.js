@@ -66,26 +66,28 @@
   }
 
   // ---------- planilha / relatório da prefeitura ou do Emissor Nacional (linhas = array de arrays) ----------
+  // [campo, regex do título, regex que exclui] — inclui os nomes técnicos do Emissor Nacional (nNFSe, dhEmi, toma_xNome, vServ, vLiq…)
+  const NAO_PRESTADOR = /emit|prestador/;
   const COLUNAS = [
-    ['numero', /^(n[uú]mero|n[º°o]\.?)\s*(da\s*)?(nota|nfs-?e|nf)?$|n[uú]mero\s*(da\s*)?(nota|nfs-?e|nf)|^nota$|^nfs-?e$|^n[º°o]\.?\s*nfs/],
-    ['emissao', /emiss[aã]o|emitid|data\s*(da\s*)?(nota|nfs)|^data$|compet[eê]ncia/],
-    ['documento', /cpf.?\/?.?cnpj|cnpj|cpf|documento/],
-    ['tomador', /tomador|cliente|raz[aã]o\s*social|^nome|destinat/],
-    ['liquido', /l[ií]quid/],
-    ['valor', /valor\s*(dos?\s*)?(servi[cç]os?|total|bruto|da nota|nf)|^valor$|^total$/],
+    ['numero', /^(n[uú]mero|n[º°o]\.?)\s*(da\s*)?(nota|nfs-?e|nf)?$|n[uú]mero\s*(da\s*)?(nota|nfs-?e|nf)|^nota$|^nfs-?e$|^n[º°o]\.?\s*nfs|^nnfse$|^nnf$/],
+    ['emissao', /^dhemi$|^demi$|emiss[aã]o|emitid|data\s*(da\s*)?(nota|nfs)|^data$|compet[eê]ncia|^dcompet$/],
+    ['documento', /toma.*(cnpj|cpf)|(cnpj|cpf).*toma|cpf.?\/?.?cnpj|cnpj|cpf|documento/, NAO_PRESTADOR],
+    ['tomador', /tomador|toma.?x?nome|cliente|raz[aã]o\s*social|^nome|destinat/, NAO_PRESTADOR],
+    ['liquido', /l[ií]quid|^vliq$/],
+    ['valor', /valor\s*(dos?\s*)?(servi[cç]os?|total|bruto|da nota|nf)|^valor$|^total$|^vserv$|^vnf$/],
     ['situacao', /situa[cç][aã]o|status|cancel/],
-    ['nbs', /\bnbs\b/],
-    ['codServico', /c[oó]d(igo)?\.?\s*(do\s*)?servi[cç]o|item\s*(da\s*)?lista|c[oó]d(igo)?\.?\s*tribut/],
-    ['descricao', /discrimina|descri[cç][aã]o|servi[cç]o prestado/],
+    ['nbs', /\bnbs\b|^cnbs$/],
+    ['codServico', /c[oó]d(igo)?\.?\s*(do\s*)?servi[cç]o|item\s*(da\s*)?lista|c[oó]d(igo)?\.?\s*tribut|^ctribnac$/],
+    ['descricao', /discrimina|descri[cç][aã]o|servi[cç]o prestado|^xdescserv$/],
   ];
   function lerPlanilha(linhas) {
     const rows = (linhas || []).map(l => (l || []).map(c => (c instanceof Date ? c : c == null ? '' : String(c).trim())));
     const n0 = c => norm(c instanceof Date ? '' : c);
-    const iTit = rows.findIndex(l => l.filter(c => c !== '').length >= 3 && l.some(c => /nota|nfs|n[uú]mero|n[º°o]/i.test(n0(c))) && l.some(c => /valor|total/i.test(n0(c))));
+    const iTit = rows.findIndex(l => l.filter(c => c !== '').length >= 3 && l.some(c => /nota|nfs|n[uú]mero|n[º°o]/i.test(n0(c))) && l.some(c => /valor|total|^vserv$|^vliq$/i.test(n0(c))));
     if (iTit < 0) return { notas: [], colunas: {}, avisos: ['Não achei a linha de títulos (precisa ter número da nota e valor).'] };
     const tit = rows[iTit].map(n0), col = {};
-    for (const [k, re] of COLUNAS) {
-      const i = tit.findIndex((t, j) => t && re.test(t) && !Object.values(col).includes(j));
+    for (const [k, re, nao] of COLUNAS) {
+      const i = tit.findIndex((t, j) => t && re.test(t) && !(nao && nao.test(t)) && !Object.values(col).includes(j));
       if (i >= 0) col[k] = i;
     }
     const avisos = [];

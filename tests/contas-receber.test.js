@@ -119,3 +119,12 @@ test('divergência por desconto/tarifa na baixa é explicada', () => {
   const r = R.conferirValor(n, { total: 55194.42, pago: 49943.10 });
   assert.strictEqual(r.diferenca, -50056.9); assert.ok(r.naBaixa); assert.match(r.aviso, /baixa do recebimento \(50056\.90\)/);
 });
+
+test('lê a planilha "emitidas" do Emissor Nacional (nomes técnicos das colunas)', () => {
+  const r = R.lerPlanilha([['situacao', 'serie', 'nDPS', 'nNFSe', 'dhEmi', 'dCompet', 'emit_CNPJ/CPF', 'emit_xNome', 'toma_CNPJ/CPF/NIF', 'toma_xNome', 'cTribNac', 'xTribNac', 'xDescServ', 'vServ', 'vLiq'],
+    ['REGULAR', 900, 3, 2, new Date(2026, 0, 6, 10), new Date(2026, 0, 6), '11.111.111/0001-11', 'PRESTADORA LTDA', '22.222.222/0001-22', 'CLIENTE TESTE', '04.21.01', 'Unidade móvel', 'Serviços de Home Care', 1000, 900],
+    ['CANCELADA', 900, 1, 1, new Date(2026, 0, 5, 10), new Date(2026, 0, 5), '11.111.111/0001-11', 'PRESTADORA LTDA', '22.222.222/0001-22', 'CLIENTE TESTE', '04.21.01', 'Unidade móvel', 'Ambulância', 500, 500]]);
+  assert.deepStrictEqual(r.avisos, []);
+  assert.deepStrictEqual(r.notas.map(n => [n.numero, n.emissao, n.documento, n.tomador, n.valor, n.liquido, n.cancelada, n.codServico, n.descricao]),
+    [['2', '2026-01-06', '22222222000122', 'CLIENTE TESTE', 1000, 900, false, '04.21.01', 'Serviços de Home Care'], ['1', '2026-01-05', '22222222000122', 'CLIENTE TESTE', 500, 500, true, '04.21.01', 'Ambulância']]);
+});

@@ -284,6 +284,10 @@ async function buscarCA() {
     if (contas.length && !contas.some(c => c.criado_em)) diagnosticarDataLancamento();
     await lerDocumentos();
     await lerReferencias();
+    // anexos: confere sozinho os lançamentos ligados às notas do período que ainda não foram verificados
+    render();
+    const semVer = [...new Set(resultado.linhas.filter(l => l.nota && l.conta && l.conta.anexos == null).map(l => l.conta.id))].slice(0, 600);
+    if (semVer.length) await verificarAnexos(semVer);
   } catch (e) { msg('erro', esc(e.message)); }
   finally { $('btnBuscar').disabled = false; }
 }

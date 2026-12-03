@@ -185,3 +185,15 @@ test('referência e descrição com NFS / NF / NFe: tipo da nota respeitado e aj
   r = R.conciliar([nfs], [conta('a', 'NFS 77', 100, 'NFS 70 serviço')]);
   assert.ok(r.linhas[0].ajustes.some(a => a.campo === 'descricao'));
 });
+
+test('PDF da nota: acha a nota pela chave de acesso, pelo texto ou pelo nome do arquivo', () => {
+  const chave = '3304557' + '2' + '2' + '12345678000199' + '0000000000201' + '2611' + '123456789' + '1';
+  assert.deepEqual(R.infoPdf(`NFSe_${chave}.pdf`), { chave, numero: '201' });
+  assert.equal(R.infoPdf('x.pdf', 'DANFSe  Número da NFS-e 0201  Competência').numero, '201');
+  assert.equal(R.infoPdf('NFS 450 - CLIENTE.pdf').numero, '450');
+  assert.equal(R.infoPdf('scan.pdf', 'sem dados').numero, '');
+  const notas = [{ tipo: 'NFS-e Nacional', numero: '201', chave }, { tipo: 'planilha', numero: '450', chave: '' }];
+  assert.equal(R.notaDoPdf({ chave, numero: '201' }, notas), notas[0]);
+  assert.equal(R.notaDoPdf({ chave: '', numero: '450' }, notas), notas[1]);
+  assert.equal(R.notaDoPdf({ chave: '', numero: '999' }, notas), null);
+});

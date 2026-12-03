@@ -45,11 +45,12 @@
     }
     if (notas.length) return notas;
     // NFS-e do Emissor Nacional (padrão nacional)
-    for (const b of blocos(t, 'infNFSe')) {
+    const chavesNac = [...t.matchAll(/<(?:\w+:)?infNFSe[^>]*\bId="NFS(\d{50})"/g)].map(m => m[1]);
+    for (const [i, b] of blocos(t, 'infNFSe').entries()) {
       const dps = bloco(b, 'infDPS') || b, toma = bloco(dps, 'toma'), vals = bloco(b, 'valores');
       notas.push(nota({ tipo: 'NFS-e Nacional', numero: tag(b, 'nNFSe'), emissao: tag(dps, 'dhEmi') || tag(b, 'dhProc'), tomador: tag(toma, 'xNome'),
         documento: tag(toma, 'CNPJ', 'CPF'), valor: tag(bloco(dps, 'vServPrest') || dps, 'vServ') || tag(vals, 'vBC'), liquido: tag(vals, 'vLiq'),
-        descricao: tag(dps, 'xDescServ'), nbs: tag(bloco(dps, 'cServ') || dps, 'cNBS'), codServico: tag(bloco(dps, 'cServ') || dps, 'cTribNac') }));
+        descricao: tag(dps, 'xDescServ'), nbs: tag(bloco(dps, 'cServ') || dps, 'cNBS'), codServico: tag(bloco(dps, 'cServ') || dps, 'cTribNac'), chave: chavesNac[i] || '' }));
     }
     if (notas.length) return notas;
     // NFS-e das prefeituras (ABRASF e variações): uma por <InfNfse>
@@ -124,6 +125,28 @@
     const naBaixa = c.pago > 0 && dif < 0 ? ` — provável desconto/tarifa lançado na baixa do recebimento (${(-dif).toFixed(2)}): confira as baixas no Conta Azul` : '';
     return { valorStatus: 'diverge', diferenca: dif, naBaixa: !!naBaixa, aviso: `valor diverge: líquido da nota ${liq.toFixed(2)} × Conta Azul ${v.toFixed(2)} (diferença ${dif.toFixed(2)})${naBaixa}` };
   }
+  // ---------- PDF da nota (DANFSe / nota da prefeitura) ----------
+  // Descobre de qual nota é o PDF pelo nome do arquivo e/ou pelo texto da 1ª página:
+  // chave de acesso da NFS-e Nacional (50 dígitos; o nº da nota fica nas posições 24–36), "Número da NFS-e 201", "NFS 201" no nome.
+  const numDaChave = ch => String(+ch.slice(23, 36) || '');
+  function infoPdf(nomeArquivo, texto = '') {
+    const nome = String(nomeArquivo || '').replace(/\.pdf$/i, ''), t = String(texto || '');
+    const chave = (nome.match(/\d{50}/) || t.replace(/[\s.]/g, '').match(/(?<!\d)\d{50}(?!\d)/) || [])[0] || '';
+    if (chave) return { chave, numero: numDaChave(chave) };
+    const tn = norm(t);
+    const m = tn.match(/numero d[ao] (?:nfs-?e|nota(?: fiscal)?)(?: de servicos?)?\s*[:\-]?\s*(\d{1,9})\b/) || tn.match(/\bnfs-?e\s*n[º°o.]*\s*[:\-]?\s*(\d{1,9})\b/);
+    if (m) return { chave: '', numero: String(+m[1]) };
+    const c = citacoes(nome).map(x => x.num);
+    return { chave: '', numero: c.length === 1 ? c[0] : '' };
+  }
+  // nota do PDF: pela chave, ou pelo número (se houver uma só nota com esse número)
+  function notaDoPdf(info, notas) {
+    if (info.chave) { const n = (notas || []).find(n => n.chave === info.chave); if (n) return n; }
+    if (!info.numero) return null;
+    const l = (notas || []).filter(n => String(n.numero).replace(/^0+/, '') === info.numero && n.tipo !== 'NF-e');
+    return l.length === 1 ? l[0] : null;
+  }
+
   // ---------- números de nota citados num texto (código de referência ou descrição) ----------
   // Aceita NFS / NFS-e / NFSe (serviço), NF-e / NFe / DANFE (produto), NF / Nota / nº (qualquer uma);
   // listas e faixas: "NFs 450 A 452", "NF 450, 451 e 452", "NFS 450/451", "NFS-e 450-452".
@@ -335,7 +358,7 @@
       competencia: n.emissao, vencimento: venc, observacao: n.descricao ? `Nota ${n.numero}: ${n.descricao}`.slice(0, 200) : '' };
   }
 
-  const api = { lerXML, lerPlanilha, conciliar, conferirValor, numerosRef, citacoes, refPadrao, juntarNotas, sugestao, tag };
+  const api = { lerXML, lerPlanilha, conciliar, conferirValor, numerosRef, citacoes, refPadrao, infoPdf, notaDoPdf, juntarNotas, sugestao, tag };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ContasReceber = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -133,6 +133,9 @@
       <label class="btn btn-outline" style="flex-direction:row;cursor:pointer">📄 Importar relatório da prefeitura / Emissor Nacional (.xlsx, .csv)
         <input type="file" id="fPlan" accept=".xlsx,.xls,.csv,.ods" style="display:none" onchange="importarPlanilhaNotas(this)">
       </label>
+      <label class="btn btn-outline" style="flex-direction:row;cursor:pointer">📎 Importar PDF das notas (.pdf ou .zip)
+        <input type="file" id="fPdf" accept=".pdf,.zip" multiple style="display:none" onchange="importarPDF(this)">
+      </label>
       <button class="btn btn-outline" onclick="novaNota()">＋ Nota à mão</button>
       <button class="link danger" onclick="limparNotas()">apagar as notas importadas</button>
     </div>
@@ -250,7 +253,7 @@ function carregarLocal() {
   contas = store.json(k('contas'), []); vinculos = store.json(k('vinculos'), {});
   // leitura antiga gravava "[object Object]" no lugar do código de referência: lê de novo essas contas
   for (const c of contas) if (/object/i.test(c.referencia || '')) { c.referencia = ''; c.refLida = false; }
-  render();
+  render(); carregarPdfs();
 }
 const periodo = () => ({ de: $('de').value, ate: $('ate').value });
 let versao = 0, versaoCalc = -1;   // a conciliação só é refeita quando os dados mudam (filtros/busca reaproveitam)
@@ -360,6 +363,71 @@ async function importarXML(input) {
     juntar(lidas, `XML (${files.length} arquivo(s)${semNota ? `, ${semNota} sem nota reconhecida` : ''})`);
   } catch (e) { msg('erro', 'Não consegui ler os XML: ' + esc(e.message)); }
 }
+// ---------- PDF das notas (guardado neste navegador, por cliente, no IndexedDB) ----------
+let pdfsTem = new Set();                                   // chaves das notas que têm PDF
+function pdfDB() {
+  return new Promise((ok, erro) => { try { const r = indexedDB.open('jcr_notas_pdf', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('pdfs'); r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error); } catch (e) { erro(e); } });
+}
+async function pdfOp(modo, fn) { const db = await pdfDB(); return new Promise((ok, erro) => { const tx = db.transaction('pdfs', modo), st = tx.objectStore('pdfs'); const r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => erro(tx.error); }); }
+const pdfSalvar = (id, v) => pdfOp('readwrite', st => st.put(v, id));
+const pdfLer = id => pdfOp('readonly', st => st.get(id));
+async function carregarPdfs() {
+  try { const ks = await pdfOp('readonly', st => st.getAllKeys()); const pre = cliente() + '|'; pdfsTem = new Set((ks || []).filter(x => x.startsWith(pre)).map(x => x.slice(pre.length))); }
+  catch (_) { pdfsTem = new Set(); }
+  render();
+}
+let pdfjsPronto = null;
+function carregarPdfjs() {
+  if (!pdfjsPronto) pdfjsPronto = new Promise((ok, erro) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    sc.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; ok(); }; sc.onerror = () => erro(new Error('não consegui carregar o leitor de PDF')); document.head.appendChild(sc); });
+  return pdfjsPronto;
+}
+async function textoPdf(buf) {
+  await carregarPdfjs();
+  const doc = await pdfjsLib.getDocument({ data: buf.slice(0) }).promise, pg = await doc.getPage(1);
+  return (await pg.getTextContent()).items.map(i => i.str).join(' ');
+}
+async function importarPDF(input) {
+  const files = [...input.files]; input.value = '';
+  const arqs = [];
+  try {
+    for (const f of files) {
+      if (/\.zip$/i.test(f.name)) { const zip = await JSZip.loadAsync(await f.arrayBuffer());
+        for (const nome of Object.keys(zip.files)) if (/\.pdf$/i.test(nome)) arqs.push({ nome: nome.split('/').pop(), buf: await zip.files[nome].async('arraybuffer') }); }
+      else if (/\.pdf$/i.test(f.name)) arqs.push({ nome: f.name, buf: await f.arrayBuffer() });
+    }
+  } catch (e) { return msg('erro', 'Não consegui abrir os arquivos: ' + esc(e.message)); }
+  if (!arqs.length) return msg('erro', 'Nenhum PDF encontrado.');
+  if (!notas.length) return msg('erro', 'Importe primeiro as notas (XML ou planilha); depois os PDFs, para cada um achar a sua nota.');
+  let ok = 0; const sem = [];
+  for (const [i, a] of arqs.entries()) {
+    msg('info', `Lendo os PDFs… ${i + 1}/${arqs.length}`);
+    let info = R.infoPdf(a.nome), n = R.notaDoPdf(info, notas);
+    if (!n) { try { info = R.infoPdf(a.nome, await textoPdf(a.buf)); n = R.notaDoPdf(info, notas); } catch (_) {} }
+    if (!n) { sem.push(a.nome + (info.numero ? ` (nota ${info.numero} não está importada)` : '')); continue; }
+    try { await pdfSalvar(`${cliente()}|${resultado.chave(n)}`, { nome: a.nome, blob: new Blob([a.buf], { type: 'application/pdf' }) }); ok++; }
+    catch (e) { sem.push(`${a.nome} (não consegui guardar: ${e.message})`); }
+  }
+  await carregarPdfs();
+  msg(sem.length ? 'erro' : 'ok', `📎 ${ok} PDF(s) ligado(s) às notas.${sem.length ? `<br>Sem nota encontrada (${sem.length}): ${sem.slice(0, 15).map(esc).join('; ')}${sem.length > 15 ? '…' : ''}` : ''}`);
+}
+// nome do arquivo para anexar no Conta Azul: "NFS 201 - CLIENTE.pdf"
+const nomePdf = n => `${R.refPadrao([n])} - ${n.tomador}`.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 120) + '.pdf';
+async function baixarPdf(kn) {
+  const n = notaPorChave(kn); if (!n) return;
+  try { const v = await pdfLer(`${cliente()}|${kn}`); if (!v) return msg('erro', 'PDF desta nota não importado.');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(v.blob); a.download = nomePdf(n); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) { msg('erro', esc(e.message)); }
+}
+async function baixarPdfsZip(lista, nomeZip) {
+  const zip = new JSZip(); let q = 0;
+  for (const n of lista) { try { const v = await pdfLer(`${cliente()}|${resultado.chave(n)}`); if (v) { zip.file(nomePdf(n), v.blob); q++; } } catch (_) {} }
+  if (!q) return 0;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(await zip.generateAsync({ type: 'blob' })); a.download = nomeZip; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return q;
+}
+const avisoAnexo = 'A API do Conta Azul não permite enviar anexo: abra o lançamento no Conta Azul → Anexos → Editar anexos e anexe o PDF baixado.';
 function lerCSV(texto) {
   const linhas = texto.replace(/^﻿/, '').split(/\r?\n/);
   const conta = c => Math.max(...linhas.map(l => l.split(c).length));
@@ -425,6 +493,7 @@ function render() {
         ${l.tipo === 'provisao' ? `<button class="link" onclick="atualizarProvisao('${esc(kn)}')"><b>Atualizar provisão</b></button> · <button class="link" onclick="abrirCriar('${esc(kn)}')">Criar outro</button> · ` : ''}
         ${l.tipo === 'sugestao' ? `<button class="link" onclick="aceitar('${esc(kn)}', '${esc(c.id)}')"><b>Aceitar</b></button> · <button class="link" onclick="abrirVincular('${esc(kn)}')">Outra conta</button> · ` : ''}
         ${l.tipo === 'conciliada' && !l.grupoSeguinte && !(l.grupo && l.grupo.faltam.length) && ((l.valorStatus !== 'ok' && !(c.pago > 0)) || refAjuste(l)) ? `<button class="link" onclick="atualizarProvisao('${esc(kn)}')">${l.valorStatus !== 'ok' && !(c.pago > 0) ? 'Corrigir p/ líquido' : `Gravar “${esc(refAjuste(l))}” no cód. referência`}</button> · ` : ''}
+        ${n && pdfsTem.has(kn) ? `<button class="link" onclick="baixarPdf('${esc(kn)}')">📄 PDF</button> · ` : ''}
         ${n ? `<button class="link" onclick="editarNota('${esc(kn)}')">Editar nota</button>` : ''}
         ${c ? `${n ? ' · ' : ''}<button class="link" onclick="abrirEditarConta('${esc(c.id)}')">Editar no Conta Azul</button>` : ''}
         ${l.manual ? ` · <button class="link danger" onclick="desvincular('${esc(kn)}')">desvincular</button>` : ''}
@@ -523,6 +592,7 @@ async function abrirCriar(kn) {
       <label>Observação<input id="mObs" value="${esc(s.observacao)}"></label>
     </div>
     ${n.liquido && n.liquido !== n.valor ? `<p class="muted">Valor da nota ${brl(n.valor)}; líquido (após retenções) ${brl(n.liquido)} — sugerido o líquido.</p>` : ''}
+    <p class="${pdfsTem.has(kn) ? 'muted' : 'av medio'}">${pdfsTem.has(kn) ? `📄 PDF da nota: ao criar, ele é baixado como “${esc(nomePdf(n))}” para você anexar no lançamento.` : '⚠️ PDF desta nota não foi importado — use “📎 Importar PDF das notas” antes, para baixá-lo junto.'}</p>
     <div class="acoes"><button class="btn btn-outline" onclick="fecharModal()">Cancelar</button><button class="btn btn-success" id="mOk" onclick="criarUma('${esc(kn)}')">Criar no Conta Azul</button></div>`);
   buscarPessoas();
 }
@@ -544,7 +614,9 @@ async function criarUma(kn) {
   try {
     const [r] = await api('criar-receber', { contas: [conta] });
     if (r.status === 'erro') throw new Error(r.erro);
-    fecharModal(); msg('ok', r.status === 'ignorado' ? esc(r.erro) : `Conta a receber criada no Conta Azul para a nota ${esc(n.numero)}. Atualizando a lista…`);
+    fecharModal();
+    const temPdf = r.status === 'ok' && pdfsTem.has(kn); if (temPdf) await baixarPdf(kn);
+    msg('ok', r.status === 'ignorado' ? esc(r.erro) : `Conta a receber criada no Conta Azul para a nota ${esc(n.numero)}.${temPdf ? ` 📄 PDF baixado (“${esc(nomePdf(n))}”). ${avisoAnexo}` : ''} Atualizando a lista…`);
     await buscarCA();
   } catch (e) { msg('erro', esc(e.message)); if ($('mOk')) $('mOk').disabled = false; }
 }
@@ -557,7 +629,8 @@ async function abrirCriarLote() {
     <p class="muted" style="margin-bottom:10px">Cada nota vira uma conta a receber em aberto: cliente achado no Conta Azul pelo CNPJ/CPF ou nome do tomador, valor líquido, competência = emissão, descrição “NFS-e nº - cliente”.</p>
     ${camposPadrao()}
     <label>Vencimento: dias depois da emissão<input id="mPrazo" type="number" value="${esc(store.get(k('prazo')) || 30)}" style="width:120px"></label>
-    <div class="muted">${lista.map(n => `• ${esc(n.numero)} · ${esc(n.tomador)} · ${brl(n.liquido || n.valor)}`).join('<br>')}</div>
+    <div class="muted">${lista.map(n => `• ${esc(n.numero)} · ${esc(n.tomador)} · ${brl(n.liquido || n.valor)}${pdfsTem.has(resultado.chave(n)) ? ' · 📄' : ' · <span style="color:var(--danger,#c0392b)">sem PDF</span>'}`).join('<br>')}</div>
+    <p class="muted">Os PDFs (📄) são baixados num .zip ao final, com o nome “NFS nº - cliente”, para anexar em cada lançamento.</p>
     <div id="mRes" class="muted" style="margin-top:8px"></div>
     <div class="acoes"><button class="btn btn-outline" onclick="fecharModal()">Fechar</button><button class="btn btn-success" id="mOk" onclick="criarLote()">Criar ${lista.length} no Conta Azul</button></div>`);
 }
@@ -579,14 +652,16 @@ async function criarLote() {
     } catch (e) { log.push(`⚠️ ${esc(n.numero)}: ${esc(e.message)}`); }
     $('mRes').innerHTML = `Preparando… ${prontas.length + log.length}/${lista.length}<br>` + log.join('<br>');
   }
-  let ok = 0;
+  let ok = 0; const criadas = [];
   for (let i = 0; i < prontas.length; i += 10) {
     try {
       const res = await api('criar-receber', { contas: prontas.slice(i, i + 10) });
-      for (const r of res) r.status === 'ok' ? ok++ : log.push(`⚠️ ${esc(r.ref.split(':').pop())}: ${esc(r.erro || r.status)}`);
+      for (const r of res) r.status === 'ok' ? (ok++, criadas.push(r.ref)) : log.push(`⚠️ ${esc(r.ref.split(':').pop())}: ${esc(r.erro || r.status)}`);
     } catch (e) { log.push('⚠️ ' + esc(e.message)); }
   }
-  $('mRes').innerHTML = `<b>${ok} criada(s) no Conta Azul.</b><br>` + log.join('<br>');
+  const refDe = n => `${n.tipo}:${n.documento || C.norm(n.tomador)}:${n.numero}`;
+  const qPdf = criadas.length ? await baixarPdfsZip(lista.filter(n => criadas.includes(refDe(n))), `notas_pdf_${hojeISO()}.zip`) : 0;
+  $('mRes').innerHTML = `<b>${ok} criada(s) no Conta Azul.</b>${qPdf ? ` 📄 ${qPdf} PDF(s) baixado(s) em .zip. ${avisoAnexo}` : ''}<br>` + log.join('<br>');
   if (log.length) mostrarErro(`${log.length} nota(s) não foram criadas no Conta Azul — veja a lista na janela.`, 'criar no Conta Azul');
   marcadas = new Set(); if (ok) await buscarCA();
 }

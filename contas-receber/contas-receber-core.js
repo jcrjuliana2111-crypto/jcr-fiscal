@@ -203,7 +203,10 @@
     // caches: a comparação de nomes é cara e se repete (mesmo cliente × mesmo tomador em muitas contas)
     const semZero = s => soDig(s).replace(/^0+/, '');
     const docC = new Map(contas.map(c => [c.id, soDig(c.documento)]));
-    const citRef = new Map(contas.map(c => [c.id, citacoes(c.referencia)]));             // nº(s) de nota do código de referência (com o tipo)
+    // referência antiga gravada pelo robô ("receber:NFS-e Nacional:CNPJ:448"): só o último pedaço é o nº da nota
+    const refRobo = c => /^(receber|conciliacao):/i.test(String(c.referencia || '').trim());
+    const refLimpa = c => refRobo(c) ? String(c.referencia).trim().split(':').pop() : c.referencia;
+    const citRef = new Map(contas.map(c => [c.id, citacoes(refLimpa(c))]));             // nº(s) de nota do código de referência (com o tipo)
     const refsC = new Map(contas.map(c => [c.id, [...new Set(citRef.get(c.id).map(x => x.num))]]));
     const refC = new Map(contas.map(c => [c.id, refsC.get(c.id).join(',')]));
     const citDesc = new Map(contas.map(c => [c.id, citacoes(c.descricao, true)]));       // notas citadas na descrição ("NFS 201 ...")
@@ -316,7 +319,8 @@
     for (const [, ls] of porConta) {
       const c = ls[0].conta, notasL = ls.map(l => l.nota), ajustes = [];
       const padrao = refPadrao(notasL), cit = citRef.get(c.id);
-      if (!String(c.referencia || '').trim()) ajustes.push({ campo: 'referencia', para: padrao, motivo: 'código de referência vazio' });
+      if (refRobo(c)) ajustes.push({ campo: 'referencia', de: c.referencia, para: padrao, motivo: 'código gerado pelo robô fora do padrão' });
+      else if (!String(c.referencia || '').trim()) ajustes.push({ campo: 'referencia', para: padrao, motivo: 'código de referência vazio' });
       else if (ls.some(l => l.tipoTrocado)) ajustes.push({ campo: 'referencia', de: c.referencia, para: padrao, motivo: `a referência indica ${cit.some(x => x.tipo === 'nfe') ? 'NF-e (produto)' : 'NFS-e (serviço)'}, mas a nota é ${tipoNota(notasL[0]) === 'nfe' ? 'NF-e' : 'NFS-e'}` });
       else if (!notasL.every(n => refsC.get(c.id).includes(semZero(n.numero)))) ajustes.push({ campo: 'referencia', de: c.referencia, para: padrao, motivo: 'a referência não traz o número desta nota' });
       else if (!cit.length) ajustes.push({ campo: 'referencia', de: c.referencia, para: padrao, motivo: 'referência sem número de nota' });

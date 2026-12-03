@@ -378,7 +378,7 @@ async function lancar(cliente: string, l: Lancamento) {
 // ---------- contas a receber: criar (nota emitida sem lançamento) e editar ----------
 type NovaReceber = {
   ref: string; id_cliente: string; descricao: string; valor: number; vencimento: string; competencia?: string;
-  conta_financeira: string; id_categoria: string; observacao?: string; metodo_pagamento?: string;
+  conta_financeira: string; id_categoria: string; observacao?: string; metodo_pagamento?: string; referencia?: string;
 };
 async function criarReceber(cliente: string, n: NovaReceber) {
   const fitid = `receber:${n.ref}`;                                   // nota já lançada pelo robô? não lança de novo
@@ -393,7 +393,7 @@ async function criarReceber(cliente: string, n: NovaReceber) {
     const corpo: Record<string, unknown> = {
       descricao: desc, data_competencia: n.competencia || n.vencimento, valor, conta_financeira: n.conta_financeira,
       observacao: String(n.observacao || `Lançado pelo Portal JCR (contas a receber) — ${n.ref}`).slice(0, 200),
-      referencia_externa: fitid.slice(0, 100), rateio: [{ id_categoria: n.id_categoria, valor }], id_cliente: n.id_cliente,
+      referencia_externa: String(n.referencia || fitid).slice(0, 100), rateio: [{ id_categoria: n.id_categoria, valor }], id_cliente: n.id_cliente,
       condicao_pagamento: { parcelas: [{ descricao: desc, data_vencimento: n.vencimento, conta_financeira: n.conta_financeira,
         metodo_pagamento: n.metodo_pagamento || 'TRANSFERENCIA_BANCARIA', detalhe_valor: { valor_bruto: valor } }] },
     };
@@ -433,13 +433,70 @@ async function camposReceber(cliente: string, id: string) {
   const simples = (o: any, pre = '') => Object.entries(o ?? {}).filter(([, v]) => v == null || typeof v !== 'object').map(([k, v]) => `${pre}${k}=${String(v ?? '—').slice(0, 40)}`);
   return { chaves: Object.keys(p ?? {}), campos: [...simples(p), ...simples(p?.evento, 'evento.')], referencia: refDe(p) };
 }
-// quantos anexos o lançamento tem (na parcela, no evento e nas baixas)
-const qtdAnexos = (p: any) => [p?.anexos, p?.evento?.anexos, ...((p?.baixas ?? []) as any[]).map((b) => b?.anexos)]
-  .reduce((t: number, l: unknown) => t + (Array.isArray(l) ? l.length : 0), 0) + (Number(p?.quantidade_anexos ?? p?.qtd_anexos ?? 0) || 0);
+// quantos anexos o lançamento tem: procura, em qualquer nível do objeto, listas com "anexo/arquivo/attach" no nome
+// e contadores ("quantidade_anexos", "possui_anexo"...). O "Anexo do lançamento" fica no evento, não na parcela.
+const ANEXO_RE = /anexo|attach|arquivo/i;
+function contaAnexos(o: any, prof = 0): number {
+  if (!o || typeof o !== 'object' || prof > 4) return 0;
+  let t = 0;
+  for (const [k, v] of Object.entries(o)) {
+    if (ANEXO_RE.test(k)) {
+      if (Array.isArray(v)) { t += v.length; continue; }
+      if (typeof v === 'number' && /qtd|quant|total|count|numero/i.test(k)) { t += v; continue; }
+      if (v === true && /possui|tem|has/i.test(k)) { t += 1; continue; }
+    }
+    if (Array.isArray(v)) v.forEach((x) => { t += contaAnexos(x, prof + 1); });
+    else if (v && typeof v === 'object') t += contaAnexos(v, prof + 1);
+  }
+  return t;
+}
+const qtdAnexos = (p: any) => contaAnexos(p);
+// a parcela não traz o anexo do lançamento: descobre (uma vez) em qual rota do evento ele aparece
+const ROTAS_ANEXO = [
+  (ev: string, id: string) => `/v1/financeiro/eventos-financeiros/${ev}/anexos`,
+  (ev: string, id: string) => `/v1/financeiro/eventos-financeiros/parcelas/${id}/anexos`,
+  (ev: string) => `/v1/financeiro/eventos-financeiros/${ev}`,
+  (ev: string) => `/v1/financeiro/contas-a-receber/${ev}`,
+  (ev: string) => `/v1/financeiro/eventos-financeiros/contas-a-receber/${ev}`,
+  (ev: string) => `/v1/financeiro/eventos-financeiros/${ev}/arquivos`,
+  (ev: string) => `/v1/anexos?id_evento=${ev}`,
+];
+let rotaAnexo: number | null | undefined;          // undefined = ainda não testou; null = nenhuma serve
+let testando: Promise<void> | null = null;
+async function anexosEvento(cliente: string, p: any, id: string): Promise<number | null> {
+  const ev = p?.evento?.id ?? p?.id_evento ?? null;
+  if (!ev) return null;
+  if (rotaAnexo === undefined) { testando ??= descobrirRotaAnexo(cliente, ev, id); await testando; }
+  if (rotaAnexo == null) return null;
+  try { const r = await caRaw(cliente, ROTAS_ANEXO[rotaAnexo](ev, id)); if (!r.ok) return null; const b = await r.json().catch(() => null);
+    return Array.isArray(b) ? b.length : contaAnexos(b); } catch { return null; }
+}
+async function descobrirRotaAnexo(cliente: string, ev: string, id: string) {
+  const diag: string[] = [];
+  for (let i = 0; i < ROTAS_ANEXO.length; i++) {
+    const path = ROTAS_ANEXO[i](ev, id);
+    try {
+      const r = await caRaw(cliente, path); const txt = await r.text();
+      let b: any = null; try { b = JSON.parse(txt); } catch { /* texto */ }
+      const n = r.ok ? (Array.isArray(b) ? b.length : contaAnexos(b)) : 0;
+      const temCampo = r.ok && (Array.isArray(b) || ANEXO_RE.test(txt));
+      diag.push(`${r.status} ${path.replace(ev, '{ev}').replace(id, '{id}')} anexos=${n} chaves=${b && typeof b === 'object' ? Object.keys(b).slice(0, 25).join(',') : ''} ${txt.slice(0, 300)}`);
+      if (temCampo && rotaAnexo === undefined) rotaAnexo = i;
+    } catch (e) { diag.push(`ERRO ${path}: ${String((e as Error).message).slice(0, 120)}`); }
+  }
+  if (rotaAnexo === undefined) rotaAnexo = null;
+  await db.from('tela_erros').insert({ cliente, pagina: 'diagnostico', acao: 'rota-anexos', mensagem: `rota escolhida: ${rotaAnexo}`, detalhe: diag.join('\n').slice(0, 2000) }).then(() => {}, () => {});
+}
 // "Código de referência" e anexos de várias contas (a lista não traz): lê a parcela de cada uma
+// anexos_evento: null = não foi possível conferir o "Anexo do lançamento"
 async function referencias(cliente: string, ids: string[]) {
   return emParalelo(ids.slice(0, 60), 8, async (id) => {
-    try { const p = await ca(cliente, `/v1/financeiro/eventos-financeiros/parcelas/${id}`); return { id, referencia: String(refDe(p) ?? ''), anexos: qtdAnexos(p) }; }
+    try {
+      const p = await ca(cliente, `/v1/financeiro/eventos-financeiros/parcelas/${id}`);
+      let anexos = qtdAnexos(p), conferido = true;
+      if (!anexos) { const e = await anexosEvento(cliente, p, id); if (e == null) conferido = false; else anexos = e; }
+      return { id, referencia: String(refDe(p) ?? ''), anexos, conferido };
+    }
     catch (e) { return { id, referencia: '', erro: String((e as Error).message).slice(0, 160) }; }
   });
 }

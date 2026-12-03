@@ -236,16 +236,23 @@ async function contasFinanceiras(cliente: string) {
 }
 
 async function categorias(cliente: string, tipo: string) {
-  const out: any[] = [];
-  for (let pagina = 1; pagina <= 10; pagina++) {
-    const q = new URLSearchParams({ pagina: String(pagina), tamanho_pagina: '100', permite_apenas_filhos: 'true',
-      campo_ordenado_ascendente: 'NOME' });
+  // todas as categorias (o filtro permite_apenas_filhos=true devolvia só os grupos "pai"); marca o grupo de cada uma
+  const brutos: any[] = [];
+  for (let pagina = 1; pagina <= 20; pagina++) {
+    const q = new URLSearchParams({ pagina: String(pagina), tamanho_pagina: '100', campo_ordenado_ascendente: 'NOME' });
     if (tipo) q.set('tipo', tipo);
     const itens = itensDe(await ca(cliente, `/v1/categorias?${q}`));
-    out.push(...itens.map((c: any) => ({ id: c.id, nome: c.nome, tipo: c.tipo })));
+    brutos.push(...itens);
     if (itens.length < 100) break;
   }
-  return out;
+  const paiDe = (c: any) => c?.categoria_pai?.id ?? c?.id_categoria_pai ?? c?.id_pai ?? c?.pai?.id ?? c?.categoria_superior?.id ?? c?.parent_id ?? null;
+  const porId = new Map(brutos.map((c: any) => [c.id, c]));
+  const temFilho = new Set(brutos.map(paiDe).filter(Boolean));
+  const vistos = new Set<string>();
+  return brutos.filter((c: any) => !vistos.has(c.id) && vistos.add(c.id)).map((c: any) => {
+    const pai = paiDe(c);
+    return { id: c.id, nome: c.nome, tipo: c.tipo, grupo: (pai && porId.get(pai)?.nome) || c?.categoria_pai?.nome || '', ehGrupo: temFilho.has(c.id) };
+  });
 }
 
 async function pessoas(cliente: string, perfil: string, busca: string) {

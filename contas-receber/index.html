@@ -177,6 +177,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="../contas-pagar/contas-pagar-core.js"></script>
 <script src="contas-receber-core.js"></script>
+<script src="../relatorios/relatorios-core.js"></script>
 <script>
 const FN_URL = 'https://qftusjwnlyjokilcjuzb.supabase.co/functions/v1/conta-azul';
 const C = window.ContasPagar, R = window.ContasReceber;
@@ -470,10 +471,27 @@ async function prepararCadastros() {
   if (!contasFin.length) contasFin = await api('contas-financeiras');
   if (!categorias.length) categorias = await api('categorias', { tipo: 'RECEITA' });
 }
-function camposPadrao() {
+// categorias onde se lança (sem os grupos "pai"), como "Grupo › Categoria"; sugere a do centro da nota (Ambulância / Home Care)
+const rotCat = c => c.grupo ? `${c.grupo} › ${c.nome}` : c.nome;
+function catSugerida(n) {
+  const RL = window.Relatorios; if (!n || !RL) return '';
+  const cn = RL.palpiteCentro(n.descricao); if (!cn) return '';
+  const c = categorias.find(c => !c.ehGrupo && RL.palpiteCentro(`${c.nome} ${c.grupo || ''}`) === cn);
+  return c ? c.id : '';
+}
+// conta de recebimento padrão: Unicred 5818 (dá para trocar no modal)
+function contaPadrao() {
+  const txt = c => C.norm(`${c.nome || ''} ${c.banco || ''}`);
+  const uni = contasFin.filter(c => /unicred/.test(txt(c)));
+  const c = uni.find(c => /5818/.test(`${c.nome || ''} ${c.banco || ''}`)) || contasFin.find(c => /5818/.test(c.nome || '')) || (uni.length === 1 ? uni[0] : null);
+  return c ? c.id : store.get(k('conta'));
+}
+function camposPadrao(n) {
+  const lista = categorias.filter(c => !c.ehGrupo).sort((a, b) => rotCat(a).localeCompare(rotCat(b), 'pt-BR'));
+  const sug = catSugerida(n);
   return `<div class="g2">
-    <label>Categoria (receita)<select id="mCat">${opts(categorias.map(c => [c.id, c.nome]), store.get(k('cat')), '— escolha —')}</select></label>
-    <label>Conta financeira<select id="mConta">${opts(contasFin.map(c => [c.id, c.nome]), store.get(k('conta')), '— escolha —')}</select></label>
+    <label>Categoria (receita)<select id="mCat">${opts(lista.map(c => [c.id, rotCat(c)]), sug || store.get(k('cat')), '— escolha —')}</select>${sug ? '<span class="muted">sugerida pela discriminação da nota</span>' : ''}</label>
+    <label>Conta financeira<select id="mConta">${opts(contasFin.map(c => [c.id, c.nome]), contaPadrao(), '— escolha —')}</select></label>
   </div>`;
 }
 
@@ -487,7 +505,7 @@ async function abrirCriar(kn) {
       <div style="display:flex;gap:8px"><input id="mBusca" value="${esc(n.documento || n.tomador)}" style="flex:1"><button class="btn btn-outline" onclick="buscarPessoas()">Buscar</button></div>
       <select id="mCli"><option value="">— busque o cliente —</option></select>
       <span class="muted">Se não aparecer, cadastre o cliente no Conta Azul e busque de novo.</span></label>
-    ${camposPadrao()}
+    ${camposPadrao(n)}
     <label>Descrição<input id="mDesc" value="${esc(s.descricao)}"></label>
     <div class="g2">
       <label>Valor a receber<input id="mValor" class="num" value="${String(s.valor).replace('.', ',')}"></label>

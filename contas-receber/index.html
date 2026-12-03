@@ -402,7 +402,7 @@ function render() {
     const n = l.nota, c = l.conta, [cls, nome] = SIT[l.tipo], kn = n ? resultado.chave(n) : '';
     return `<tr>
       <td>${l.tipo === 'faltante' ? `<input type="checkbox" style="width:auto" ${marcadas.has(kn) ? 'checked' : ''} onchange="marcar('${esc(kn)}', this.checked)">` : ''}</td>
-      <td><span class="pill ${cls}">${nome}</span>${l.manual ? '<small>vínculo manual</small>' : ''}${l.pelaRef ? '<small>pelo código de referência</small>' : l.pelo ? `<small>pelo ${esc(l.pelo)}</small>` : ''}${l.provisao ? '<small>parece provisão</small>' : ''}${l.aviso ? `<div class="av ${l.tipo === 'cancelada' || l.valorStatus === 'diverge' || l.valorStatus === 'bruto' ? 'alto' : 'medio'}">${esc(l.aviso)}</div>` : ''}</td>
+      <td><span class="pill ${cls}">${nome}</span>${l.manual ? '<small>vínculo manual</small>' : ''}${l.grupo ? `<small>lançamento único de ${l.grupo.numeros.length} notas</small>` : ''}${l.pelaRef ? '<small>pelo código de referência</small>' : l.pelo ? `<small>pelo ${esc(l.pelo)}</small>` : ''}${l.provisao ? '<small>parece provisão</small>' : ''}${l.aviso ? `<div class="av ${l.tipo === 'cancelada' || l.valorStatus === 'diverge' || l.valorStatus === 'bruto' ? 'alto' : 'medio'}">${esc(l.aviso)}</div>` : ''}</td>
       <td>${esc(n ? n.tomador : c.cliente)}${n && n.documento ? `<small>${esc(n.documento)}</small>` : ''}</td>
       <td class="mono">${n ? esc(n.numero) + `<small>${esc(n.tipo)}</small>` : '—'}</td>
       <td class="mono">${n ? C.dt(n.emissao) : '—'}</td>
@@ -415,7 +415,7 @@ function render() {
         ${l.tipo === 'faltante' ? `<button class="link" onclick="abrirCriar('${esc(kn)}')">Criar no Conta Azul</button> · <button class="link" onclick="abrirVincular('${esc(kn)}')">Vincular</button> · ` : ''}
         ${l.tipo === 'provisao' ? `<button class="link" onclick="atualizarProvisao('${esc(kn)}')"><b>Atualizar provisão</b></button> · <button class="link" onclick="abrirCriar('${esc(kn)}')">Criar outro</button> · ` : ''}
         ${l.tipo === 'sugestao' ? `<button class="link" onclick="aceitar('${esc(kn)}', '${esc(c.id)}')"><b>Aceitar</b></button> · <button class="link" onclick="abrirVincular('${esc(kn)}')">Outra conta</button> · ` : ''}
-        ${l.tipo === 'conciliada' && ((l.valorStatus !== 'ok' && !(c.pago > 0)) || !c.referencia) ? `<button class="link" onclick="atualizarProvisao('${esc(kn)}')">${l.valorStatus !== 'ok' && !(c.pago > 0) ? 'Corrigir p/ líquido' : 'Gravar nº no cód. referência'}</button> · ` : ''}
+        ${l.tipo === 'conciliada' && !l.grupoSeguinte && !(l.grupo && l.grupo.faltam.length) && ((l.valorStatus !== 'ok' && !(c.pago > 0)) || !c.referencia) ? `<button class="link" onclick="atualizarProvisao('${esc(kn)}')">${l.valorStatus !== 'ok' && !(c.pago > 0) ? 'Corrigir p/ líquido' : 'Gravar nº no cód. referência'}</button> · ` : ''}
         ${n ? `<button class="link" onclick="editarNota('${esc(kn)}')">Editar nota</button>` : ''}
         ${c ? `${n ? ' · ' : ''}<button class="link" onclick="abrirEditarConta('${esc(c.id)}')">Editar no Conta Azul</button>` : ''}
         ${l.manual ? ` · <button class="link danger" onclick="desvincular('${esc(kn)}')">desvincular</button>` : ''}
@@ -597,8 +597,8 @@ function aceitar(kn, id) { vinculos[kn] = id; salvarLocal(); render(); msg('ok',
 async function atualizarProvisao(kn) {
   const l = resultado.linhas.find(x => x.nota && resultado.chave(x.nota) === kn && x.conta);
   if (!l) return;
-  const n = l.nota, c = l.conta, liq = n.liquido || n.valor, desc = (c.descricao || '').match(new RegExp(`(^|\\D)0*${n.numero}(\\D|$)`)) ? '' : `${(c.descricao || '').trim()} - NF ${n.numero}`.replace(/^ - /, '');
-  const muda = [r2(c.total || c.valor) !== liq ? `valor ${brl(c.total || c.valor)} → ${brl(liq)} (líquido da nota)` : '', !c.referencia ? `código de referência → ${n.numero}` : '', desc ? `descrição → “${desc}”` : ''].filter(Boolean);
+  const n = l.nota, c = l.conta, liq = l.grupo ? l.grupo.liquido : n.liquido || n.valor, desc = l.grupo ? '' : (c.descricao || '').match(new RegExp(`(^|\\D)0*${n.numero}(\\D|$)`)) ? '' : `${(c.descricao || '').trim()} - NF ${n.numero}`.replace(/^ - /, '');
+  const muda = [r2(c.total || c.valor) !== liq ? `valor ${brl(c.total || c.valor)} → ${brl(liq)} (${l.grupo ? `soma dos líquidos das notas ${l.grupo.notas.join(', ')}` : 'líquido da nota'})` : '', !c.referencia ? `código de referência → ${n.numero}` : '', desc ? `descrição → “${desc}”` : ''].filter(Boolean);
   if (!muda.length) return msg('ok', 'Nada para alterar.');
   if (c.status === 'RECEBIDO' || c.pago > 0) return msg('erro', 'Esta conta já tem recebimento: altere o valor direto no Conta Azul (desfazendo a baixa, se preciso).');
   if (!confirm(`Alterar no Conta Azul a conta de ${c.cliente} (venc. ${C.dt(c.vencimento)}):\n• ${muda.join('\n• ')}\n\nNão cria outro lançamento.`)) return;

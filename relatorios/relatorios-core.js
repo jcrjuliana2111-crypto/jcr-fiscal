@@ -244,7 +244,7 @@
     if (ev.tipo === 'receber') {
       let nota = ctx.notaDaConta && ctx.notaDaConta.get(ev.id);
       if (!nota && ctx.notasPorNumero) {
-        const ref = soNum(ev.referencia), m = /\b(?:nfs-?e|nf-?e|nf|nota)\s*(?:n[º°o.]*\s*)?(\d+)/i.exec(ev.descricao || '');
+        const ref = soNum((String(ev.referencia ?? '').match(/\d+/) || [''])[0]), m = /\b(?:nfs-?e|nf-?e|nf|nota)\s*(?:n[º°o.]*\s*)?(\d+)/i.exec(ev.descricao || '');
         nota = (ref && ctx.notasPorNumero.get(ref)) || (m && ctx.notasPorNumero.get(soNum(m[1]))) || null;
       }
       if (nota) {

@@ -106,7 +106,9 @@
     const itens = [], saldos = [];
     for (const l of linhas.slice(1)) {
       const credor = c.credor >= 0 ? String(l[c.credor] ?? '').trim() : '';
-      if (credor) {
+      // linha de títulos repetida no meio (duas partes da planilha coladas juntas): ignora
+      const repeteTitulo = credor && norm(credor) === cab[c.credor];
+      if (credor && !repeteTitulo) {
         const obsCel = c.obs >= 0 ? l[c.obs] : '';
         const dObs = data(obsCel);
         itens.push({ credor, vencimento: data(l[c.venc]), descricao: String(l[c.desc] ?? '').trim(),

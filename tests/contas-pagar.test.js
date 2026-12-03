@@ -69,3 +69,10 @@ test('fechar o dia: baixa as marcadas, reagenda as previstas até hoje e passa a
   assert.deepStrictEqual(p.manuaisPagos.map(i => i.id), ['m2']);
   assert.strictEqual(p.amanha, '2026-10-26'); // segunda
 });
+
+test('lista colada: linha de títulos repetida no meio é ignorada', () => {
+  const C = require('../contas-pagar/contas-pagar-core.js');
+  const r = C.lerPlanilha([['Nome do Credor', 'Data de vencimento', 'Descrição', 'Valor'],
+    ['PREFEITURA X', '02/12/2026', 'IPTU', 'R$ 104,50'], ['Nome do Credor', 'Data de vencimento', 'Descrição', 'Valor'], ['FORNECEDOR Y', '02/12/2026', 'NF', '200,00']]);
+  assert.deepStrictEqual(r.itens.map(i => i.credor), ['PREFEITURA X', 'FORNECEDOR Y']);
+});

@@ -506,12 +506,16 @@ function localizarColados() {
   for (const x of r.itens) {
     const alvo = itens.find(i => !colados.has(i.id) && C.mesmaConta(i, x)) ||
       itens.find(i => !colados.has(i.id) && C.mesmoCredor(i.credor, x.credor) && C.valor(i.valor) === C.valor(x.valor));
-    if (alvo) colados.add(alvo.id); else naoAchou.push(x);
+    if (alvo) { colados.add(alvo.id); continue; }
+    // havia uma conta igual, mas ela já foi usada por outra linha da lista colada (1 linha = 1 conta)
+    const repetida = itens.some(i => colados.has(i.id) && C.mesmoCredor(i.credor, x.credor) && C.valor(i.valor) === C.valor(x.valor));
+    naoAchou.push({ ...x, repetida });
   }
   $('fSit').value = 'colados'; render();
   $('colarInfo').innerHTML = `<b>${colados.size}</b> de ${r.itens.length} encontradas na lista (agora só elas aparecem).` +
     (naoAchou.length ? `<div class="neg" style="margin-top:4px">Não encontradas (${naoAchou.length}) — busque no Conta Azul com um período maior, ou não estão lançadas:</div>` +
-      naoAchou.map(x => `<div>• ${esc(x.credor)} · venc. ${C.dt(x.vencimento)} · ${C.brl(x.valor)}</div>`).join('') : '');
+      naoAchou.map(x => `<div>• ${esc(x.credor)} · venc. ${C.dt(x.vencimento)} · ${C.brl(x.valor)}` +
+        (x.repetida ? ' <span class="muted">— <b>repetida</b>: a lista colada tem outra linha igual, e a conta do Conta Azul já foi usada por ela. Se são duas parcelas, falta lançar a 2ª no Conta Azul; se é a mesma, a linha está duplicada na planilha.</span>' : '') + '</div>').join('') : '');
 }
 function limparColados() { colados = new Set(); if ($('fSit').value === 'colados') $('fSit').value = ''; $('colarInfo').textContent = ''; render(); }
 

@@ -213,8 +213,8 @@ function reportar(mensagem, acao, detalhe) {
 }
 window.addEventListener('error', ev => mostrarErro('Erro inesperado na página: ' + esc(ev.message || 'desconhecido') + '. Recarregue com Ctrl+F5.', 'página'));
 window.addEventListener('unhandledrejection', ev => mostrarErro('Erro inesperado: ' + esc((ev.reason && ev.reason.message) || String(ev.reason || '')) + '.', 'página'));
-const NOME_ACAO = { 'contas-financeiras': 'carregar bancos', parcelas: 'carregar contas a receber', 'criar-receber': 'criar no Conta Azul', 'editar-receber': 'editar no Conta Azul',
-  categorias: 'carregar categorias', pessoas: 'buscar cliente no Conta Azul', clientes: 'verificar conexão' };
+const NOME_ACAO = { 'atualizar-provisao': 'atualizar provisão no Conta Azul', documentos: 'ler CNPJ dos clientes', 'contas-financeiras': 'carregar bancos', parcelas: 'carregar contas a receber', 'criar-receber': 'criar no Conta Azul', 'editar-receber': 'editar no Conta Azul',
+  categorias: 'carregar categorias', referencias: 'ler o código de referência', pessoas: 'buscar cliente no Conta Azul', clientes: 'verificar conexão' };
 
 async function api(action, body) {
   ultimaAcao = NOME_ACAO[action] || action;
@@ -261,13 +261,58 @@ async function buscarCA() {
       msg('info', `Buscando contas a receber no Conta Azul (vencimento de ${C.dt(a)} a ${C.dt(b)})${partes.length > 1 ? ` — parte ${i + 1} de ${partes.length}` : ''}…`);
       for (const x of await api('parcelas', { de: a, ate: b, tipos: ['receber'], todos: true })) if (!vistos.has(x.id)) { vistos.add(x.id); ps.push(x); }
     }
-    contas = ps.map(p => ({ id: p.id, cliente: p.nome || '—', documento: p.documento || '', valor: p.valor, total: p.total || p.valor, vencimento: p.vencimento,
-      competencia: p.competencia || '', descricao: p.descricao || '', criado_em: p.criado_em || '', status: p.status || '', pago: p.pago || 0 }));
+    contas = ps.map(p => ({ id: p.id, cliente: p.nome || '—', documento: p.documento || '', id_cliente: p.id_cliente || '', valor: p.valor, total: p.total || p.valor, vencimento: p.vencimento,
+      competencia: p.competencia || '', descricao: p.descricao || '', criado_em: p.criado_em || '', status: p.status || '', pago: p.pago || 0, referencia: p.referencia || '' }));
     salvarLocal(); render();
     msg('ok', `${contas.length} conta(s) a receber do Conta Azul carregadas.`);
     if (contas.length && !contas.some(c => c.criado_em)) diagnosticarDataLancamento();
+    await lerDocumentos();
+    await lerReferencias();
   } catch (e) { msg('erro', esc(e.message)); }
   finally { $('btnBuscar').disabled = false; }
+}
+// CNPJ/CPF do cliente de cada conta (para sugerir a conciliação pelo CNPJ da nota)
+async function lerDocumentos() {
+  const ids = [...new Set(contas.filter(c => !c.documento && c.id_cliente).map(c => c.id_cliente))];
+  if (!ids.length) return;
+  const docs = {};
+  for (let i = 0; i < ids.length; i += 80) {
+    msg('info', `Lendo o CNPJ/CPF dos clientes no Conta Azul… ${i}/${ids.length}`);
+    try { for (const r of await api('documentos', { ids: ids.slice(i, i + 80) })) if (r.documento) docs[r.id] = r.documento; }
+    catch (e) { reportar(e.message, 'ler CNPJ dos clientes'); break; }
+  }
+  for (const c of contas) if (!c.documento && docs[c.id_cliente]) c.documento = docs[c.id_cliente];
+  salvarLocal();
+}
+// A lista do Conta Azul não traz o "Código de referência" (nº da nota): lê a conta uma a uma, só as candidatas
+// (valor igual ao de alguma nota importada e sem nota casada), em lotes de 40.
+async function lerReferencias() {
+  const valores = new Set(notas.filter(n => !n.cancelada).flatMap(n => [n.valor, n.liquido].map(v => Math.round(v * 100))));
+  const casadas = new Set(R.conciliar(notas, contas, vinculos).linhas.filter(l => l.tipo === 'conciliada').map(l => l.conta.id));
+  // candidatas: sem referência, não casadas, com valor de alguma nota OU com data perto das notas (provisões)
+  const ems = notas.map(n => n.emissao).filter(Boolean).sort(), ini = ems.length ? somar(ems[0], -60) : '', fim = ems.length ? somar(ems[ems.length - 1], 150) : '';
+  const perto = c => ini && [c.competencia, c.vencimento].some(d => d && d >= ini && d <= fim);
+  const alvo = contas.filter(c => !c.referencia && !c.refLida && !casadas.has(c.id) && (valores.has(Math.round((c.total || c.valor) * 100)) || perto(c))).slice(0, 600);
+  if (contas.some(c => c.referencia || c.refLida) && !alvo.length) return;
+  try {
+    const amostra = await api('campos-receber', { parcela_id: (alvo[0] || contas[0]).id });
+    reportar('Campos de uma conta a receber (para achar o Código de referência)', 'diagnóstico', JSON.stringify(amostra).slice(0, 1900));
+    if (amostra.referencia == null && !alvo.length) return;
+  } catch (_) {}
+  if (!alvo.length) return;
+  let lidas = 0, achadas = 0;
+  for (let i = 0; i < alvo.length; i += 40) {
+    msg('info', `Lendo o “Código de referência” no Conta Azul… ${i}/${alvo.length}`);
+    try {
+      for (const r of await api('referencias', { ids: alvo.slice(i, i + 40).map(c => c.id) })) {
+        const c = contas.find(x => x.id === r.id); lidas++;
+        if (c && !r.erro) c.refLida = true;
+        if (c && r.referencia) { c.referencia = r.referencia; achadas++; }
+      }
+    } catch (e) { msg('erro', esc(e.message)); break; }
+  }
+  salvarLocal(); render();
+  msg('ok', `${contas.length} conta(s) a receber carregadas; código de referência lido em ${lidas} candidata(s), ${achadas} com número.`);
 }
 // a API não informou a data de lançamento: registra os campos disponíveis para a equipe ajustar
 let diagnosticado = false;
@@ -325,43 +370,52 @@ function limparNotas() { if (!confirm('Apagar todas as notas importadas deste cl
 
 // ---------- tela ----------
 const brl = v => C.brl(v);
-const SIT = { conciliada: ['ok', 'Conciliada'], faltante: ['off', 'Nota sem lançamento'], sem_nota: ['warn', 'Recebimento sem nota'] };
+const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
+const SIT = { conciliada: ['ok', 'Conciliada'], faltante: ['off', 'Nota sem lançamento'], sem_nota: ['warn', 'Recebimento sem nota'],
+  sugestao: ['warn', 'Sugestão'], provisao: ['warn', 'Provisão → nota'], cancelada: ['off', 'Cancelada lançada'] };
 function render() {
   resultado = R.conciliar(notas, contas, vinculos);
   const rs = resultado.resumo;
   $('stats').innerHTML = [
     ['Notas emitidas', rs.notas + (rs.canceladas ? ` <small style="font-size:11px;color:var(--text3)">+${rs.canceladas} cancel.</small>` : '')],
-    ['Conciliadas', rs.conciliadas], ['Notas sem lançamento', `${rs.faltantes} <small style="font-size:12px">${brl(rs.valorFaltantes)}</small>`],
+    ['Conciliadas', rs.conciliadas + (rs.divergentes ? ` <small style="font-size:11px;color:var(--danger,#c0392b)">${rs.divergentes} c/ valor divergente (${brl(rs.valorDivergente)})</small>` : '')],
+    ['Sugestões / provisões', `${rs.sugestoes} / ${rs.provisoes}`],
+    ...(rs.canceladasLancadas ? [['Canceladas lançadas', `<span style="color:var(--danger,#c0392b)">${rs.canceladasLancadas}</span>`]] : []),
+    ['Notas sem lançamento', `${rs.faltantes} <small style="font-size:12px">${brl(rs.valorFaltantes)}</small>`],
     ['Recebimentos sem nota', `${rs.semNota} <small style="font-size:12px">${brl(rs.valorSemNota)}</small>`], ['Contas no Conta Azul', contas.length],
   ].map(([l, v]) => `<div class="stat"><div class="stat-label">${l}</div><div class="stat-value">${v}</div></div>`).join('');
-  const qtd = t => resultado.linhas.filter(l => t === 'todas' || l.tipo === t).length;
-  $('tabs').innerHTML = [['todas', 'Todas'], ['faltante', 'Notas sem lançamento'], ['sem_nota', 'Recebimentos sem nota'], ['conciliada', 'Conciliadas']]
+  const naAba = (l, t) => t === 'todas' || l.tipo === t || (t === 'divergente' && l.tipo === 'conciliada' && l.valorStatus && l.valorStatus !== 'ok');
+  const qtd = t => resultado.linhas.filter(l => naAba(l, t)).length;
+  $('tabs').innerHTML = [['todas', 'Todas'], ['faltante', 'Notas sem lançamento'], ['provisao', 'Provisões'], ['sugestao', 'Sugestões'], ['divergente', 'Valor divergente'], ['cancelada', 'Canceladas lançadas'], ['sem_nota', 'Recebimentos sem nota'], ['conciliada', 'Conciliadas']]
     .map(([t, n]) => `<div class="tab ${aba === t ? 'active' : ''}" onclick="aba='${t}';render()">${n} (${qtd(t)})</div>`).join('');
   const q = C.norm($('busca').value);
-  const vis = resultado.linhas.filter(l => (aba === 'todas' || l.tipo === aba) && passaFiltros(l) &&
-    (!q || C.norm([l.nota && l.nota.tomador, l.nota && l.nota.numero, l.conta && l.conta.cliente, l.conta && l.conta.descricao].join(' ')).includes(q)))
+  const vis = resultado.linhas.filter(l => naAba(l, aba) && passaFiltros(l) &&
+    (!q || C.norm([l.nota && l.nota.tomador, l.nota && l.nota.numero, l.conta && l.conta.cliente, l.conta && l.conta.descricao, l.conta && l.conta.referencia].join(' ')).includes(q)))
     .sort((a, b) => String((a.nota && a.nota.emissao) || (a.conta && a.conta.vencimento)).localeCompare(String((b.nota && b.nota.emissao) || (b.conta && b.conta.vencimento))));
   $('linhas').innerHTML = vis.map(l => {
     const n = l.nota, c = l.conta, [cls, nome] = SIT[l.tipo], kn = n ? resultado.chave(n) : '';
     return `<tr>
       <td>${l.tipo === 'faltante' ? `<input type="checkbox" style="width:auto" ${marcadas.has(kn) ? 'checked' : ''} onchange="marcar('${esc(kn)}', this.checked)">` : ''}</td>
-      <td><span class="pill ${cls}">${nome}</span>${l.manual ? '<small>vínculo manual</small>' : ''}${l.aviso ? `<div class="av medio">${esc(l.aviso)}</div>` : ''}</td>
+      <td><span class="pill ${cls}">${nome}</span>${l.manual ? '<small>vínculo manual</small>' : ''}${l.pelaRef ? '<small>pelo código de referência</small>' : l.pelo ? `<small>pelo ${esc(l.pelo)}</small>` : ''}${l.provisao ? '<small>parece provisão</small>' : ''}${l.aviso ? `<div class="av ${l.tipo === 'cancelada' || l.valorStatus === 'diverge' || l.valorStatus === 'bruto' ? 'alto' : 'medio'}">${esc(l.aviso)}</div>` : ''}</td>
       <td>${esc(n ? n.tomador : c.cliente)}${n && n.documento ? `<small>${esc(n.documento)}</small>` : ''}</td>
       <td class="mono">${n ? esc(n.numero) + `<small>${esc(n.tipo)}</small>` : '—'}</td>
       <td class="mono">${n ? C.dt(n.emissao) : '—'}</td>
       <td class="mono num">${n ? brl(n.valor) + (n.liquido && n.liquido !== n.valor ? `<small>líq. ${brl(n.liquido)}</small>` : '') : '—'}</td>
-      <td>${c ? esc(c.descricao || '—') + (l.tipo === 'conciliada' && n ? '' : `<small>${esc(c.cliente)}</small>`) : '—'}</td>
+      <td>${c ? esc(c.descricao || '—') + (c.referencia ? `<small>cód. referência: ${esc(c.referencia)}</small>` : '') + (l.tipo === 'conciliada' && n ? '' : `<small>${esc(c.cliente)}</small>`) : '—'}</td>
       <td class="mono">${c ? (c.criado_em ? C.dt(c.criado_em) : '<span title="O Conta Azul não informou a data de lançamento nesta consulta">—</span>') : '—'}</td>
       <td class="mono">${c ? C.dt(c.vencimento) + `<small>${esc(c.status === 'RECEBIDO' ? 'recebido' : c.status === 'ATRASADO' ? 'atrasado' : c.status === 'RECEBIDO_PARCIAL' ? 'recebido parcial' : 'em aberto')}</small>` : '—'}</td>
-      <td class="mono num">${c ? brl(c.total || c.valor) : '—'}</td>
+      <td class="mono num">${c ? brl(c.total || c.valor) + (l.valorStatus && l.valorStatus !== 'ok' ? `<small style="color:var(--danger,#c0392b)">dif. ${brl(l.diferenca)}</small>` : '') : '—'}</td>
       <td style="white-space:nowrap">
         ${l.tipo === 'faltante' ? `<button class="link" onclick="abrirCriar('${esc(kn)}')">Criar no Conta Azul</button> · <button class="link" onclick="abrirVincular('${esc(kn)}')">Vincular</button> · ` : ''}
+        ${l.tipo === 'provisao' ? `<button class="link" onclick="atualizarProvisao('${esc(kn)}')"><b>Atualizar provisão</b></button> · <button class="link" onclick="abrirCriar('${esc(kn)}')">Criar outro</button> · ` : ''}
+        ${l.tipo === 'sugestao' ? `<button class="link" onclick="aceitar('${esc(kn)}', '${esc(c.id)}')"><b>Aceitar</b></button> · <button class="link" onclick="abrirVincular('${esc(kn)}')">Outra conta</button> · ` : ''}
+        ${l.tipo === 'conciliada' && (l.valorStatus !== 'ok' || !c.referencia) ? `<button class="link" onclick="atualizarProvisao('${esc(kn)}')">${l.valorStatus !== 'ok' ? 'Corrigir p/ líquido' : 'Gravar nº no cód. referência'}</button> · ` : ''}
         ${n ? `<button class="link" onclick="editarNota('${esc(kn)}')">Editar nota</button>` : ''}
         ${c ? `${n ? ' · ' : ''}<button class="link" onclick="abrirEditarConta('${esc(c.id)}')">Editar no Conta Azul</button>` : ''}
         ${l.manual ? ` · <button class="link danger" onclick="desvincular('${esc(kn)}')">desvincular</button>` : ''}
       </td></tr>`;
   }).join('') || `<tr><td colspan="11" class="muted" style="padding:16px">${notas.length || contas.length ? 'Nada nesta aba.' : 'Importe as notas emitidas e busque as contas a receber no Conta Azul.'}</td></tr>`;
-  const total = resultado.linhas.filter(l => aba === 'todas' || l.tipo === aba).length;
+  const total = resultado.linhas.filter(l => naAba(l, aba)).length;
   $('mostrando').textContent = vis.length === total ? `${total} linha(s)` : `mostrando ${vis.length} de ${total} (com filtros)`;
   $('btnCriarLote').style.display = [...marcadas].some(kn => resultado.linhas.some(l => l.tipo === 'faltante' && resultado.chave(l.nota) === kn)) ? '' : 'none';
 }
@@ -508,13 +562,34 @@ async function criarLote() {
 // vincular uma nota a um recebimento sem nota (à mão)
 function abrirVincular(kn) {
   const n = notaPorChave(kn);
-  const livres = resultado.linhas.filter(l => l.tipo === 'sem_nota').map(l => l.conta)
+  const livres = resultado.linhas.filter(l => ['sem_nota', 'provisao', 'sugestao'].includes(l.tipo)).map(l => l.conta)
     .sort((a, b) => (C.mesmoCredor(b.cliente, n.tomador) - C.mesmoCredor(a.cliente, n.tomador)) || Math.abs(C.valor(a.total) - n.valor) - Math.abs(C.valor(b.total) - n.valor));
   abrirModal(`<h3>Vincular a nota ${esc(n.numero)} (${esc(n.tomador)}, ${brl(n.valor)}) a uma conta do Conta Azul</h3>
     <label>Recebimentos sem nota<select id="mVinc">${opts(livres.map(c => [c.id, `${c.cliente} · ${C.dt(c.vencimento)} · ${brl(c.total || c.valor)} · ${c.descricao}`]), '', '— escolha —')}</select></label>
     <div class="acoes"><button class="btn btn-outline" onclick="fecharModal()">Cancelar</button><button class="btn btn-primary" onclick="vincular('${esc(kn)}')">Vincular</button></div>`);
 }
 function vincular(kn) { const id = $('mVinc').value; if (!id) return; vinculos[kn] = id; salvarLocal(); fecharModal(); render(); }
+function aceitar(kn, id) { vinculos[kn] = id; salvarLocal(); render(); msg('ok', 'Sugestão aceita (vínculo manual).'); }
+// provisão → nota (ou conciliada com valor errado / sem referência): grava no Conta Azul o líquido da nota e o nº no código de referência
+async function atualizarProvisao(kn) {
+  const l = resultado.linhas.find(x => x.nota && resultado.chave(x.nota) === kn && x.conta);
+  if (!l) return;
+  const n = l.nota, c = l.conta, liq = n.liquido || n.valor, desc = (c.descricao || '').match(new RegExp(`(^|\\D)0*${n.numero}(\\D|$)`)) ? '' : `${(c.descricao || '').trim()} - NF ${n.numero}`.replace(/^ - /, '');
+  const muda = [r2(c.total || c.valor) !== liq ? `valor ${brl(c.total || c.valor)} → ${brl(liq)} (líquido da nota)` : '', !c.referencia ? `código de referência → ${n.numero}` : '', desc ? `descrição → “${desc}”` : ''].filter(Boolean);
+  if (!muda.length) return msg('ok', 'Nada para alterar.');
+  if (c.status === 'RECEBIDO' || c.pago > 0) return msg('erro', 'Esta conta já tem recebimento: altere o valor direto no Conta Azul (desfazendo a baixa, se preciso).');
+  if (!confirm(`Alterar no Conta Azul a conta de ${c.cliente} (venc. ${C.dt(c.vencimento)}):\n• ${muda.join('\n• ')}\n\nNão cria outro lançamento.`)) return;
+  try {
+    msg('info', 'Atualizando no Conta Azul…');
+    const r = await api('atualizar-provisao', { parcela_id: c.id, valor: r2(c.total || c.valor) !== liq ? liq : undefined, referencia: c.referencia ? undefined : n.numero, descricao: desc || undefined });
+    if (r.feito.includes('valor')) { c.total = liq; c.valor = liq; }
+    if (r.referencia) c.referencia = r.referencia;
+    if (r.descricao) c.descricao = r.descricao;
+    vinculos[kn] = c.id; salvarLocal(); render();
+    if (r.status === 'ok') msg('ok', `Atualizado no Conta Azul: ${esc(r.feito.join(', '))}.`);
+    else { msg('erro', `O Conta Azul não gravou: ${esc(r.falhou.join(', '))}${r.feito.length ? ` (gravou: ${esc(r.feito.join(', '))})` : ''}. Altere esse campo direto no Conta Azul — a equipe já recebeu o diagnóstico.`); reportar(`atualizar provisão: não gravou ${r.falhou.join(', ')}`, 'diagnóstico', r.detalhe); }
+  } catch (e) { msg('erro', esc(e.message)); }
+}
 function desvincular(kn) { delete vinculos[kn]; salvarLocal(); render(); }
 
 // editar a nota importada (só na ferramenta)

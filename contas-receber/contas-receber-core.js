@@ -101,47 +101,90 @@
   }
 
   // ---------- conciliação ----------
-  // contas: as do Conta Azul { id, cliente, documento, valor (em aberto), total, vencimento, competencia, descricao, criado_em, status }
-  // Cada nota casa com no máximo uma conta: mesmo cliente (nome parecido ou mesmo CNPJ/CPF), valor bruto ou líquido igual
-  // e datas próximas (competência no mês da emissão ou vencimento até 120 dias depois). O número da nota na descrição desempata.
+  // contas: as do Conta Azul { id, cliente, documento, referencia, valor (em aberto), total, vencimento, competencia, descricao, criado_em, status }
+  // No Conta Azul o escritório lança o VALOR LÍQUIDO da nota e põe o nº da nota no "Código de referência".
+  // Ordem: vínculo manual → código de referência → cliente (CNPJ ou nome) + valor + data → sugestões (CNPJ + valor, data longe)
+  // → provisão (conta do mesmo cliente, sem código de referência, perto da emissão: atualizar valor e referência em vez de criar outra).
+  // Contas com código de referência de OUTRA nota nunca casam por valor (são de outra nota).
   const JANELA = 120;
+  const ehProvisaoTexto = c => /provis|previs|estimad|a faturar|sem nota/i.test(norm(`${c.descricao || ''} ${c.categoria || ''}`));
+  // confere o valor lançado (deve ser o líquido da nota)
+  function conferirValor(n, c) {
+    const v = r2(c.total || c.valor), liq = n.liquido || n.valor, dif = r2(v - liq);
+    if (v === liq) return { valorStatus: 'ok', diferenca: 0, aviso: '' };
+    if (v === n.valor && n.valor !== liq)
+      return { valorStatus: 'bruto', diferenca: dif, aviso: `lançado pelo valor BRUTO ${n.valor.toFixed(2)}; o certo é o líquido ${liq.toFixed(2)} (diferença ${dif.toFixed(2)})` };
+    return { valorStatus: 'diverge', diferenca: dif, aviso: `valor diverge: líquido da nota ${liq.toFixed(2)} × Conta Azul ${v.toFixed(2)} (diferença ${dif.toFixed(2)})` };
+  }
   function conciliar(notas, contas, vinculos = {}) {
+    contas = contas || [];
     const usadas = new Set(), linhas = [];
     const validas = (notas || []).filter(n => !n.cancelada);
     const chave = n => `${n.documento || norm(n.tomador)}|${n.numero}`;
-    const mesmoCliente = (n, c) => (n.documento && c.documento && soDig(c.documento) === n.documento) || mesmoCredor(c.cliente, n.tomador);
+    const mesmoDoc = (n, c) => !!(n.documento && c.documento && soDig(c.documento) === n.documento);
+    const mesmoCliente = (n, c) => mesmoDoc(n, c) || mesmoCredor(c.cliente, n.tomador);
     const temNumero = (n, c) => n.numero && new RegExp(`(^|\\D)0*${n.numero}(\\D|$)`).test(String(c.descricao || ''));
-    const pontos = (n, c) => {
-      if (!mesmoCliente(n, c)) return -1;
-      const v = r2(c.total || c.valor), okValor = v === n.valor || v === n.liquido;
-      const doc = c.competencia || c.vencimento, d = n.emissao && doc ? dias(n.emissao, doc) : 0;
-      const mesmoMes = n.emissao && c.competencia && n.emissao.slice(0, 7) === c.competencia.slice(0, 7);
-      const perto = mesmoMes || (n.emissao && c.vencimento && dias(n.emissao, c.vencimento) >= -15 && dias(n.emissao, c.vencimento) <= JANELA);
-      if (okValor && (perto || temNumero(n, c))) return 100 + (temNumero(n, c) ? 50 : 0) - Math.min(Math.abs(d), 99);
-      if (temNumero(n, c)) return 40;                                     // número da nota na descrição, valor diferente
-      return -1;
+    const semZero = s => soDig(s).replace(/^0+/, '');
+    const mesmaRef = (n, c) => !!semZero(c.referencia) && semZero(c.referencia) === semZero(n.numero);
+    const valorOk = (n, c) => { const v = r2(c.total || c.valor); return v === n.valor || v === n.liquido; };
+    const perto = (n, c, ant = 15, dep = JANELA) => {
+      if (n.emissao && c.competencia && n.emissao.slice(0, 7) === c.competencia.slice(0, 7)) return true;
+      return !!(n.emissao && c.vencimento && dias(n.emissao, c.vencimento) >= -ant && dias(n.emissao, c.vencimento) <= dep);
     };
-    // vínculos feitos à mão (nota → conta) primeiro
+    const distancia = (n, c) => { const d = c.competencia || c.vencimento; return n.emissao && d ? Math.abs(dias(n.emissao, d)) : 99; };
+    const conc = (n, c, extra) => { usadas.add(c.id); linhas.push({ tipo: 'conciliada', nota: n, conta: c, ...conferirValor(n, c), ...extra }); };
+    const melhor = (n, nota) => { let m = null, mp = -Infinity; for (const c of contas) { if (usadas.has(c.id)) continue; const p = nota(c); if (p != null && p > mp) { mp = p; m = c; } } return m; };
+
+    // 1. vínculos feitos à mão (nota → conta)
     const porChave = new Map(validas.map(n => [chave(n), n]));
     for (const [k, id] of Object.entries(vinculos || {})) {
-      const n = porChave.get(k), c = (contas || []).find(x => x.id === id);
-      if (n && c && !usadas.has(c.id)) { usadas.add(c.id); linhas.push({ tipo: 'conciliada', nota: n, conta: c, manual: true }); porChave.delete(k); }
+      const n = porChave.get(k), c = contas.find(x => x.id === id);
+      if (n && c && !usadas.has(c.id)) { conc(n, c, { manual: true }); porChave.delete(k); }
     }
-    const resto = [...porChave.values()].sort((a, b) => String(a.emissao).localeCompare(String(b.emissao)));
-    for (const n of resto) {
-      let melhor = null, mp = -1;
-      for (const c of contas || []) { if (usadas.has(c.id)) continue; const p = pontos(n, c); if (p > mp) { mp = p; melhor = c; } }
-      if (melhor && mp >= 0) {
-        usadas.add(melhor.id);
-        const dif = r2(r2(melhor.total || melhor.valor) - n.valor);
-        linhas.push({ tipo: 'conciliada', nota: n, conta: melhor, aviso: mp < 100 ? `valor diferente: nota ${n.valor.toFixed(2)} × Conta Azul ${r2(melhor.total || melhor.valor).toFixed(2)}` : (dif && r2(melhor.total || melhor.valor) === n.liquido ? 'Conta Azul com o valor líquido (retenções)' : '') });
-      } else linhas.push({ tipo: 'faltante', nota: n });
+    let resto = [...porChave.values()].sort((a, b) => String(a.emissao).localeCompare(String(b.emissao)));
+    const tirar = n => { resto = resto.filter(x => x !== n); };
+    // 2. código de referência = nº da nota (vale mesmo sem cliente na conta)
+    for (const n of [...resto]) {
+      const c = melhor(n, c => (mesmaRef(n, c) ? (mesmoCliente(n, c) ? 20 : 0) + (valorOk(n, c) ? 10 : 0) : null));
+      if (c) { conc(n, c, { pelaRef: true }); tirar(n); }
     }
-    for (const c of contas || []) if (!usadas.has(c.id)) linhas.push({ tipo: 'sem_nota', conta: c });
-    const canceladas = (notas || []).filter(n => n.cancelada).length;
-    const soma = t => r2(linhas.filter(l => l.tipo === t).reduce((s, l) => s + (l.nota ? l.nota.valor : r2(l.conta.total || l.conta.valor)), 0));
-    return { linhas, resumo: { notas: validas.length, canceladas, conciliadas: linhas.filter(l => l.tipo === 'conciliada').length,
-      faltantes: linhas.filter(l => l.tipo === 'faltante').length, semNota: linhas.filter(l => l.tipo === 'sem_nota').length,
+    // notas canceladas que estão lançadas no Conta Azul (pelo código de referência ou nº na descrição do mesmo cliente)
+    for (const n of (notas || []).filter(n => n.cancelada)) {
+      const c = melhor(n, c => (mesmaRef(n, c) ? 2 : mesmoCliente(n, c) && temNumero(n, c) ? 1 : null));
+      if (c) { usadas.add(c.id); linhas.push({ tipo: 'cancelada', nota: n, conta: c, aviso: `a nota ${n.numero} foi CANCELADA, mas está lançada no Conta Azul — exclua ou ajuste o lançamento` }); }
+    }
+    const livre = c => !usadas.has(c.id) && !semZero(c.referencia);    // sem código de referência de outra nota
+    // 3. automático: mesmo cliente (CNPJ ou nome) + valor + data perto (ou nº da nota na descrição)
+    for (const n of [...resto]) {
+      const c = melhor(n, c => (livre(c) && mesmoCliente(n, c) && valorOk(n, c) && (perto(n, c) || temNumero(n, c)) ? (temNumero(n, c) ? 200 : 100) + (mesmoDoc(n, c) ? 20 : 0) - Math.min(distancia(n, c), 99) : null));
+      if (c) { conc(n, c, { pelo: mesmoDoc(n, c) ? 'CNPJ' : 'nome' }); tirar(n); }
+    }
+    // 4. nº da nota na descrição com valor diferente
+    for (const n of [...resto]) {
+      const c = melhor(n, c => (livre(c) && mesmoCliente(n, c) && temNumero(n, c) ? 1 : null));
+      if (c) { conc(n, c, { pelo: 'número na descrição' }); tirar(n); }
+    }
+    // 5. sugestões (confirmar à mão): mesmo CNPJ/cliente e mesmo valor, mas data longe
+    for (const n of [...resto]) {
+      const c = melhor(n, c => (livre(c) && mesmoCliente(n, c) && valorOk(n, c) ? (mesmoDoc(n, c) ? 1000 : 0) - distancia(n, c) : null));
+      if (c) { usadas.add(c.id); tirar(n); linhas.push({ tipo: 'sugestao', nota: n, conta: c, pelo: mesmoDoc(n, c) ? 'CNPJ' : 'nome', ...conferirValor(n, c),
+        aviso: `sugestão pelo ${mesmoDoc(n, c) ? 'CNPJ' : 'nome do cliente'} e valor (datas distantes) — confira e aceite` }); }
+    }
+    // 6. provisão: conta do mesmo cliente, sem código de referência, perto da emissão (ou com "provisão" na descrição) e valor diferente
+    for (const n of [...resto]) {
+      const c = melhor(n, c => (livre(c) && mesmoCliente(n, c) && (perto(n, c, 45, 75) || (ehProvisaoTexto(c) && perto(n, c, 90, 150))) ? (ehProvisaoTexto(c) ? 500 : 0) + (mesmoDoc(n, c) ? 50 : 0) - distancia(n, c) : null));
+      if (c) { usadas.add(c.id); tirar(n); const liq = n.liquido || n.valor;
+        linhas.push({ tipo: 'provisao', nota: n, conta: c, pelo: mesmoDoc(n, c) ? 'CNPJ' : 'nome', diferenca: r2(r2(c.total || c.valor) - liq),
+          aviso: `provisão do Conta Azul (${r2(c.total || c.valor).toFixed(2)}) para esta nota: atualizar para o líquido ${liq.toFixed(2)} e pôr o nº ${n.numero} no código de referência — não criar outro lançamento` }); }
+    }
+    for (const n of resto) linhas.push({ tipo: 'faltante', nota: n });
+    for (const c of contas) if (!usadas.has(c.id)) linhas.push({ tipo: 'sem_nota', conta: c, provisao: !semZero(c.referencia) && ehProvisaoTexto(c) });
+    const conta = t => linhas.filter(l => l.tipo === t).length;
+    const soma = t => r2(linhas.filter(l => l.tipo === t).reduce((s, l) => s + (l.nota ? (l.nota.liquido || l.nota.valor) : r2(l.conta.total || l.conta.valor)), 0));
+    const divergentes = linhas.filter(l => l.tipo === 'conciliada' && l.valorStatus !== 'ok');
+    return { linhas, resumo: { notas: validas.length, canceladas: (notas || []).length - validas.length, canceladasLancadas: conta('cancelada'),
+      conciliadas: conta('conciliada'), divergentes: divergentes.length, valorDivergente: r2(divergentes.reduce((s, l) => s + l.diferenca, 0)),
+      sugestoes: conta('sugestao'), provisoes: conta('provisao'), faltantes: conta('faltante'), semNota: conta('sem_nota'),
       valorFaltantes: soma('faltante'), valorSemNota: soma('sem_nota') }, chave };
   }
 
@@ -161,7 +204,7 @@
       competencia: n.emissao, vencimento: venc, observacao: n.descricao ? `Nota ${n.numero}: ${n.descricao}`.slice(0, 200) : '' };
   }
 
-  const api = { lerXML, lerPlanilha, conciliar, juntarNotas, sugestao, tag };
+  const api = { lerXML, lerPlanilha, conciliar, conferirValor, juntarNotas, sugestao, tag };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ContasReceber = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -111,6 +111,9 @@ async function ca(cliente: string, path: string, init: RequestInit = {}) {
   return body;
 }
 const itensDe = (r: any) => r?.itens ?? r?.items ?? (Array.isArray(r) ? r : []);
+// "Código de referência" do lançamento, em qualquer dos nomes que a API usa (na parcela ou no evento)
+const refDe = (o: any) => o?.codigo_referencia ?? o?.referencia ?? o?.codigo_de_referencia ?? o?.numero_documento ?? o?.numero_referencia ??
+  o?.evento?.codigo_referencia ?? o?.evento?.referencia ?? o?.evento?.codigo_de_referencia ?? o?.evento?.numero_documento ?? null;
 
 // ---------- consultas ----------
 // todos=true: inclui as já pagas/renegociadas/perdidas (usado na conferência do DDA)
@@ -139,6 +142,8 @@ async function listarParcelas(cliente: string, tipo: 'receber' | 'pagar', de: st
         status: i.status,
         // data em que a conta foi lançada no Conta Azul (o nome do campo varia; '' se a API não informar)
         criado_em: String(i.data_criacao ?? i.data_cadastro ?? i.criado_em ?? i.created_at ?? i.data_lancamento ?? i.evento?.data_criacao ?? '').slice(0, 10),
+        // "Código de referência" do lançamento (onde o escritório põe o nº da nota); o nome do campo varia
+        referencia: String(refDe(i) ?? ''),
         id_cliente: i.cliente?.id ?? i.contato?.id ?? '',
         documento: i.cliente?.documento ?? i.contato?.documento ?? '',
         pago: Number(i.pago ?? i.valor_pago ?? 0),
@@ -405,8 +410,75 @@ async function editarReceber(cliente: string, x: { parcela_id: string; descricao
 // campos que a API devolve para uma conta a receber (para descobrir onde está a data de lançamento)
 async function camposReceber(cliente: string, id: string) {
   const p = await ca(cliente, `/v1/financeiro/eventos-financeiros/parcelas/${id}`);
-  const datas = (o: any, pre = '') => Object.entries(o ?? {}).filter(([k, v]) => /data|cria|cadast|lanc|emiss/i.test(k) && (typeof v === 'string' || v == null)).map(([k, v]) => `${pre}${k}=${v ?? '—'}`);
-  return { chaves: Object.keys(p ?? {}), datas: [...datas(p), ...datas(p?.evento, 'evento.')] };
+  const simples = (o: any, pre = '') => Object.entries(o ?? {}).filter(([, v]) => v == null || typeof v !== 'object').map(([k, v]) => `${pre}${k}=${String(v ?? '—').slice(0, 40)}`);
+  return { chaves: Object.keys(p ?? {}), campos: [...simples(p), ...simples(p?.evento, 'evento.')], referencia: refDe(p) };
+}
+// "Código de referência" de várias contas (quando a lista não traz): lê a parcela de cada uma
+async function referencias(cliente: string, ids: string[]) {
+  const out = [];
+  for (const id of ids.slice(0, 40)) {
+    try { const p = await ca(cliente, `/v1/financeiro/eventos-financeiros/parcelas/${id}`); out.push({ id, referencia: String(refDe(p) ?? '') }); }
+    catch (e) { out.push({ id, referencia: '', erro: String((e as Error).message).slice(0, 160) }); }
+  }
+  return out;
+}
+
+// ---------- provisão → nota: atualiza valor (líquido da nota) e código de referência (nº da nota) ----------
+// A API não documenta quais campos o PATCH da parcela aceita para valor e referência: tenta os nomes
+// possíveis, confere relendo a parcela e guarda o que funcionou (como na previsão).
+const semZero = (v: unknown) => String(v ?? '').replace(/\D/g, '').replace(/^0+/, '');
+const numeros = (o: any): number[] => [o, o?.detalhe_valor, o?.composicao_valor, o?.evento]
+  .flatMap((x) => Object.values(x ?? {})).filter((v) => typeof v === 'number' || (typeof v === 'string' && /^\d+(\.\d+)?$/.test(v))).map(Number);
+const VARIANTES_VALOR: ((v: number) => Record<string, unknown>)[] = [
+  (v) => ({ valor: v }), (v) => ({ valor_bruto: v }), (v) => ({ composicao_valor: { valor_bruto: v } }), (v) => ({ detalhe_valor: { valor_bruto: v } }), (v) => ({ total: v }),
+];
+const CAMPOS_REF = ['codigo_referencia', 'referencia', 'numero_documento', 'codigo_de_referencia'];
+let variValor: number | null | undefined, campoRef: string | null | undefined;
+async function atualizarProvisao(cliente: string, x: { parcela_id: string; valor?: number; referencia?: string; descricao?: string }) {
+  const path = `/v1/financeiro/eventos-financeiros/parcelas/${x.parcela_id}`;
+  let p = await ca(cliente, path);
+  const patch = async (body: Record<string, unknown>) => {
+    if (p?.versao != null) body.versao = p.versao;
+    await ca(cliente, path, { method: 'PATCH', body: JSON.stringify(body) });
+    p = await ca(cliente, path);
+  };
+  const feito: string[] = [], falhou: string[] = [], recusas: string[] = [];
+  const valor = x.valor != null ? Math.round(Number(x.valor) * 100) / 100 : null;
+  if (valor != null && !(valor > 0)) throw new Error('Valor inválido.');
+  if (valor != null && !numeros(p).includes(valor)) {
+    let ok = false;
+    const ordem = variValor != null ? [variValor] : VARIANTES_VALOR.map((_, i) => i);
+    for (const i of ordem) {
+      try { await patch(VARIANTES_VALOR[i](valor)); } catch (e) { recusas.push(`valor#${i}: ${String((e as Error).message).slice(0, 140)}`); continue; }
+      if (numeros(p).includes(valor)) { variValor = i; ok = true; break; }
+    }
+    if (ok) feito.push('valor'); else { if (variValor === undefined) variValor = null; falhou.push('valor'); }
+  } else if (valor != null) feito.push('valor');
+  if (x.referencia && semZero(refDe(p)) !== semZero(x.referencia)) {
+    let ok = false;
+    for (const campo of campoRef ? [campoRef] : CAMPOS_REF) {
+      try { await patch({ [campo]: x.referencia }); } catch (e) { recusas.push(`${campo}: ${String((e as Error).message).slice(0, 140)}`); continue; }
+      if (semZero(refDe(p)) === semZero(x.referencia)) { campoRef = campo; ok = true; break; }
+    }
+    if (ok) feito.push('referencia'); else falhou.push('referencia');
+  } else if (x.referencia) feito.push('referencia');
+  // descrição (com o nº da nota): também serve de vínculo quando a referência não grava pela API
+  if (x.descricao && p?.descricao !== x.descricao) {
+    try { await patch({ descricao: String(x.descricao).slice(0, 200) }); feito.push('descricao'); }
+    catch (e) { falhou.push('descricao'); recusas.push(`descricao: ${String((e as Error).message).slice(0, 140)}`); }
+  }
+  const campos = Object.entries(p ?? {}).filter(([, v]) => v == null || typeof v !== 'object').map(([k, v]) => `${k}=${String(v ?? '—').slice(0, 30)}`).join(', ');
+  return { parcela_id: x.parcela_id, status: falhou.length ? (feito.length ? 'parcial' : 'erro') : 'ok', feito, falhou,
+    referencia: String(refDe(p) ?? ''), descricao: p?.descricao ?? '', detalhe: falhou.length ? `Campos da parcela: ${campos}${recusas.length ? ` · Recusas: ${recusas.join(' | ')}` : ''}`.slice(0, 1800) : '' };
+}
+// CNPJ/CPF dos clientes (a lista de contas a receber nem sempre traz)
+async function documentos(cliente: string, ids: string[]) {
+  const out = [];
+  for (const id of [...new Set(ids)].slice(0, 80)) {
+    try { const p = await ca(cliente, `/v1/pessoas/${id}`); out.push({ id, documento: String(p?.documento ?? p?.cnpj ?? p?.cpf ?? '').replace(/\D/g, ''), nome: p?.nome ?? '' }); }
+    catch (e) { out.push({ id, documento: '', erro: String((e as Error).message).slice(0, 160) }); }
+  }
+  return out;
 }
 
 // ---------- previsão de pagamento (contas a pagar do dia) ----------
@@ -609,6 +681,12 @@ Deno.serve(async (req) => {
         return json(await editarReceber(cliente, p));
       case 'campos-receber':
         return json(await camposReceber(cliente, p.parcela_id));
+      case 'atualizar-provisao':
+        return json(await atualizarProvisao(cliente, p));
+      case 'documentos':
+        return json(await documentos(cliente, (p.ids ?? []) as string[]));
+      case 'referencias':
+        return json(await referencias(cliente, (p.ids ?? []) as string[]));
       case 'previsao': {
         const out = [];
         for (const x of (p.itens ?? []) as { parcela_id: string; data: string }[]) {

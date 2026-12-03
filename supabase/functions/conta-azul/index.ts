@@ -137,6 +137,11 @@ async function listarParcelas(cliente: string, tipo: 'receber' | 'pagar', de: st
         competencia: String(i.data_competencia ?? i.competencia ?? '').slice(0, 10),
         previsao: String(i.data_pagamento_previsto ?? i.data_previsao_pagamento ?? i.data_prevista ?? '').slice(0, 10),
         status: i.status,
+        // data em que a conta foi lançada no Conta Azul (o nome do campo varia; '' se a API não informar)
+        criado_em: String(i.data_criacao ?? i.data_cadastro ?? i.criado_em ?? i.created_at ?? i.data_lancamento ?? i.evento?.data_criacao ?? '').slice(0, 10),
+        id_cliente: i.cliente?.id ?? i.contato?.id ?? '',
+        documento: i.cliente?.documento ?? i.contato?.documento ?? '',
+        pago: Number(i.pago ?? i.valor_pago ?? 0),
       });
     }
     if (itens.length < 100) break;
@@ -345,6 +350,65 @@ async function lancar(cliente: string, l: Lancamento) {
   }
 }
 
+// ---------- contas a receber: criar (nota emitida sem lançamento) e editar ----------
+type NovaReceber = {
+  ref: string; id_cliente: string; descricao: string; valor: number; vencimento: string; competencia?: string;
+  conta_financeira: string; id_categoria: string; observacao?: string; metodo_pagamento?: string;
+};
+async function criarReceber(cliente: string, n: NovaReceber) {
+  const fitid = `receber:${n.ref}`;                                   // nota já lançada pelo robô? não lança de novo
+  if (await jaConciliado(cliente, fitid)) return { ref: n.ref, status: 'ignorado', erro: 'Esta nota já foi lançada pelo robô.' };
+  const valor = Math.round(Number(n.valor) * 100) / 100;
+  const base = { fitid, parcela_id: '', tipo: 'receber', data: n.vencimento, valor, conta_financeira: n.conta_financeira, historico: n.descricao };
+  let evento_id: string | null = null;
+  try {
+    if (!n.id_cliente || !n.id_categoria || !n.conta_financeira) throw new Error('Informe cliente, categoria e conta financeira.');
+    if (!(valor > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(n.vencimento || '')) throw new Error('Valor e vencimento são obrigatórios.');
+    const desc = String(n.descricao || 'Nota emitida').slice(0, 200);
+    const corpo: Record<string, unknown> = {
+      descricao: desc, data_competencia: n.competencia || n.vencimento, valor, conta_financeira: n.conta_financeira,
+      observacao: String(n.observacao || `Lançado pelo Portal JCR (contas a receber) — ${n.ref}`).slice(0, 200),
+      referencia_externa: fitid.slice(0, 100), rateio: [{ id_categoria: n.id_categoria, valor }], id_cliente: n.id_cliente,
+      condicao_pagamento: { parcelas: [{ descricao: desc, data_vencimento: n.vencimento, conta_financeira: n.conta_financeira,
+        metodo_pagamento: n.metodo_pagamento || 'TRANSFERENCIA_BANCARIA', detalhe_valor: { valor_bruto: valor } }] },
+    };
+    const ev = await ca(cliente, '/v1/financeiro/contas-a-receber', { method: 'POST', body: JSON.stringify(corpo) });
+    evento_id = ev?.id ?? null;
+    const parcela_id = ev?.condicao_pagamento?.parcelas?.[0]?.id ?? '';
+    await db.from('conciliacao_log').insert({ ...logRow(cliente, { ...base, parcela_id } as Baixa), registro: 'lancamento', evento_id, status: 'ok' });
+    return { ref: n.ref, status: 'ok', evento_id, parcela_id };
+  } catch (e) {
+    const erro = String((e as Error).message ?? e);
+    await db.from('conciliacao_log').insert({ ...logRow(cliente, base as Baixa), registro: 'lancamento', evento_id, status: 'erro', erro });
+    return { ref: n.ref, status: 'erro', erro };
+  }
+}
+// edita a parcela (descrição, vencimento, observação) e confere relendo o que o Conta Azul gravou
+async function editarReceber(cliente: string, x: { parcela_id: string; descricao?: string; vencimento?: string; observacao?: string }) {
+  const path = `/v1/financeiro/eventos-financeiros/parcelas/${x.parcela_id}`;
+  const antes = await ca(cliente, path);
+  const body: Record<string, unknown> = {};
+  if (x.descricao != null) body.descricao = String(x.descricao).slice(0, 200);
+  if (x.vencimento) body.data_vencimento = x.vencimento;
+  if (x.observacao != null) body.nota = String(x.observacao).slice(0, 500);
+  if (!Object.keys(body).length) throw new Error('Nada para alterar.');
+  if (antes?.versao != null) body.versao = antes.versao;
+  await ca(cliente, path, { method: 'PATCH', body: JSON.stringify(body) });
+  const depois = await ca(cliente, path);
+  const conferir: Record<string, [unknown, unknown]> = {
+    descricao: [x.descricao, depois?.descricao], vencimento: [x.vencimento, String(depois?.data_vencimento ?? '').slice(0, 10)], observacao: [x.observacao, depois?.nota ?? depois?.observacao],
+  };
+  const naoGravou = Object.entries(conferir).filter(([, [pedido, ficou]]) => pedido != null && pedido !== '' && String(pedido) !== String(ficou ?? '')).map(([k]) => k);
+  return { parcela_id: x.parcela_id, status: naoGravou.length ? 'parcial' : 'ok', nao_gravou: naoGravou,
+    descricao: depois?.descricao ?? '', vencimento: String(depois?.data_vencimento ?? '').slice(0, 10), observacao: depois?.nota ?? depois?.observacao ?? '' };
+}
+// campos que a API devolve para uma conta a receber (para descobrir onde está a data de lançamento)
+async function camposReceber(cliente: string, id: string) {
+  const p = await ca(cliente, `/v1/financeiro/eventos-financeiros/parcelas/${id}`);
+  const datas = (o: any, pre = '') => Object.entries(o ?? {}).filter(([k, v]) => /data|cria|cadast|lanc|emiss/i.test(k) && (typeof v === 'string' || v == null)).map(([k, v]) => `${pre}${k}=${v ?? '—'}`);
+  return { chaves: Object.keys(p ?? {}), datas: [...datas(p), ...datas(p?.evento, 'evento.')] };
+}
+
 // ---------- previsão de pagamento (contas a pagar do dia) ----------
 // A API não documenta qual campo o PATCH da parcela aceita para a previsão: tenta os nomes
 // possíveis, confere relendo a parcela e guarda o que funcionou. Se nenhum funcionar, devolve
@@ -536,6 +600,15 @@ Deno.serve(async (req) => {
       }
       case 'desfazer':
         return json(await desfazer(cliente, p.fitid));
+      case 'criar-receber': {
+        const out = [];
+        for (const n of (p.contas ?? []) as NovaReceber[]) out.push(await criarReceber(cliente, n)); // sequencial: evita 429
+        return json(out);
+      }
+      case 'editar-receber':
+        return json(await editarReceber(cliente, p));
+      case 'campos-receber':
+        return json(await camposReceber(cliente, p.parcela_id));
       case 'previsao': {
         const out = [];
         for (const x of (p.itens ?? []) as { parcela_id: string; data: string }[]) {

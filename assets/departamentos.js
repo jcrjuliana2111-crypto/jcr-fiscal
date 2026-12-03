@@ -129,6 +129,7 @@ window.JCR_DEPARTAMENTOS = [
     processos: [
       { id: 'onboarding-bpo', nome: 'Implantação do cliente no BPO', freq: 'Sob demanda' },
       { id: 'contas-pagar', nome: 'Contas a pagar e agendamento de pagamentos', freq: 'Diário' },
+      { id: 'contas-receber', nome: 'Contas a receber e conciliação das notas emitidas', freq: 'Diário' },
       { id: 'contas-receber', nome: 'Contas a receber e baixas', freq: 'Diário' },
       { id: 'cobranca-clientes-bpo', nome: 'Cobrança de inadimplentes do cliente', freq: 'Semanal' },
       { id: 'emissao-nf', nome: 'Emissão de notas fiscais e boletos', freq: 'Sob demanda' },
@@ -139,6 +140,7 @@ window.JCR_DEPARTAMENTOS = [
     ],
     ferramentas: [
       { nome: 'Conciliação Conta Azul', url: 'conciliacao/', desc: 'Extrato OFX/CSV × contas a pagar/receber: baixa em lote, tarifas, juros e resumo do fechamento.', status: 'ativa' },
+      { nome: 'Contas a receber e notas emitidas', url: 'contas-receber/', desc: 'Concilia as notas emitidas (XML de NFS-e/NF-e, relatório da prefeitura ou do Emissor Nacional) com as contas a receber do Conta Azul: notas sem lançamento (cria no Conta Azul em aberto), recebimentos sem nota, data de emissão e de lançamento, edição de descrição e vencimento.', status: 'ativa' },
       { nome: 'Contas a pagar do dia', url: 'contas-pagar/', desc: 'Monta a lista de pagamentos do dia: busca as contas em aberto no Conta Azul (ou importa a planilha), marca o que paga, saldos dos bancos com sobra/falta, alertas de protesto e duplicadas, planilha do dia, resumo para o cliente e lista Pix.', status: 'ativa' },
       { nome: 'Gerador de lista Pix (Unicred)', url: 'pix-lote/', desc: 'Cola a planilha (nome, CPF, chave, valor) e gera a lista no layout da extensão de Pix em lote: valida CPF, padroniza chaves e avisa repetidos.', status: 'ativa' },
       { nome: 'Relatórios financeiros (DRE, fluxo de caixa, balanço)', url: 'relatorios/', desc: 'A partir do Conta Azul: DRE por competência ou caixa, fluxo de caixa realizado e previsto e balanço gerencial, com comparação entre períodos, gráficos, mapa de categorias e exportação para Excel/PDF.', status: 'ativa' },

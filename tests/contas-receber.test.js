@@ -142,3 +142,11 @@ test('código de referência com várias notas ("NFs 450 A 452") concilia todas 
   r = R.conciliar([n('450', 500), n('452', 600)], [conta(1680)]);
   assert.equal(r.linhas[0].valorStatus, 'incompleto'); assert.match(r.linhas[0].aviso, /451/);
 });
+
+test('período: só as notas emitidas no período contam; duplicada (XML + planilha sem CNPJ) não repete', () => {
+  const n = (numero, emissao, documento = '11222333000181') => ({ tipo: 'NFS-e', numero, emissao, valor: 100, liquido: 100, tomador: 'CLIENTE TESTE', documento });
+  const j = R.juntarNotas([n('0057', '2026-11-05')], [n('57', '2026-11-05', ''), n('58', '2026-10-30'), n('59', '2026-12-01')]);
+  assert.equal(j.notas.length, 3); assert.equal(j.novas, 2);
+  const r = R.conciliar(j.notas, [], {}, { de: '2026-11-01', ate: '2026-11-30' });
+  assert.equal(r.resumo.notas, 1); assert.equal(r.resumo.foraPeriodo, 2); assert.equal(r.linhas.length, 1);
+});

@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script src="../assets/jcr-guard.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contas a receber · Portal JCR</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14; --surface: #13161e; --surface2: #1a1e2a; --border: #2a2f42;
+    --accent: #4f8ef7; --accent2: #22d3ee; --warn: #ffb84f; --danger: #ff5f5f; --success: #4fcf8a;
+    --text: #e8eaf2; --text2: #9aa1b8; --text3: #626a85;
+    --font: 'DM Sans', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 32px; display: flex; align-items: center; gap: 20px; height: 64px; position: sticky; top: 0; z-index: 100; }
+  .logo { display: flex; align-items: center; gap: 12px; font-family: 'Syne', var(--font); font-size: 16px; font-weight: 700; }
+  .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, #22d3ee, #4f8ef7); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .header-right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  main { padding: 28px 32px 80px; max-width: 1500px; margin: 0 auto; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+  .card h2 { font-size: 13px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--text2); margin-bottom: 14px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text2); }
+  input, select, textarea { background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 9px 12px; font-size: 13px; font-family: var(--font); outline: none; }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  td input { padding: 5px 8px; font-size: 12px; width: 100%; }
+  td input.num { text-align: right; font-family: var(--mono); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; font-family: var(--font); text-decoration: none; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-success { background: var(--success); color: #0f1117; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text2); }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .stat { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .stat-label { font-size: 11px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--text2); margin-bottom: 4px; }
+  .stat-value { font-size: 20px; font-weight: 700; font-family: var(--mono); }
+  .table-wrap { border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 10px 10px; font-size: 11px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--text2); border-bottom: 1px solid var(--border); white-space: nowrap; background: var(--surface2); }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr.nao td { opacity: .5; }
+  .mono { font-family: var(--mono); white-space: nowrap; }
+  .num { text-align: right; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-family: var(--mono); font-weight: 600; background: var(--surface2); color: var(--text2); white-space: nowrap; }
+  .pill.ok { background: rgba(79,207,138,.15); color: var(--success); }
+  .pill.off { background: rgba(255,95,95,.15); color: var(--danger); }
+  .av { font-size: 11px; margin-top: 2px; }
+  .av.alto { color: var(--danger); } .av.medio { color: var(--warn); } .av.info { color: var(--accent2); }
+  .muted { color: var(--text2); font-size: 12px; line-height: 1.6; }
+  .msg { padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-top: 12px; display: none; }
+  .msg.show { display: block; }
+  .msg.ok { background: rgba(79,207,138,.12); color: var(--success); }
+  .msg.erro { background: rgba(255,95,95,.12); color: var(--danger); }
+  .msg.info { background: rgba(79,142,247,.12); color: var(--accent); }
+  .link { cursor: pointer; color: var(--accent); font-size: 12px; text-decoration: underline; background: none; border: none; font-family: var(--font); padding: 0; }
+  .link.danger { color: var(--danger); }
+  .toolbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
+  .pos { color: var(--success); } .neg { color: var(--danger); }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { padding: 7px 12px; border-radius: 8px; background: var(--surface2); border: 1px solid var(--border); color: var(--text2); cursor: pointer; font-size: 13px; }
+  .tab.active { border-color: var(--accent); color: var(--text); }
+  textarea.saida { width: 100%; min-height: 160px; font-family: var(--mono); font-size: 12px; margin-top: 10px; }
+  @media (max-width: 700px) { header { padding: 0 16px; } main { padding: 16px; } }
+  /* erro sempre visível, onde quer que a pessoa esteja na página */
+  #erroFixo { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(900px, calc(100% - 32px)); z-index: 9999;
+    background: #3b0d0d; color: #fecaca; border: 1px solid #f87171; border-radius: 12px; padding: 12px 44px 12px 14px; font-size: 13.5px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45); display: none; line-height: 1.5; }
+  #erroFixo b.t { color: #fff; display: block; margin-bottom: 2px; }
+  #erroFixo button { position: absolute; top: 8px; right: 10px; background: none; border: 0; color: #fecaca; font-size: 18px; cursor: pointer; }
+  #erroFixo .q { color: #fca5a5; font-size: 12px; margin-top: 4px; }
+  .modal-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 500; display: none; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow-y: auto; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; width: min(720px, 100%); }
+  .modal h3 { font-family: 'Syne', var(--font); font-size: 16px; margin-bottom: 12px; }
+  .modal .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .modal label { margin-bottom: 10px; }
+  .modal .acoes { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+  .pill.warn { background: rgba(255,184,79,.15); color: var(--warn); }
+  .pill.info { background: rgba(79,142,247,.15); color: var(--accent); }
+  td small { display: block; color: var(--text3); font-size: 11px; }
+  @media (max-width: 700px) { .modal .g2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div id="erroFixo" role="alert"><button onclick="this.parentElement.style.display='none'" title="Fechar">✕</button><b class="t">⚠️ Erro</b><div id="erroTxt"></div><div class="q" id="erroQuando"></div></div>
+
+<header>
+  <div class="logo"><div class="logo-icon">💰</div>Contas a receber e notas emitidas</div>
+  <span style="color:var(--text3);font-size:12px;font-family:var(--mono)">// BPO Financeiro · Portal JCR</span>
+  <div class="header-right">
+    <a class="btn btn-outline" href="../contas-pagar/">Contas a pagar</a>
+    <a class="btn btn-outline" href="../index.html#/bpo">‹ BPO Financeiro</a>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <h2>1 · Cliente e período</h2>
+    <div class="row">
+      <label>Chave do robô
+        <input type="password" id="roboKey" placeholder="a mesma da Conciliação" onchange="store.set('robo_key', this.value)">
+      </label>
+      <button class="btn btn-outline" onclick="verificar()">Verificar</button>
+      <label>Cliente
+        <select id="cliente" onchange="trocarCliente()"><option value="principal">Cliente principal</option></select>
+      </label>
+      <span id="statusCA" class="pill off">não verificado</span>
+      <label>Notas emitidas de
+        <input type="date" id="de">
+      </label>
+      <label>até
+        <input type="date" id="ate">
+      </label>
+      <button class="btn btn-primary" id="btnBuscar" onclick="buscarCA()">⟳ Buscar contas a receber no Conta Azul</button>
+    </div>
+    <p class="muted" style="margin-top:10px">
+      O Conta Azul traz as contas a receber (em aberto e já recebidas) com vencimento do início do período até 120 dias depois do fim — para achar a conta de cada nota.
+      Tudo fica salvo neste navegador, por cliente.
+    </p>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>2 · Notas emitidas</h2>
+    <div class="row">
+      <label class="btn btn-outline" style="flex-direction:row;cursor:pointer">🧾 Importar XML das notas (.xml ou .zip)
+        <input type="file" id="fXml" accept=".xml,.zip" multiple style="display:none" onchange="importarXML(this)">
+      </label>
+      <label class="btn btn-outline" style="flex-direction:row;cursor:pointer">📄 Importar relatório da prefeitura / Emissor Nacional (.xlsx, .csv)
+        <input type="file" id="fPlan" accept=".xlsx,.xls,.csv,.ods" style="display:none" onchange="importarPlanilhaNotas(this)">
+      </label>
+      <button class="btn btn-outline" onclick="novaNota()">＋ Nota à mão</button>
+      <button class="link danger" onclick="limparNotas()">apagar as notas importadas</button>
+    </div>
+    <div class="muted" id="notasInfo" style="margin-top:10px"></div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="card">
+    <h2>3 · Conciliação: notas × Conta Azul</h2>
+    <div class="tabs" id="tabs"></div>
+    <div class="toolbar">
+      <label>🔎 Buscar <input id="busca" placeholder="cliente, nº da nota, descrição" oninput="render()"></label>
+      <button class="btn btn-success" id="btnCriarLote" onclick="abrirCriarLote()" style="display:none">＋ Criar no Conta Azul as faltantes marcadas</button>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th></th><th>Situação</th><th>Cliente (tomador)</th><th>Nota</th><th>Emissão da nota</th><th class="num">Valor da nota</th>
+        <th>Descrição no Conta Azul</th><th>Lançado no Conta Azul</th><th>Vencimento</th><th class="num">Valor no Conta Azul</th><th>Ações</th></tr></thead>
+      <tbody id="linhas"></tbody>
+    </table></div>
+    <p class="muted" style="margin-top:10px">
+      <b>Conciliada</b>: a nota tem a conta a receber (mesmo cliente, valor da nota ou valor líquido, data próxima). <b>Nota sem lançamento</b>: falta lançar no Conta Azul — use “Criar no Conta Azul”.
+      <b>Recebimento sem nota</b>: conta a receber sem nota emitida (pode ser normal — particulares, reembolsos); se for de uma nota, use “Vincular”.
+    </p>
+  </div>
+</main>
+
+<div class="modal-fundo" id="modalFundo" onclick="if(event.target===this)fecharModal()"><div class="modal" id="modal"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="../contas-pagar/contas-pagar-core.js"></script>
+<script src="contas-receber-core.js"></script>
+<script>
+const FN_URL = 'https://qftusjwnlyjokilcjuzb.supabase.co/functions/v1/conta-azul';
+const C = window.ContasPagar, R = window.ContasReceber;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  json(k, padrao) { try { return JSON.parse(localStorage.getItem(k)) ?? padrao; } catch { return padrao; } },
+  setJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const hojeISO = () => C.data(new Date());
+const somar = (iso, n) => C.data(new Date(Date.parse(iso + 'T12:00:00') + n * 864e5));
+const cliente = () => $('cliente').value || 'principal';
+const k = nome => `cr_${cliente()}_${nome}`;
+let notas = [], contas = [], vinculos = {}, aba = 'todas', marcadas = new Set(), resultado = null;
+let contasFin = [], categorias = [];
+
+// ---------- mensagens e erros (faixa fixa + registro para a equipe) ----------
+function msg(tipo, html) { const el = $('msg'); el.className = `msg show ${tipo}`; el.innerHTML = html; if (tipo === 'erro') mostrarErro(html); }
+let ultimaAcao = '';
+function mostrarErro(html, acao) {
+  $('erroTxt').innerHTML = html;
+  $('erroQuando').textContent = `${new Date().toLocaleTimeString('pt-BR')}${(acao || ultimaAcao) ? ' · ação: ' + (acao || ultimaAcao) : ''} · o erro foi registrado para a equipe.`;
+  $('erroFixo').style.display = 'block';
+  reportar(String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), acao || ultimaAcao);
+}
+function reportar(mensagem, acao, detalhe) {
+  try {
+    if (!$('roboKey').value) return;
+    fetch(FN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-action': 'erro-tela', 'x-robo-key': $('roboKey').value, 'x-cliente': cliente() },
+      body: JSON.stringify({ pagina: 'contas-receber', acao: acao || '', mensagem, detalhe: detalhe || '' }) }).catch(() => {});
+  } catch (_) {}
+}
+window.addEventListener('error', ev => mostrarErro('Erro inesperado na página: ' + esc(ev.message || 'desconhecido') + '. Recarregue com Ctrl+F5.', 'página'));
+window.addEventListener('unhandledrejection', ev => mostrarErro('Erro inesperado: ' + esc((ev.reason && ev.reason.message) || String(ev.reason || '')) + '.', 'página'));
+const NOME_ACAO = { 'contas-financeiras': 'carregar bancos', parcelas: 'carregar contas a receber', 'criar-receber': 'criar no Conta Azul', 'editar-receber': 'editar no Conta Azul',
+  categorias: 'carregar categorias', pessoas: 'buscar cliente no Conta Azul', clientes: 'verificar conexão' };
+
+async function api(action, body) {
+  ultimaAcao = NOME_ACAO[action] || action;
+  let r;
+  try {
+    r = await fetch(FN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-action': action, 'x-robo-key': $('roboKey').value, 'x-cliente': cliente() }, body: JSON.stringify(body || {}) });
+  } catch (e) { throw new Error(`Sem resposta do robô do Conta Azul ao ${ultimaAcao} (internet ou servidor fora do ar). Tente de novo em instantes.`); }
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401) throw new Error('Chave do robô inválida: confira a chave e clique em Verificar.');
+  if (!r.ok) throw new Error(`Erro ao ${ultimaAcao}: ${data.erro || 'HTTP ' + r.status}`);
+  return data;
+}
+
+// ---------- conexão ----------
+async function verificar() {
+  store.set('robo_key', $('roboKey').value);
+  try {
+    const lista = await api('clientes');
+    const atual = store.get('robo_cliente') || 'principal';
+    $('cliente').innerHTML = lista.map(c => `<option value="${esc(c.cliente)}" ${c.cliente === atual ? 'selected' : ''}>${esc(c.nome)}${c.conectado ? '' : ' (não conectado)'}</option>`).join('');
+    const c = lista.find(x => x.cliente === cliente());
+    $('statusCA').className = 'pill ' + (c && c.conectado ? 'ok' : 'off');
+    $('statusCA').textContent = c && c.conectado ? 'Conta Azul conectado' : 'não conectado';
+    carregarLocal();
+    if (c && c.conectado) { contasFin = await api('contas-financeiras'); }
+  } catch (e) { $('statusCA').className = 'pill off'; $('statusCA').textContent = 'chave inválida?'; msg('erro', esc(e.message)); }
+}
+function trocarCliente() { store.set('robo_cliente', cliente()); carregarLocal(); verificar(); }
+function carregarLocal() {
+  notas = store.json(k('notas'), []); contas = store.json(k('contas'), []); vinculos = store.json(k('vinculos'), {});
+  render();
+}
+function salvarLocal() { store.setJson(k('notas'), notas); store.setJson(k('contas'), contas); store.setJson(k('vinculos'), vinculos); }
+
+async function buscarCA() {
+  $('btnBuscar').disabled = true;
+  try {
+    const de = $('de').value || somar(hojeISO(), -60), ate = $('ate').value || hojeISO();
+    msg('info', `Buscando contas a receber no Conta Azul (vencimento de ${C.dt(somar(de, -30))} a ${C.dt(somar(ate, 120))})…`);
+    const ps = await api('parcelas', { de: somar(de, -30), ate: somar(ate, 120), tipos: ['receber'], todos: true });
+    contas = ps.map(p => ({ id: p.id, cliente: p.nome || '—', documento: p.documento || '', valor: p.valor, total: p.total || p.valor, vencimento: p.vencimento,
+      competencia: p.competencia || '', descricao: p.descricao || '', criado_em: p.criado_em || '', status: p.status || '', pago: p.pago || 0 }));
+    salvarLocal(); render();
+    msg('ok', `${contas.length} conta(s) a receber do Conta Azul carregadas.`);
+    if (contas.length && !contas.some(c => c.criado_em)) diagnosticarDataLancamento();
+  } catch (e) { msg('erro', esc(e.message)); }
+  finally { $('btnBuscar').disabled = false; }
+}
+// a API não informou a data de lançamento: registra os campos disponíveis para a equipe ajustar
+let diagnosticado = false;
+async function diagnosticarDataLancamento() {
+  if (diagnosticado) return; diagnosticado = true;
+  try {
+    const r = await api('campos-receber', { parcela_id: contas[0].id });
+    reportar('Data de lançamento não veio na lista de contas a receber', 'diagnóstico', JSON.stringify(r).slice(0, 1900));
+  } catch (_) {}
+}
+
+// ---------- importar notas ----------
+function juntar(novas, origem) {
+  const j = R.juntarNotas(notas, novas);
+  notas = j.notas; salvarLocal(); render();
+  const canc = novas.filter(n => n.cancelada).length;
+  $('notasInfo').innerHTML = `${origem}: <b>${novas.length}</b> nota(s) lida(s), <b>${j.novas}</b> nova(s)${canc ? `, ${canc} cancelada(s) (ficam fora da conciliação)` : ''}. Total importado: ${notas.length}.`;
+}
+async function importarXML(input) {
+  const files = [...input.files]; input.value = '';
+  const lidas = []; let semNota = 0;
+  try {
+    for (const f of files) {
+      if (/\.zip$/i.test(f.name)) {
+        const zip = await JSZip.loadAsync(await f.arrayBuffer());
+        for (const nome of Object.keys(zip.files)) if (/\.xml$/i.test(nome)) { const n = R.lerXML(await zip.files[nome].async('string')); n.length ? lidas.push(...n) : semNota++; }
+      } else { const n = R.lerXML(await f.text()); n.length ? lidas.push(...n) : semNota++; }
+    }
+    if (!lidas.length) return msg('erro', 'Nenhuma nota reconhecida nos XML. Se forem notas emitidas, mande um exemplo para a equipe ajustar o leitor.');
+    juntar(lidas, `XML (${files.length} arquivo(s)${semNota ? `, ${semNota} sem nota reconhecida` : ''})`);
+  } catch (e) { msg('erro', 'Não consegui ler os XML: ' + esc(e.message)); }
+}
+function lerCSV(texto) {
+  const linhas = texto.replace(/^﻿/, '').split(/\r?\n/);
+  const conta = c => Math.max(...linhas.map(l => l.split(c).length));
+  const sep = [';', '\t', ','].sort((a, b) => conta(b) - conta(a))[0];
+  return linhas.map(l => { const out = []; let cur = '', q = false;
+    for (let i = 0; i < l.length; i++) { const ch = l[i];
+      if (q) { if (ch === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+      else if (ch === '"') q = true; else if (ch === sep) { out.push(cur); cur = ''; } else cur += ch; }
+    out.push(cur); return out; });
+}
+async function importarPlanilhaNotas(input) {
+  const f = input.files[0]; input.value = ''; if (!f) return;
+  try {
+    let linhas;
+    if (/\.csv$/i.test(f.name)) { const buf = await f.arrayBuffer(); let t = new TextDecoder('utf-8').decode(buf); if (t.includes('�')) t = new TextDecoder('windows-1252').decode(buf); linhas = lerCSV(t); }
+    else { const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true }); linhas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' }); }
+    const r = R.lerPlanilha(linhas);
+    if (!r.notas.length) return msg('erro', 'Nenhuma nota reconhecida na planilha. ' + esc(r.avisos.join(' ')) + ' Mande um exemplo para a equipe ajustar o leitor.');
+    juntar(r.notas, `Planilha “${esc(f.name)}” (colunas: ${Object.values(r.colunas).map(esc).join(' · ')})${r.avisos.length ? ' ⚠️ ' + esc(r.avisos.join(' ')) : ''}`);
+  } catch (e) { msg('erro', 'Não consegui ler a planilha: ' + esc(e.message)); }
+}
+function limparNotas() { if (!confirm('Apagar todas as notas importadas deste cliente (só da ferramenta; nada muda no Conta Azul)?')) return; notas = []; vinculos = {}; salvarLocal(); render(); $('notasInfo').textContent = ''; }
+
+// ---------- tela ----------
+const brl = v => C.brl(v);
+const SIT = { conciliada: ['ok', 'Conciliada'], faltante: ['off', 'Nota sem lançamento'], sem_nota: ['warn', 'Recebimento sem nota'] };
+function render() {
+  resultado = R.conciliar(notas, contas, vinculos);
+  const rs = resultado.resumo;
+  $('stats').innerHTML = [
+    ['Notas emitidas', rs.notas + (rs.canceladas ? ` <small style="font-size:11px;color:var(--text3)">+${rs.canceladas} cancel.</small>` : '')],
+    ['Conciliadas', rs.conciliadas], ['Notas sem lançamento', `${rs.faltantes} <small style="font-size:12px">${brl(rs.valorFaltantes)}</small>`],
+    ['Recebimentos sem nota', `${rs.semNota} <small style="font-size:12px">${brl(rs.valorSemNota)}</small>`], ['Contas no Conta Azul', contas.length],
+  ].map(([l, v]) => `<div class="stat"><div class="stat-label">${l}</div><div class="stat-value">${v}</div></div>`).join('');
+  const qtd = t => resultado.linhas.filter(l => t === 'todas' || l.tipo === t).length;
+  $('tabs').innerHTML = [['todas', 'Todas'], ['faltante', 'Notas sem lançamento'], ['sem_nota', 'Recebimentos sem nota'], ['conciliada', 'Conciliadas']]
+    .map(([t, n]) => `<div class="tab ${aba === t ? 'active' : ''}" onclick="aba='${t}';render()">${n} (${qtd(t)})</div>`).join('');
+  const q = C.norm($('busca').value);
+  const vis = resultado.linhas.filter(l => (aba === 'todas' || l.tipo === aba) &&
+    (!q || C.norm([l.nota && l.nota.tomador, l.nota && l.nota.numero, l.conta && l.conta.cliente, l.conta && l.conta.descricao].join(' ')).includes(q)))
+    .sort((a, b) => String((a.nota && a.nota.emissao) || (a.conta && a.conta.vencimento)).localeCompare(String((b.nota && b.nota.emissao) || (b.conta && b.conta.vencimento))));
+  $('linhas').innerHTML = vis.map(l => {
+    const n = l.nota, c = l.conta, [cls, nome] = SIT[l.tipo], kn = n ? resultado.chave(n) : '';
+    return `<tr>
+      <td>${l.tipo === 'faltante' ? `<input type="checkbox" style="width:auto" ${marcadas.has(kn) ? 'checked' : ''} onchange="marcar('${esc(kn)}', this.checked)">` : ''}</td>
+      <td><span class="pill ${cls}">${nome}</span>${l.manual ? '<small>vínculo manual</small>' : ''}${l.aviso ? `<div class="av medio">${esc(l.aviso)}</div>` : ''}</td>
+      <td>${esc(n ? n.tomador : c.cliente)}${n && n.documento ? `<small>${esc(n.documento)}</small>` : ''}</td>
+      <td class="mono">${n ? esc(n.numero) + `<small>${esc(n.tipo)}</small>` : '—'}</td>
+      <td class="mono">${n ? C.dt(n.emissao) : '—'}</td>
+      <td class="mono num">${n ? brl(n.valor) + (n.liquido && n.liquido !== n.valor ? `<small>líq. ${brl(n.liquido)}</small>` : '') : '—'}</td>
+      <td>${c ? esc(c.descricao || '—') + (l.tipo === 'conciliada' && n ? '' : `<small>${esc(c.cliente)}</small>`) : '—'}</td>
+      <td class="mono">${c ? (c.criado_em ? C.dt(c.criado_em) : '<span title="O Conta Azul não informou a data de lançamento nesta consulta">—</span>') : '—'}</td>
+      <td class="mono">${c ? C.dt(c.vencimento) + `<small>${esc(c.status === 'RECEBIDO' ? 'recebido' : c.status === 'ATRASADO' ? 'atrasado' : c.status === 'RECEBIDO_PARCIAL' ? 'recebido parcial' : 'em aberto')}</small>` : '—'}</td>
+      <td class="mono num">${c ? brl(c.total || c.valor) : '—'}</td>
+      <td style="white-space:nowrap">
+        ${l.tipo === 'faltante' ? `<button class="link" onclick="abrirCriar('${esc(kn)}')">Criar no Conta Azul</button> · <button class="link" onclick="abrirVincular('${esc(kn)}')">Vincular</button> · ` : ''}
+        ${n ? `<button class="link" onclick="editarNota('${esc(kn)}')">Editar nota</button>` : ''}
+        ${c ? `${n ? ' · ' : ''}<button class="link" onclick="abrirEditarConta('${esc(c.id)}')">Editar no Conta Azul</button>` : ''}
+        ${l.manual ? ` · <button class="link danger" onclick="desvincular('${esc(kn)}')">desvincular</button>` : ''}
+      </td></tr>`;
+  }).join('') || `<tr><td colspan="11" class="muted" style="padding:16px">${notas.length || contas.length ? 'Nada nesta aba.' : 'Importe as notas emitidas e busque as contas a receber no Conta Azul.'}</td></tr>`;
+  $('btnCriarLote').style.display = [...marcadas].some(kn => resultado.linhas.some(l => l.tipo === 'faltante' && resultado.chave(l.nota) === kn)) ? '' : 'none';
+}
+function marcar(kn, on) { on ? marcadas.add(kn) : marcadas.delete(kn); render(); }
+const notaPorChave = kn => notas.find(n => resultado.chave(n) === kn);
+
+// ---------- modais ----------
+function abrirModal(html) { $('modal').innerHTML = html; $('modalFundo').style.display = 'flex'; }
+function fecharModal() { $('modalFundo').style.display = 'none'; }
+const opts = (lista, sel, vazio) => (vazio ? `<option value="">${vazio}</option>` : '') + lista.map(([v, t]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(t)}</option>`).join('');
+async function prepararCadastros() {
+  if (!contasFin.length) contasFin = await api('contas-financeiras');
+  if (!categorias.length) categorias = await api('categorias', { tipo: 'RECEITA' });
+}
+function camposPadrao() {
+  return `<div class="g2">
+    <label>Categoria (receita)<select id="mCat">${opts(categorias.map(c => [c.id, c.nome]), store.get(k('cat')), '— escolha —')}</select></label>
+    <label>Conta financeira<select id="mConta">${opts(contasFin.map(c => [c.id, c.nome]), store.get(k('conta')), '— escolha —')}</select></label>
+  </div>`;
+}
+
+// criar uma faltante
+async function abrirCriar(kn) {
+  const n = notaPorChave(kn); if (!n) return;
+  try { await prepararCadastros(); } catch (e) { return msg('erro', esc(e.message)); }
+  const s = R.sugestao(n, +(store.get(k('prazo')) || 30));
+  abrirModal(`<h3>Criar no Conta Azul — ${esc(n.tipo)} ${esc(n.numero)}</h3>
+    <label>Cliente no Conta Azul
+      <div style="display:flex;gap:8px"><input id="mBusca" value="${esc(n.documento || n.tomador)}" style="flex:1"><button class="btn btn-outline" onclick="buscarPessoas()">Buscar</button></div>
+      <select id="mCli"><option value="">— busque o cliente —</option></select>
+      <span class="muted">Se não aparecer, cadastre o cliente no Conta Azul e busque de novo.</span></label>
+    ${camposPadrao()}
+    <label>Descrição<input id="mDesc" value="${esc(s.descricao)}"></label>
+    <div class="g2">
+      <label>Valor a receber<input id="mValor" class="num" value="${String(s.valor).replace('.', ',')}"></label>
+      <label>Competência (emissão)<input type="date" id="mComp" value="${esc(s.competencia)}"></label>
+      <label>Vencimento<input type="date" id="mVenc" value="${esc(s.vencimento)}"></label>
+      <label>Observação<input id="mObs" value="${esc(s.observacao)}"></label>
+    </div>
+    ${n.liquido && n.liquido !== n.valor ? `<p class="muted">Valor da nota ${brl(n.valor)}; líquido (após retenções) ${brl(n.liquido)} — sugerido o líquido.</p>` : ''}
+    <div class="acoes"><button class="btn btn-outline" onclick="fecharModal()">Cancelar</button><button class="btn btn-success" id="mOk" onclick="criarUma('${esc(kn)}')">Criar no Conta Azul</button></div>`);
+  buscarPessoas();
+}
+async function buscarPessoas() {
+  const termo = $('mBusca').value.trim();
+  try {
+    let r = await api('pessoas', { perfil: 'Cliente', busca: termo.replace(/\D/g, '').length >= 11 ? termo.replace(/\D/g, '') : termo });
+    if (!r.length && /\d{11,}/.test(termo.replace(/\D/g, ''))) { const n = notas.find(x => x.documento === termo.replace(/\D/g, '')); if (n) r = await api('pessoas', { perfil: 'Cliente', busca: n.tomador }); }
+    $('mCli').innerHTML = r.length ? r.map(p => `<option value="${esc(p.id)}">${esc(p.nome)}${p.documento ? ' · ' + esc(p.documento) : ''}</option>`).join('') : '<option value="">— nenhum cliente encontrado —</option>';
+  } catch (e) { msg('erro', esc(e.message)); }
+}
+async function criarUma(kn) {
+  const n = notaPorChave(kn);
+  const conta = { ref: `${n.tipo}:${n.documento || C.norm(n.tomador)}:${n.numero}`, id_cliente: $('mCli').value, id_categoria: $('mCat').value, conta_financeira: $('mConta').value,
+    descricao: $('mDesc').value.trim(), valor: C.valor($('mValor').value), competencia: $('mComp').value, vencimento: $('mVenc').value, observacao: $('mObs').value.trim() };
+  if (!conta.id_cliente || !conta.id_categoria || !conta.conta_financeira) return alert('Escolha o cliente, a categoria e a conta financeira.');
+  store.set(k('cat'), conta.id_categoria); store.set(k('conta'), conta.conta_financeira);
+  $('mOk').disabled = true;
+  try {
+    const [r] = await api('criar-receber', { contas: [conta] });
+    if (r.status === 'erro') throw new Error(r.erro);
+    fecharModal(); msg('ok', r.status === 'ignorado' ? esc(r.erro) : `Conta a receber criada no Conta Azul para a nota ${esc(n.numero)}. Atualizando a lista…`);
+    await buscarCA();
+  } catch (e) { msg('erro', esc(e.message)); if ($('mOk')) $('mOk').disabled = false; }
+}
+
+// criar várias faltantes marcadas (cliente achado pelo CNPJ/CPF ou nome)
+async function abrirCriarLote() {
+  try { await prepararCadastros(); } catch (e) { return msg('erro', esc(e.message)); }
+  const lista = [...marcadas].map(notaPorChave).filter(Boolean);
+  abrirModal(`<h3>Criar no Conta Azul ${lista.length} nota(s) sem lançamento</h3>
+    <p class="muted" style="margin-bottom:10px">Cada nota vira uma conta a receber em aberto: cliente achado no Conta Azul pelo CNPJ/CPF ou nome do tomador, valor líquido, competência = emissão, descrição “NFS-e nº - cliente”.</p>
+    ${camposPadrao()}
+    <label>Vencimento: dias depois da emissão<input id="mPrazo" type="number" value="${esc(store.get(k('prazo')) || 30)}" style="width:120px"></label>
+    <div class="muted">${lista.map(n => `• ${esc(n.numero)} · ${esc(n.tomador)} · ${brl(n.liquido || n.valor)}`).join('<br>')}</div>
+    <div id="mRes" class="muted" style="margin-top:8px"></div>
+    <div class="acoes"><button class="btn btn-outline" onclick="fecharModal()">Fechar</button><button class="btn btn-success" id="mOk" onclick="criarLote()">Criar ${lista.length} no Conta Azul</button></div>`);
+}
+async function criarLote() {
+  const cat = $('mCat').value, conta = $('mConta').value, prazo = +$('mPrazo').value || 30;
+  if (!cat || !conta) return alert('Escolha a categoria e a conta financeira.');
+  store.set(k('cat'), cat); store.set(k('conta'), conta); store.set(k('prazo'), prazo);
+  $('mOk').disabled = true;
+  const lista = [...marcadas].map(notaPorChave).filter(Boolean), log = [];
+  const prontas = [];
+  for (const n of lista) {
+    try {
+      let ps = n.documento ? await api('pessoas', { perfil: 'Cliente', busca: n.documento }) : [];
+      let p = ps.find(x => String(x.documento || '').replace(/\D/g, '') === n.documento);
+      if (!p) { ps = await api('pessoas', { perfil: 'Cliente', busca: n.tomador.slice(0, 40) }); p = ps.find(x => C.mesmoCredor(x.nome, n.tomador)); }
+      if (!p) { log.push(`⚠️ ${esc(n.numero)} · ${esc(n.tomador)}: cliente não encontrado no Conta Azul (cadastre e tente de novo)`); continue; }
+      const s = R.sugestao(n, prazo);
+      prontas.push({ ref: `${n.tipo}:${n.documento || C.norm(n.tomador)}:${n.numero}`, id_cliente: p.id, id_categoria: cat, conta_financeira: conta, ...s });
+    } catch (e) { log.push(`⚠️ ${esc(n.numero)}: ${esc(e.message)}`); }
+    $('mRes').innerHTML = `Preparando… ${prontas.length + log.length}/${lista.length}<br>` + log.join('<br>');
+  }
+  let ok = 0;
+  for (let i = 0; i < prontas.length; i += 10) {
+    try {
+      const res = await api('criar-receber', { contas: prontas.slice(i, i + 10) });
+      for (const r of res) r.status === 'ok' ? ok++ : log.push(`⚠️ ${esc(r.ref.split(':').pop())}: ${esc(r.erro || r.status)}`);
+    } catch (e) { log.push('⚠️ ' + esc(e.message)); }
+  }
+  $('mRes').innerHTML = `<b>${ok} criada(s) no Conta Azul.</b><br>` + log.join('<br>');
+  if (log.length) mostrarErro(`${log.length} nota(s) não foram criadas no Conta Azul — veja a lista na janela.`, 'criar no Conta Azul');
+  marcadas = new Set(); if (ok) await buscarCA();
+}
+
+// vincular uma nota a um recebimento sem nota (à mão)
+function abrirVincular(kn) {
+  const n = notaPorChave(kn);
+  const livres = resultado.linhas.filter(l => l.tipo === 'sem_nota').map(l => l.conta)
+    .sort((a, b) => (C.mesmoCredor(b.cliente, n.tomador) - C.mesmoCredor(a.cliente, n.tomador)) || Math.abs(C.valor(a.total) - n.valor) - Math.abs(C.valor(b.total) - n.valor));
+  abrirModal(`<h3>Vincular a nota ${esc(n.numero)} (${esc(n.tomador)}, ${brl(n.valor)}) a uma conta do Conta Azul</h3>
+    <label>Recebimentos sem nota<select id="mVinc">${opts(livres.map(c => [c.id, `${c.cliente} · ${C.dt(c.vencimento)} · ${brl(c.total || c.valor)} · ${c.descricao}`]), '', '— escolha —')}</select></label>
+    <div class="acoes"><button class="btn btn-outline" onclick="fecharModal()">Cancelar</button><button class="btn btn-primary" onclick="vincular('${esc(kn)}')">Vincular</button></div>`);
+}
+function vincular(kn) { const id = $('mVinc').value; if (!id) return; vinculos[kn] = id; salvarLocal(); fecharModal(); render(); }
+function desvincular(kn) { delete vinculos[kn]; salvarLocal(); render(); }
+
+// editar a nota importada (só na ferramenta)
+function editarNota(kn) {
+  const n = notaPorChave(kn);
+  abrirModal(`<h3>Editar nota ${esc(n.numero)} (na ferramenta)</h3>
+    <div class="g2">
+      <label>Tomador<input id="nTom" value="${esc(n.tomador)}"></label><label>CNPJ/CPF<input id="nDoc" value="${esc(n.documento)}"></label>
+      <label>Nº da nota<input id="nNum" value="${esc(n.numero)}"></label><label>Emissão<input type="date" id="nEm" value="${esc(n.emissao)}"></label>
+      <label>Valor da nota<input id="nVal" value="${String(n.valor).replace('.', ',')}"></label><label>Valor líquido<input id="nLiq" value="${String(n.liquido || n.valor).replace('.', ',')}"></label>
+    </div>
+    <label>Descrição do serviço<input id="nDesc" value="${esc(n.descricao)}"></label>
+    <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="nCanc" style="width:auto" ${n.cancelada ? 'checked' : ''}> Nota cancelada (fica fora da conciliação)</label>
+    <div class="acoes"><button class="link danger" onclick="apagarNota('${esc(kn)}')">apagar esta nota</button><button class="btn btn-outline" onclick="fecharModal()">Cancelar</button><button class="btn btn-primary" onclick="salvarNota('${esc(kn)}')">Salvar</button></div>`);
+}
+function salvarNota(kn) {
+  const n = notaPorChave(kn);
+  Object.assign(n, { tomador: $('nTom').value.trim(), documento: $('nDoc').value.replace(/\D/g, ''), numero: $('nNum').value.trim(), emissao: $('nEm').value,
+    valor: C.valor($('nVal').value), liquido: C.valor($('nLiq').value), descricao: $('nDesc').value.trim(), cancelada: $('nCanc').checked });
+  salvarLocal(); fecharModal(); render();
+}
+function apagarNota(kn) { if (!confirm('Apagar esta nota da ferramenta?')) return; notas = notas.filter(n => resultado.chave(n) !== kn); delete vinculos[kn]; salvarLocal(); fecharModal(); render(); }
+function novaNota() {
+  notas.push({ tipo: 'manual', numero: 'nova', emissao: hojeISO(), tomador: '', documento: '', valor: 0, liquido: 0, descricao: '', cancelada: false, chave: '' });
+  salvarLocal(); render(); editarNota(resultado.chave(notas[notas.length - 1]));
+}
+
+// editar a conta a receber no Conta Azul (descrição, vencimento, observação)
+function abrirEditarConta(id) {
+  const c = contas.find(x => x.id === id);
+  abrirModal(`<h3>Editar no Conta Azul — ${esc(c.cliente)} · ${brl(c.total || c.valor)}</h3>
+    <label>Descrição<input id="eDesc" value="${esc(c.descricao)}"></label>
+    <div class="g2"><label>Vencimento<input type="date" id="eVenc" value="${esc(c.vencimento)}"></label><label>Observação<input id="eObs" placeholder="(mantém a atual se vazio)"></label></div>
+    <p class="muted">Valor, cliente e categoria se alteram no próprio Conta Azul.</p>
+    <div class="acoes"><button class="btn btn-outline" onclick="fecharModal()">Cancelar</button><button class="btn btn-primary" id="eOk" onclick="salvarConta('${esc(id)}')">Salvar no Conta Azul</button></div>`);
+}
+async function salvarConta(id) {
+  const c = contas.find(x => x.id === id);
+  const body = { parcela_id: id };
+  if ($('eDesc').value.trim() !== c.descricao) body.descricao = $('eDesc').value.trim();
+  if ($('eVenc').value && $('eVenc').value !== c.vencimento) body.vencimento = $('eVenc').value;
+  if ($('eObs').value.trim()) body.observacao = $('eObs').value.trim();
+  if (Object.keys(body).length === 1) return fecharModal();
+  $('eOk').disabled = true;
+  try {
+    const r = await api('editar-receber', body);
+    c.descricao = r.descricao || c.descricao; c.vencimento = r.vencimento || c.vencimento;
+    salvarLocal(); fecharModal(); render();
+    r.status === 'ok' ? msg('ok', 'Alterado no Conta Azul.') : msg('erro', `O Conta Azul não gravou: ${esc(r.nao_gravou.join(', '))}. Altere esse campo direto no Conta Azul.`);
+  } catch (e) { msg('erro', esc(e.message)); if ($('eOk')) $('eOk').disabled = false; }
+}
+
+// ---------- início ----------
+$('roboKey').value = store.get('robo_key') || '';
+$('de').value = C.data(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1));
+$('ate').value = hojeISO();
+carregarLocal();
+if ($('roboKey').value) verificar();
+</script>
+</body>
+</html>

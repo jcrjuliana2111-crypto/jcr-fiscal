@@ -244,10 +244,12 @@ async function verificar() {
 }
 function trocarCliente() { store.set('robo_cliente', cliente()); carregarLocal(); verificar(); }
 function carregarLocal() {
+  versao++;
   notas = store.json(k('notas'), []); contas = store.json(k('contas'), []); vinculos = store.json(k('vinculos'), {});
   render();
 }
-function salvarLocal() { store.setJson(k('notas'), notas); store.setJson(k('contas'), contas); store.setJson(k('vinculos'), vinculos); }
+let versao = 0, versaoCalc = -1;   // a conciliação só é refeita quando os dados mudam (filtros/busca reaproveitam)
+function salvarLocal() { versao++; store.setJson(k('notas'), notas); store.setJson(k('contas'), contas); store.setJson(k('vinculos'), vinculos); }
 
 async function buscarCA() {
   $('btnBuscar').disabled = true;
@@ -377,7 +379,7 @@ const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
 const SIT = { conciliada: ['ok', 'Conciliada'], faltante: ['off', 'Nota sem lançamento'], sem_nota: ['warn', 'Recebimento sem nota'],
   sugestao: ['warn', 'Sugestão'], provisao: ['warn', 'Provisão → nota'], cancelada: ['off', 'Cancelada lançada'] };
 function render() {
-  resultado = R.conciliar(notas, contas, vinculos);
+  if (!resultado || versaoCalc !== versao) { resultado = R.conciliar(notas, contas, vinculos); versaoCalc = versao; }
   const rs = resultado.resumo;
   $('stats').innerHTML = [
     ['Notas emitidas', rs.notas + (rs.canceladas ? ` <small style="font-size:11px;color:var(--text3)">+${rs.canceladas} cancel.</small>` : '')],

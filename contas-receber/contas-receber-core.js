@@ -129,17 +129,25 @@
     const usadas = new Set(), linhas = [];
     const validas = (notas || []).filter(n => !n.cancelada);
     const chave = n => `${n.documento || norm(n.tomador)}|${n.numero}`;
-    const mesmoDoc = (n, c) => !!(n.documento && c.documento && soDig(c.documento) === n.documento);
-    const mesmoCliente = (n, c) => mesmoDoc(n, c) || mesmoCredor(c.cliente, n.tomador);
-    const temNumero = (n, c) => n.numero && new RegExp(`(^|\\D)0*${n.numero}(\\D|$)`).test(String(c.descricao || ''));
+    // caches: a comparação de nomes é cara e se repete (mesmo cliente × mesmo tomador em muitas contas)
     const semZero = s => soDig(s).replace(/^0+/, '');
-    const mesmaRef = (n, c) => !!semZero(c.referencia) && semZero(c.referencia) === semZero(n.numero);
-    const valorOk = (n, c) => { const v = r2(c.total || c.valor); return v === n.valor || v === n.liquido; };
+    const docC = new Map(contas.map(c => [c.id, soDig(c.documento)])), refC = new Map(contas.map(c => [c.id, semZero(c.referencia)]));
+    const vC = new Map(contas.map(c => [c.id, r2(c.total || c.valor)]));
+    const nomes = new Map(), reNum = new Map();
+    const mesmoDoc = (n, c) => !!(n.documento && docC.get(c.id) && docC.get(c.id) === n.documento);
+    const mesmoNome = (a, b) => { const k = `${a}\u0000${b}`; let r = nomes.get(k); if (r === undefined) { r = !!mesmoCredor(a, b); nomes.set(k, r); } return r; };
+    const mesmoCliente = (n, c) => mesmoDoc(n, c) || mesmoNome(c.cliente, n.tomador);
+    const temNumero = (n, c) => { if (!n.numero) return false; let re = reNum.get(n.numero); if (!re) { re = new RegExp(`(^|\\D)0*${n.numero}(\\D|$)`); reNum.set(n.numero, re); } return re.test(String(c.descricao || '')); };
+    const mesmaRef = (n, c) => !!refC.get(c.id) && refC.get(c.id) === semZero(n.numero);
+    const valorOk = (n, c) => { const v = vC.get(c.id); return v === n.valor || v === n.liquido; };
+    const diaN = new Map(), dia = d => { let v = diaN.get(d); if (v === undefined) { v = Math.round(Date.parse(d + 'T12:00:00') / 864e5); diaN.set(d, v); } return v; };
+    const dd = (a, b) => dia(b) - dia(a);                                   // = dias(a, b), com cache
     const perto = (n, c, ant = 15, dep = JANELA) => {
       if (n.emissao && c.competencia && n.emissao.slice(0, 7) === c.competencia.slice(0, 7)) return true;
-      return !!(n.emissao && c.vencimento && dias(n.emissao, c.vencimento) >= -ant && dias(n.emissao, c.vencimento) <= dep);
+      if (!n.emissao || !c.vencimento) return false;
+      const d = dd(n.emissao, c.vencimento); return d >= -ant && d <= dep;
     };
-    const distancia = (n, c) => { const d = c.competencia || c.vencimento; return n.emissao && d ? Math.abs(dias(n.emissao, d)) : 99; };
+    const distancia = (n, c) => { const d = c.competencia || c.vencimento; return n.emissao && d ? Math.abs(dd(n.emissao, d)) : 99; };
     const conc = (n, c, extra) => { usadas.add(c.id); linhas.push({ tipo: 'conciliada', nota: n, conta: c, ...conferirValor(n, c), ...extra }); };
     const melhor = (n, nota) => { let m = null, mp = -Infinity; for (const c of contas) { if (usadas.has(c.id)) continue; const p = nota(c); if (p != null && p > mp) { mp = p; m = c; } } return m; };
 
@@ -152,8 +160,10 @@
     let resto = [...porChave.values()].sort((a, b) => String(a.emissao).localeCompare(String(b.emissao)));
     const tirar = n => { resto = resto.filter(x => x !== n); };
     // 2. código de referência = nº da nota (vale mesmo sem cliente na conta)
+    const porRef = new Map(); for (const c of contas) { const r = refC.get(c.id); if (r) (porRef.get(r) || porRef.set(r, []).get(r)).push(c); }
+    const melhorEm = (lista, nota) => { let m = null, mp = -Infinity; for (const c of lista || []) { if (usadas.has(c.id)) continue; const p = nota(c); if (p != null && p > mp) { mp = p; m = c; } } return m; };
     for (const n of [...resto]) {
-      const c = melhor(n, c => (mesmaRef(n, c) ? (mesmoCliente(n, c) ? 20 : 0) + (valorOk(n, c) ? 10 : 0) : null));
+      const c = melhorEm(porRef.get(semZero(n.numero)), c => (mesmoCliente(n, c) ? 20 : 0) + (valorOk(n, c) ? 10 : 0));
       if (c) { conc(n, c, { pelaRef: true }); tirar(n); }
     }
     // notas canceladas que estão lançadas no Conta Azul (pelo código de referência ou nº na descrição do mesmo cliente)
@@ -161,26 +171,27 @@
       const c = melhor(n, c => (mesmaRef(n, c) ? 2 : mesmoCliente(n, c) && temNumero(n, c) ? 1 : null));
       if (c) { usadas.add(c.id); linhas.push({ tipo: 'cancelada', nota: n, conta: c, aviso: `a nota ${n.numero} foi CANCELADA, mas está lançada no Conta Azul — exclua ou ajuste o lançamento` }); }
     }
-    const livre = c => !usadas.has(c.id) && !semZero(c.referencia);    // sem código de referência de outra nota
+    const provTxt = new Map(contas.map(c => [c.id, ehProvisaoTexto(c)]));
+    const livre = c => !usadas.has(c.id) && !refC.get(c.id);    // sem código de referência de outra nota
     // 3. automático: mesmo cliente (CNPJ ou nome) + valor + data perto (ou nº da nota na descrição)
     for (const n of [...resto]) {
-      const c = melhor(n, c => (livre(c) && mesmoCliente(n, c) && valorOk(n, c) && (perto(n, c) || temNumero(n, c)) ? (temNumero(n, c) ? 200 : 100) + (mesmoDoc(n, c) ? 20 : 0) - Math.min(distancia(n, c), 99) : null));
+      const c = melhor(n, c => (livre(c) && valorOk(n, c) && (perto(n, c) || temNumero(n, c)) && mesmoCliente(n, c) ? (temNumero(n, c) ? 200 : 100) + (mesmoDoc(n, c) ? 20 : 0) - Math.min(distancia(n, c), 99) : null));
       if (c) { conc(n, c, { pelo: mesmoDoc(n, c) ? 'CNPJ' : 'nome' }); tirar(n); }
     }
     // 4. nº da nota na descrição com valor diferente
     for (const n of [...resto]) {
-      const c = melhor(n, c => (livre(c) && mesmoCliente(n, c) && temNumero(n, c) ? 1 : null));
+      const c = melhor(n, c => (livre(c) && temNumero(n, c) && mesmoCliente(n, c) ? 1 : null));
       if (c) { conc(n, c, { pelo: 'número na descrição' }); tirar(n); }
     }
     // 5. sugestões (confirmar à mão): mesmo CNPJ/cliente e mesmo valor, mas data longe
     for (const n of [...resto]) {
-      const c = melhor(n, c => (livre(c) && mesmoCliente(n, c) && valorOk(n, c) ? (mesmoDoc(n, c) ? 1000 : 0) - distancia(n, c) : null));
+      const c = melhor(n, c => (livre(c) && valorOk(n, c) && mesmoCliente(n, c) ? (mesmoDoc(n, c) ? 1000 : 0) - distancia(n, c) : null));
       if (c) { usadas.add(c.id); tirar(n); linhas.push({ tipo: 'sugestao', nota: n, conta: c, pelo: mesmoDoc(n, c) ? 'CNPJ' : 'nome', ...conferirValor(n, c),
         aviso: `sugestão pelo ${mesmoDoc(n, c) ? 'CNPJ' : 'nome do cliente'} e valor (datas distantes) — confira e aceite` }); }
     }
     // 6. provisão: conta do mesmo cliente, sem código de referência, perto da emissão (ou com "provisão" na descrição) e valor diferente
     for (const n of [...resto]) {
-      const c = melhor(n, c => (livre(c) && mesmoCliente(n, c) && (perto(n, c, 45, 75) || (ehProvisaoTexto(c) && perto(n, c, 90, 150))) ? (ehProvisaoTexto(c) ? 500 : 0) + (mesmoDoc(n, c) ? 50 : 0) - distancia(n, c) : null));
+      const c = melhor(n, c => (livre(c) && (perto(n, c, 45, 75) || (provTxt.get(c.id) && perto(n, c, 90, 150))) && mesmoCliente(n, c) ? (provTxt.get(c.id) ? 500 : 0) + (mesmoDoc(n, c) ? 50 : 0) - distancia(n, c) : null));
       if (c) { usadas.add(c.id); tirar(n); const liq = n.liquido || n.valor;
         linhas.push({ tipo: 'provisao', nota: n, conta: c, pelo: mesmoDoc(n, c) ? 'CNPJ' : 'nome', diferenca: r2(r2(c.total || c.valor) - liq),
           aviso: `provisão do Conta Azul (${r2(c.total || c.valor).toFixed(2)}) para esta nota: atualizar para o líquido ${liq.toFixed(2)} e pôr o nº ${n.numero} no código de referência — não criar outro lançamento` }); }

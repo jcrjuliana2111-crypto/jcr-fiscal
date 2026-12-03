@@ -433,10 +433,13 @@ async function camposReceber(cliente: string, id: string) {
   const simples = (o: any, pre = '') => Object.entries(o ?? {}).filter(([, v]) => v == null || typeof v !== 'object').map(([k, v]) => `${pre}${k}=${String(v ?? '—').slice(0, 40)}`);
   return { chaves: Object.keys(p ?? {}), campos: [...simples(p), ...simples(p?.evento, 'evento.')], referencia: refDe(p) };
 }
-// "Código de referência" de várias contas (quando a lista não traz): lê a parcela de cada uma
+// quantos anexos o lançamento tem (na parcela, no evento e nas baixas)
+const qtdAnexos = (p: any) => [p?.anexos, p?.evento?.anexos, ...((p?.baixas ?? []) as any[]).map((b) => b?.anexos)]
+  .reduce((t: number, l: unknown) => t + (Array.isArray(l) ? l.length : 0), 0) + (Number(p?.quantidade_anexos ?? p?.qtd_anexos ?? 0) || 0);
+// "Código de referência" e anexos de várias contas (a lista não traz): lê a parcela de cada uma
 async function referencias(cliente: string, ids: string[]) {
   return emParalelo(ids.slice(0, 60), 8, async (id) => {
-    try { const p = await ca(cliente, `/v1/financeiro/eventos-financeiros/parcelas/${id}`); return { id, referencia: String(refDe(p) ?? '') }; }
+    try { const p = await ca(cliente, `/v1/financeiro/eventos-financeiros/parcelas/${id}`); return { id, referencia: String(refDe(p) ?? ''), anexos: qtdAnexos(p) }; }
     catch (e) { return { id, referencia: '', erro: String((e as Error).message).slice(0, 160) }; }
   });
 }

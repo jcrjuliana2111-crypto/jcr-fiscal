@@ -156,6 +156,7 @@
       <label>Emissão da nota <select id="pEm" onchange="aplicarPeriodo('Em')"></select></label>
       <label class="perso" id="cEm" style="display:none">de <input type="date" id="fEmDe" onchange="render()"></label>
       <label class="perso" id="cEm2" style="display:none">até <input type="date" id="fEmAte" onchange="render()"></label>
+      <label>Anexo no Conta Azul <select id="fAnexo" onchange="render()"><option value="">Todos</option><option value="sem">Sem anexo</option><option value="com">Com anexo</option><option value="nv">Não verificado</option></select></label>
       <label>Valor mín. <input id="fMin" style="width:100px" placeholder="0,00" oninput="render()"></label>
       <label>Valor máx. <input id="fMax" style="width:100px" placeholder="0,00" oninput="render()"></label>
       <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="fSemCliente" style="width:auto" onchange="render()"> Só sem cliente no Conta Azul</label>
@@ -275,7 +276,7 @@ async function buscarCA() {
     }
     // mantém o que já foi lido antes (código de referência, CNPJ): não lê de novo
     const antes = new Map(contas.map(c => [c.id, c]));
-    contas = ps.map(p => ({ ...(antes.has(p.id) ? { referencia: antes.get(p.id).referencia || '', refLida: antes.get(p.id).refLida, documento: antes.get(p.id).documento || '' } : {}), id: p.id, cliente: p.nome || '—', documento: p.documento || (antes.get(p.id) || {}).documento || '', id_cliente: p.id_cliente || '', valor: p.valor, total: p.total || p.valor, vencimento: p.vencimento,
+    contas = ps.map(p => ({ ...(antes.has(p.id) ? { referencia: antes.get(p.id).referencia || '', refLida: antes.get(p.id).refLida, anexos: antes.get(p.id).anexos, documento: antes.get(p.id).documento || '' } : {}), id: p.id, cliente: p.nome || '—', documento: p.documento || (antes.get(p.id) || {}).documento || '', id_cliente: p.id_cliente || '', valor: p.valor, total: p.total || p.valor, vencimento: p.vencimento,
       competencia: p.competencia || '', descricao: p.descricao || '', criado_em: p.criado_em || '', status: p.status || '', pago: p.pago || 0, referencia: p.referencia || (antes.get(p.id) || {}).referencia || '', refLida: (antes.get(p.id) || {}).refLida }));
     for (const c of contas) if (/object/i.test(c.referencia || '')) { c.referencia = ''; c.refLida = false; }
     salvarLocal(); render();
@@ -325,7 +326,7 @@ async function lerReferencias() {
     try {
       for (const r of await api('referencias', { ids: alvo.slice(i, i + 60).map(c => c.id) })) {
         const c = contas.find(x => x.id === r.id); lidas++;
-        if (c && !r.erro) c.refLida = true;
+        if (c && !r.erro) { c.refLida = true; if (r.anexos != null) c.anexos = r.anexos; }
         if (c && r.referencia) { c.referencia = r.referencia; achadas++; }
       }
       salvarLocal();                                   // guarda a cada lote: se fechar a página, não lê de novo
@@ -463,7 +464,7 @@ function render() {
   // cards e contagens das abas seguem os filtros (busca, situação, vencimento, emissão, valor…)
   const q = C.norm($('busca').value);
   const passaBusca = l => !q || C.norm([l.nota && l.nota.tomador, l.nota && l.nota.numero, l.conta && l.conta.cliente, l.conta && l.conta.descricao, l.conta && l.conta.referencia].join(' ')).includes(q);
-  const filtrando = !!(q || ['fStatus', 'fVencDe', 'fVencAte', 'fEmDe', 'fEmAte', 'fMin', 'fMax'].some(id => $(id).value) || $('fSemCliente').checked || $('fZero').checked);
+  const filtrando = !!(q || ['fStatus', 'fVencDe', 'fVencAte', 'fEmDe', 'fEmAte', 'fMin', 'fMax', 'fAnexo'].some(id => $(id).value) || $('fSemCliente').checked || $('fZero').checked);
   const filt = filtrando ? resultado.linhas.filter(l => passaFiltros(l) && passaBusca(l)) : resultado.linhas;
   const rs = filtrando ? resumoFiltrado(filt) : resultado.resumo;
   const nContas = filtrando ? new Set(filt.filter(l => l.conta).map(l => l.conta.id)).size : contas.length;
@@ -490,7 +491,7 @@ function render() {
       <td class="mono">${n ? esc(n.numero) + `<small>${esc(n.tipo)}</small>` : '—'}</td>
       <td class="mono">${n ? C.dt(n.emissao) : '—'}</td>
       <td class="mono num">${n ? brl(n.valor) + (n.liquido && n.liquido !== n.valor ? `<small>líq. ${brl(n.liquido)}</small>` : '') : '—'}</td>
-      <td>${c ? esc(c.descricao || '—') + (c.referencia ? `<small>cód. referência: ${esc(c.referencia)}</small>` : '') + (l.tipo === 'conciliada' && n ? '' : `<small>${esc(c.cliente)}</small>`) : '—'}</td>
+      <td>${c ? esc(c.descricao || '—') + (c.referencia ? `<small>cód. referência: ${esc(c.referencia)}</small>` : '') + (c.anexos == null ? '' : c.anexos > 0 ? `<small style="color:var(--success,#2e8b57)">📎 ${c.anexos} anexo(s)</small>` : '<small style="color:var(--danger,#c0392b)">⚠️ sem anexo</small>') + (l.tipo === 'conciliada' && n ? '' : `<small>${esc(c.cliente)}</small>`) : '—'}</td>
       <td class="mono">${c ? (c.criado_em ? C.dt(c.criado_em) : '<span title="O Conta Azul não informou a data de lançamento nesta consulta">—</span>') : '—'}</td>
       <td class="mono">${c ? C.dt(c.vencimento) + `<small>${esc(c.status === 'RECEBIDO' ? 'recebido' : c.status === 'ATRASADO' ? 'atrasado' : c.status === 'RECEBIDO_PARCIAL' ? 'recebido parcial' : 'em aberto')}</small>` : '—'}</td>
       <td class="mono num">${c ? brl(c.total || c.valor) + (l.valorStatus && l.valorStatus !== 'ok' ? `<small style="color:var(--danger,#c0392b)">dif. ${brl(l.diferenca)}</small>` : '') : '—'}</td>
@@ -508,6 +509,8 @@ function render() {
   }).join('') || `<tr><td colspan="11" class="muted" style="padding:16px">${notas.length || contas.length ? 'Nada nesta aba.' : 'Importe as notas emitidas e busque as contas a receber no Conta Azul.'}</td></tr>`;
   const total = resultado.linhas.filter(l => naAba(l, aba)).length;
   $('mostrando').textContent = vis.length === total ? `${total} linha(s)` : `mostrando ${vis.length} de ${total} (com filtros)`;
+  const idsVis = [...new Set(vis.filter(l => l.conta).map(l => l.conta.id))];
+  if (idsVis.length) $('mostrando').innerHTML += ` · <button class="link" onclick='verificarAnexos(${esc(JSON.stringify(idsVis))})'>📎 Verificar anexos no Conta Azul (${idsVis.length})</button>`;
   const comDesc = [...new Set(vis.filter(l => descAjuste(l)).map(l => l.conta.id))];
   if (comDesc.length > 1) $('mostrando').innerHTML += ` · <button class="link" onclick="corrigirDescricao(${esc(JSON.stringify(comDesc))})"><b>Corrigir as ${comDesc.length} descrições divergentes desta lista</b></button>`;
   $('btnCriarLote').style.display = [...marcadas].some(kn => resultado.linhas.some(l => l.tipo === 'faltante' && resultado.chave(l.nota) === kn)) ? '' : 'none';
@@ -540,6 +543,8 @@ function passaFiltros(l) {
   if ($('fMax').value && v > C.valor($('fMax').value)) return false;
   if ($('fZero').checked && v <= 1) return false;
   if ($('fSemCliente').checked && !(c && (!c.cliente || c.cliente === '—'))) return false;
+  const fa = $('fAnexo').value;
+  if (fa && !(c && (fa === 'nv' ? c.anexos == null : c.anexos != null && (fa === 'com' ? c.anexos > 0 : c.anexos === 0)))) return false;
   return true;
 }
 // períodos prontos dos filtros de data (caixinha): este mês, mês passado, meses do ano, este ano… ou personalizado
@@ -568,7 +573,7 @@ function aplicarPeriodo(q) {
 }
 $('pVenc').innerHTML = opcoesPeriodo(true); $('pEm').innerHTML = opcoesPeriodo(false);
 function limparFiltros() {
-  ['busca', 'fStatus', 'fVencDe', 'fVencAte', 'fEmDe', 'fEmAte', 'fMin', 'fMax', 'pVenc', 'pEm'].forEach(id => { $(id).value = ''; });
+  ['busca', 'fStatus', 'fVencDe', 'fVencAte', 'fEmDe', 'fEmAte', 'fMin', 'fMax', 'pVenc', 'pEm', 'fAnexo'].forEach(id => { $(id).value = ''; });
   ['cVenc', 'cVenc2', 'cEm', 'cEm2'].forEach(id => { $(id).style.display = 'none'; });
   $('fSemCliente').checked = false; $('fZero').checked = false; render();
 }
@@ -726,6 +731,24 @@ function abrirVincular(kn) {
 function vincular(kn) { const id = $('mVinc').value; if (!id) return; vinculos[kn] = id; salvarLocal(); fecharModal(); render(); }
 function aceitar(kn, id) { vinculos[kn] = id; salvarLocal(); render(); msg('ok', 'Sugestão aceita (vínculo manual).'); }
 // provisão → nota (ou conciliada com valor errado / sem referência): grava no Conta Azul o líquido da nota e o nº no código de referência
+// lê no Conta Azul se cada lançamento tem anexo (e o código de referência, de quebra)
+async function verificarAnexos(ids) {
+  let com = 0, sem = 0, erro = 0;
+  for (let i = 0; i < ids.length; i += 60) {
+    msg('info', `Verificando anexos no Conta Azul… ${i}/${ids.length}`);
+    try {
+      for (const r of await api('referencias', { ids: ids.slice(i, i + 60) })) {
+        const c = contas.find(x => x.id === r.id); if (!c) continue;
+        if (r.erro) { erro++; continue; }
+        c.anexos = r.anexos ?? 0; c.refLida = true; if (r.referencia) c.referencia = r.referencia;
+        c.anexos > 0 ? com++ : sem++;
+      }
+      salvarLocal();
+    } catch (e) { msg('erro', esc(e.message)); break; }
+  }
+  render();
+  msg(erro ? 'erro' : 'ok', `Anexos verificados: ${com} com anexo, <b>${sem} sem anexo</b>${erro ? `, ${erro} com erro` : ''}. Use o filtro “Anexo no Conta Azul: Sem anexo” para ver os que faltam.`);
+}
 // descrição a gravar (a da nota), quando o lançamento está diferente
 const descAjuste = l => { const a = (l.ajustes || []).find(a => a.campo === 'descricao' && a.para); return a ? a.para : ''; };
 async function corrigirDescricao(ids) {

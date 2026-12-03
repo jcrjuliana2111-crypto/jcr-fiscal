@@ -479,7 +479,7 @@ function render() {
     const n = l.nota, c = l.conta, [cls, nome] = SIT[l.tipo], kn = n ? resultado.chave(n) : '';
     return `<tr>
       <td>${l.tipo === 'faltante' ? `<input type="checkbox" style="width:auto" ${marcadas.has(kn) ? 'checked' : ''} onchange="marcar('${esc(kn)}', this.checked)">` : ''}</td>
-      <td><span class="pill ${cls}">${nome}</span>${l.manual ? '<small>vínculo manual</small>' : ''}${l.grupo ? `<small>lançamento único de ${l.grupo.numeros.length} notas</small>` : ''}${l.pelaRef ? '<small>pelo código de referência</small>' : l.pelo ? `<small>pelo ${esc(l.pelo)}</small>` : ''}${l.provisao ? '<small>parece provisão</small>' : ''}${l.ajustes ? `<div class="av medio">✏️ Ajustar no Conta Azul:<br>${l.ajustes.map(a => a.campo === 'referencia' ? `• Código de referência${a.de ? ` “${esc(a.de)}”` : ''} → <b>${esc(a.para)}</b> (${esc(a.motivo)})` : `• Descrição: ${esc(a.motivo)}`).join('<br>')}</div>` : ''}${l.aviso ? `<div class="av ${l.tipo === 'cancelada' || l.valorStatus === 'diverge' || l.valorStatus === 'bruto' ? 'alto' : 'medio'}">${esc(l.aviso)}</div>` : ''}</td>
+      <td><span class="pill ${cls}">${nome}</span>${l.manual ? '<small>vínculo manual</small>' : ''}${l.grupo ? `<small>lançamento único de ${l.grupo.numeros.length} notas</small>` : ''}${l.pelaRef ? '<small>pelo código de referência</small>' : l.pelo ? `<small>pelo ${esc(l.pelo)}</small>` : ''}${l.provisao ? '<small>parece provisão</small>' : ''}${l.ajustes ? `<div class="av medio">✏️ Ajustar no Conta Azul:<br>${l.ajustes.map(a => a.campo === 'referencia' ? `• Código de referência${a.de ? ` “${esc(a.de)}”` : ''} → <b>${esc(a.para)}</b> (${esc(a.motivo)})` : `• Descrição${a.para ? ` → <b>${esc(a.para)}</b>` : ''} (${esc(a.motivo)})`).join('<br>')}</div>` : ''}${l.aviso ? `<div class="av ${l.tipo === 'cancelada' || l.valorStatus === 'diverge' || l.valorStatus === 'bruto' ? 'alto' : 'medio'}">${esc(l.aviso)}</div>` : ''}</td>
       <td>${esc(n ? n.tomador : c.cliente)}${n && n.documento ? `<small>${esc(n.documento)}</small>` : ''}</td>
       <td class="mono">${n ? esc(n.numero) + `<small>${esc(n.tipo)}</small>` : '—'}</td>
       <td class="mono">${n ? C.dt(n.emissao) : '—'}</td>
@@ -493,6 +493,7 @@ function render() {
         ${l.tipo === 'provisao' ? `<button class="link" onclick="atualizarProvisao('${esc(kn)}')"><b>Atualizar provisão</b></button> · <button class="link" onclick="abrirCriar('${esc(kn)}')">Criar outro</button> · ` : ''}
         ${l.tipo === 'sugestao' ? `<button class="link" onclick="aceitar('${esc(kn)}', '${esc(c.id)}')"><b>Aceitar</b></button> · <button class="link" onclick="abrirVincular('${esc(kn)}')">Outra conta</button> · ` : ''}
         ${l.tipo === 'conciliada' && !l.grupoSeguinte && !(l.grupo && l.grupo.faltam.length) && ((l.valorStatus !== 'ok' && !(c.pago > 0)) || refAjuste(l)) ? `<button class="link" onclick="atualizarProvisao('${esc(kn)}')">${l.valorStatus !== 'ok' && !(c.pago > 0) ? 'Corrigir p/ líquido' : `Gravar “${esc(refAjuste(l))}” no cód. referência`}</button> · ` : ''}
+        ${descAjuste(l) && !l.grupoSeguinte ? `<button class="link" onclick="corrigirDescricao(['${esc(c.id)}'])">Corrigir descrição</button> · ` : ''}
         ${n && pdfsTem.has(kn) ? `<button class="link" onclick="baixarPdf('${esc(kn)}')">📄 PDF</button> · ` : ''}
         ${n ? `<button class="link" onclick="editarNota('${esc(kn)}')">Editar nota</button>` : ''}
         ${c ? `${n ? ' · ' : ''}<button class="link" onclick="abrirEditarConta('${esc(c.id)}')">Editar no Conta Azul</button>` : ''}
@@ -501,6 +502,8 @@ function render() {
   }).join('') || `<tr><td colspan="11" class="muted" style="padding:16px">${notas.length || contas.length ? 'Nada nesta aba.' : 'Importe as notas emitidas e busque as contas a receber no Conta Azul.'}</td></tr>`;
   const total = resultado.linhas.filter(l => naAba(l, aba)).length;
   $('mostrando').textContent = vis.length === total ? `${total} linha(s)` : `mostrando ${vis.length} de ${total} (com filtros)`;
+  const comDesc = [...new Set(vis.filter(l => descAjuste(l)).map(l => l.conta.id))];
+  if (comDesc.length > 1) $('mostrando').innerHTML += ` · <button class="link" onclick="corrigirDescricao(${esc(JSON.stringify(comDesc))})"><b>Corrigir as ${comDesc.length} descrições divergentes desta lista</b></button>`;
   $('btnCriarLote').style.display = [...marcadas].some(kn => resultado.linhas.some(l => l.tipo === 'faltante' && resultado.chave(l.nota) === kn)) ? '' : 'none';
 }
 // ---------- filtros ----------
@@ -678,12 +681,31 @@ function abrirVincular(kn) {
 function vincular(kn) { const id = $('mVinc').value; if (!id) return; vinculos[kn] = id; salvarLocal(); fecharModal(); render(); }
 function aceitar(kn, id) { vinculos[kn] = id; salvarLocal(); render(); msg('ok', 'Sugestão aceita (vínculo manual).'); }
 // provisão → nota (ou conciliada com valor errado / sem referência): grava no Conta Azul o líquido da nota e o nº no código de referência
+// descrição a gravar (a da nota), quando o lançamento está diferente
+const descAjuste = l => { const a = (l.ajustes || []).find(a => a.campo === 'descricao' && a.para); return a ? a.para : ''; };
+async function corrigirDescricao(ids) {
+  const itens = ids.map(id => resultado.linhas.find(l => l.conta && l.conta.id === id && descAjuste(l))).filter(Boolean);
+  if (!itens.length) return;
+  const ex = itens.slice(0, 3).map(l => `• “${l.conta.descricao || '—'}”\n   → “${descAjuste(l)}”`).join('\n');
+  if (!confirm(`Alterar no Conta Azul a descrição de ${itens.length} lançamento(s) para a descrição da nota?\n\n${ex}${itens.length > 3 ? '\n…' : ''}`)) return;
+  let ok = 0; const falhas = [];
+  for (const [i, l] of itens.entries()) {
+    msg('info', `Corrigindo descrições no Conta Azul… ${i + 1}/${itens.length}`);
+    try {
+      const r = await api('editar-receber', { parcela_id: l.conta.id, descricao: descAjuste(l) });
+      if (r.descricao) l.conta.descricao = r.descricao;
+      r.status === 'ok' ? ok++ : falhas.push(`${l.nota.numero}: não gravou`);
+    } catch (e) { falhas.push(`${l.nota.numero}: ${e.message}`); }
+  }
+  salvarLocal(); render();
+  msg(falhas.length ? 'erro' : 'ok', `${ok} descrição(ões) corrigida(s) no Conta Azul.${falhas.length ? `<br>Não corrigidas (${falhas.length}): ${falhas.slice(0, 10).map(esc).join('; ')}` : ''}`);
+}
 // código de referência a gravar (padrão "NFS 201" / "NFs 450 A 452"), quando o lançamento não está no padrão
 const refAjuste = l => { const a = (l.ajustes || []).find(a => a.campo === 'referencia'); return a ? a.para : (l.tipo === 'provisao' && !l.conta.referencia ? R.refPadrao([l.nota]) : ''); };
 async function atualizarProvisao(kn) {
   const l = resultado.linhas.find(x => x.nota && resultado.chave(x.nota) === kn && x.conta);
   if (!l) return;
-  const n = l.nota, c = l.conta, liq = l.grupo ? l.grupo.liquido : n.liquido || n.valor, desc = l.grupo ? '' : (c.descricao || '').match(new RegExp(`(^|\\D)0*${n.numero}(\\D|$)`)) ? '' : `${(c.descricao || '').trim()} - NF ${n.numero}`.replace(/^ - /, '');
+  const n = l.nota, c = l.conta, liq = l.grupo ? l.grupo.liquido : n.liquido || n.valor, desc = l.grupo ? '' : descAjuste(l) ? descAjuste(l) : (c.descricao || '').match(new RegExp(`(^|\\D)0*${n.numero}(\\D|$)`)) ? '' : `${(c.descricao || '').trim()} - NF ${n.numero}`.replace(/^ - /, '');
   const muda = [r2(c.total || c.valor) !== liq ? `valor ${brl(c.total || c.valor)} → ${brl(liq)} (${l.grupo ? `soma dos líquidos das notas ${l.grupo.notas.join(', ')}` : 'líquido da nota'})` : '', refAjuste(l) ? `código de referência${c.referencia ? ` “${c.referencia}”` : ''} → ${refAjuste(l)}` : '', desc ? `descrição → “${desc}”` : ''].filter(Boolean);
   if (!muda.length) return msg('ok', 'Nada para alterar.');
   if (c.status === 'RECEBIDO' || c.pago > 0) return msg('erro', 'Esta conta já tem recebimento: altere o valor direto no Conta Azul (desfazendo a baixa, se preciso).');

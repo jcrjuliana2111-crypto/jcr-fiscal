@@ -146,8 +146,19 @@
     <div class="tabs" id="tabs"></div>
     <div class="toolbar">
       <label>🔎 Buscar <input id="busca" placeholder="cliente, nº da nota, descrição" oninput="render()"></label>
+      <label>Situação no Conta Azul <select id="fStatus" onchange="render()"><option value="">Todas</option><option value="aberto">Em aberto</option><option value="atrasado">Atrasadas</option><option value="recebido">Recebidas</option><option value="semconta">Sem conta (nota sem lançamento)</option></select></label>
+      <label>Vencimento de <input type="date" id="fVencDe" onchange="render()"></label>
+      <label>até <input type="date" id="fVencAte" onchange="render()"></label>
+      <label>Emissão da nota de <input type="date" id="fEmDe" onchange="render()"></label>
+      <label>até <input type="date" id="fEmAte" onchange="render()"></label>
+      <label>Valor mín. <input id="fMin" style="width:100px" placeholder="0,00" oninput="render()"></label>
+      <label>Valor máx. <input id="fMax" style="width:100px" placeholder="0,00" oninput="render()"></label>
+      <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="fSemCliente" style="width:auto" onchange="render()"> Só sem cliente no Conta Azul</label>
+      <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="fZero" style="width:auto" onchange="render()"> Esconder valores até R$ 1,00</label>
+      <button class="btn btn-outline" onclick="limparFiltros()">Limpar filtros</button>
       <button class="btn btn-success" id="btnCriarLote" onclick="abrirCriarLote()" style="display:none">＋ Criar no Conta Azul as faltantes marcadas</button>
     </div>
+    <div class="muted" id="mostrando" style="margin-bottom:8px"></div>
     <div class="table-wrap"><table>
       <thead><tr><th></th><th>Situação</th><th>Cliente (tomador)</th><th>Nota</th><th>Emissão da nota</th><th class="num">Valor da nota</th>
         <th>Descrição no Conta Azul</th><th>Lançado no Conta Azul</th><th>Vencimento</th><th class="num">Valor no Conta Azul</th><th>Ações</th></tr></thead>
@@ -327,7 +338,7 @@ function render() {
   $('tabs').innerHTML = [['todas', 'Todas'], ['faltante', 'Notas sem lançamento'], ['sem_nota', 'Recebimentos sem nota'], ['conciliada', 'Conciliadas']]
     .map(([t, n]) => `<div class="tab ${aba === t ? 'active' : ''}" onclick="aba='${t}';render()">${n} (${qtd(t)})</div>`).join('');
   const q = C.norm($('busca').value);
-  const vis = resultado.linhas.filter(l => (aba === 'todas' || l.tipo === aba) &&
+  const vis = resultado.linhas.filter(l => (aba === 'todas' || l.tipo === aba) && passaFiltros(l) &&
     (!q || C.norm([l.nota && l.nota.tomador, l.nota && l.nota.numero, l.conta && l.conta.cliente, l.conta && l.conta.descricao].join(' ')).includes(q)))
     .sort((a, b) => String((a.nota && a.nota.emissao) || (a.conta && a.conta.vencimento)).localeCompare(String((b.nota && b.nota.emissao) || (b.conta && b.conta.vencimento))));
   $('linhas').innerHTML = vis.map(l => {
@@ -350,8 +361,45 @@ function render() {
         ${l.manual ? ` · <button class="link danger" onclick="desvincular('${esc(kn)}')">desvincular</button>` : ''}
       </td></tr>`;
   }).join('') || `<tr><td colspan="11" class="muted" style="padding:16px">${notas.length || contas.length ? 'Nada nesta aba.' : 'Importe as notas emitidas e busque as contas a receber no Conta Azul.'}</td></tr>`;
+  const total = resultado.linhas.filter(l => aba === 'todas' || l.tipo === aba).length;
+  $('mostrando').textContent = vis.length === total ? `${total} linha(s)` : `mostrando ${vis.length} de ${total} (com filtros)`;
   $('btnCriarLote').style.display = [...marcadas].some(kn => resultado.linhas.some(l => l.tipo === 'faltante' && resultado.chave(l.nota) === kn)) ? '' : 'none';
 }
+// ---------- filtros ----------
+function passaFiltros(l) {
+  const n = l.nota, c = l.conta, st = $('fStatus').value;
+  const statusCA = !c ? 'semconta' : c.status === 'RECEBIDO' ? 'recebido' : c.status === 'ATRASADO' || (c.vencimento < hojeISO() && c.status !== 'RECEBIDO') ? 'atrasado' : 'aberto';
+  if (st && st !== statusCA) return false;
+  const venc = c ? c.vencimento : '', em = n ? n.emissao : '';
+  if ($('fVencDe').value && (!venc || venc < $('fVencDe').value)) return false;
+  if ($('fVencAte').value && (!venc || venc > $('fVencAte').value)) return false;
+  if ($('fEmDe').value && (!em || em < $('fEmDe').value)) return false;
+  if ($('fEmAte').value && (!em || em > $('fEmAte').value)) return false;
+  const v = n ? n.valor : C.valor(c.total || c.valor);
+  if ($('fMin').value && v < C.valor($('fMin').value)) return false;
+  if ($('fMax').value && v > C.valor($('fMax').value)) return false;
+  if ($('fZero').checked && v <= 1) return false;
+  if ($('fSemCliente').checked && !(c && (!c.cliente || c.cliente === '—'))) return false;
+  return true;
+}
+function limparFiltros() {
+  ['busca', 'fStatus', 'fVencDe', 'fVencAte', 'fEmDe', 'fEmAte', 'fMin', 'fMax'].forEach(id => { $(id).value = ''; });
+  $('fSemCliente').checked = false; $('fZero').checked = false; render();
+}
+// ---------- recolher / abrir cada seção (fica lembrado) ----------
+function prepararRecolher() {
+  document.querySelectorAll('main > .card').forEach((card, i) => {
+    const h2 = card.querySelector('h2'); if (!h2 || h2.dataset.rec) return;
+    h2.dataset.rec = '1'; h2.style.cursor = 'pointer'; h2.title = 'Clique para recolher ou abrir';
+    const seta = document.createElement('span'); seta.style.cssText = 'float:right;color:var(--text3);font-size:12px'; h2.appendChild(seta);
+    const corpo = [...card.children].filter(e => e !== h2);
+    const aplicar = fechado => { corpo.forEach(e => { e.style.display = fechado ? 'none' : ''; }); seta.textContent = fechado ? '▸ abrir' : '▾ recolher'; };
+    const chave = 'cr_recolhido_' + i;
+    aplicar(store.get(chave) === '1');
+    h2.addEventListener('click', () => { const f = store.get(chave) !== '1'; store.set(chave, f ? '1' : '0'); aplicar(f); });
+  });
+}
+
 function marcar(kn, on) { on ? marcadas.add(kn) : marcadas.delete(kn); render(); }
 const notaPorChave = kn => notas.find(n => resultado.chave(n) === kn);
 
@@ -524,6 +572,7 @@ $('roboKey').value = store.get('robo_key') || '';
 $('de').value = C.data(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1));
 $('ate').value = hojeISO();
 carregarLocal();
+prepararRecolher();
 if ($('roboKey').value) verificar();
 </script>
 </body>

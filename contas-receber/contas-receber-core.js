@@ -321,7 +321,13 @@
       else if (!notasL.every(n => refsC.get(c.id).includes(semZero(n.numero)))) ajustes.push({ campo: 'referencia', de: c.referencia, para: padrao, motivo: 'a referência não traz o número desta nota' });
       else if (!cit.length) ajustes.push({ campo: 'referencia', de: c.referencia, para: padrao, motivo: 'referência sem número de nota' });
       const erradas = citDesc.get(c.id).filter(x => !notasL.some(n => semZero(n.numero) === x.num));
-      if (erradas.length && ls[0].tipo === 'conciliada') ajustes.push({ campo: 'descricao', motivo: `a descrição cita a nota ${erradas.map(x => x.num).join(', ')}, mas o lançamento é da nota ${notasL.map(n => n.numero).join(', ')}` });
+      // descrição do lançamento deve seguir a da nota ("NFS 430 - <discriminação>"); lançamento de várias notas fica como está
+      const esperada = ls.length === 1 && notasL[0].descricao ? descricaoLancamento(notasL[0]).texto : '';
+      const motivos = [];
+      if (erradas.length && ls[0].tipo === 'conciliada') motivos.push(`a descrição cita a nota ${erradas.map(x => x.num).join(', ')}, mas o lançamento é da nota ${notasL.map(n => n.numero).join(', ')}`);
+      const nd = x => norm(x).replace(/[^a-z0-9]+/g, ' ').trim();
+      if (esperada && ['conciliada', 'provisao'].includes(ls[0].tipo) && nd(c.descricao) !== nd(esperada)) motivos.push('descrição diferente da descrição da nota');
+      if (motivos.length) ajustes.push({ campo: 'descricao', de: c.descricao || '', para: esperada, motivo: motivos.join('; ') });
       if (ajustes.length) for (const l of ls) l.ajustes = ajustes;
     }
     const noPeriodo = n => !n.emissao || ((!opts.de || n.emissao >= opts.de) && (!opts.ate || n.emissao <= opts.ate));

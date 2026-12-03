@@ -206,3 +206,13 @@ test('descrição do lançamento = nº da nota + discriminação da nota', () =>
   assert.equal(s.descricao, 'NFS 430 - Home care da paciente MARIA TESTE');
   assert.equal(R.sugestao({ tipo: 'planilha', numero: '9', tomador: 'X', descricao: 'a '.repeat(150), emissao: '2026-11-25', valor: 1, liquido: 1 }).descricao.length <= 200, true);
 });
+
+test('lançamento com descrição diferente da nota vira ajuste com a descrição da nota', () => {
+  const n = { tipo: 'NFS-e', numero: '430', emissao: '2026-11-05', valor: 100, liquido: 100, tomador: 'CLIENTE TESTE', documento: '11222333000181', descricao: 'Home care da paciente MARIA TESTE' };
+  const c = d => ({ id: 'a', cliente: 'CLIENTE TESTE', documento: '11222333000181', referencia: 'NFS 430', total: 100, valor: 100, vencimento: '2026-12-05', competencia: '2026-11-05', descricao: d });
+  let r = R.conciliar([n], [c('Serviço novembro')]);
+  const a = r.linhas[0].ajustes.find(a => a.campo === 'descricao');
+  assert.equal(a.para, 'NFS 430 - Home care da paciente MARIA TESTE');
+  r = R.conciliar([n], [c('NFS 430 - Home care da paciente Maria Teste')]);
+  assert.equal(r.linhas[0].ajustes, undefined);
+});

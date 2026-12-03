@@ -626,7 +626,7 @@ async function abrirCriarLote() {
   try { await prepararCadastros(); } catch (e) { return msg('erro', esc(e.message)); }
   const lista = [...marcadas].map(notaPorChave).filter(Boolean);
   abrirModal(`<h3>Criar no Conta Azul ${lista.length} nota(s) sem lançamento</h3>
-    <p class="muted" style="margin-bottom:10px">Cada nota vira uma conta a receber em aberto: cliente achado no Conta Azul pelo CNPJ/CPF ou nome do tomador, valor líquido, competência = emissão, descrição “NFS-e nº - cliente”.</p>
+    <p class="muted" style="margin-bottom:10px">Cada nota vira uma conta a receber em aberto: cliente achado no Conta Azul pelo CNPJ/CPF ou nome do tomador, valor líquido, competência = emissão, descrição “NFS nº - cliente - Paciente nome” (paciente tirado da discriminação da nota).</p>
     ${camposPadrao()}
     <label>Vencimento: dias depois da emissão<input id="mPrazo" type="number" value="${esc(store.get(k('prazo')) || 30)}" style="width:120px"></label>
     <div class="muted">${lista.map(n => `• ${esc(n.numero)} · ${esc(n.tomador)} · ${brl(n.liquido || n.valor)}${pdfsTem.has(resultado.chave(n)) ? ' · 📄' : ' · <span style="color:var(--danger,#c0392b)">sem PDF</span>'}`).join('<br>')}</div>

@@ -123,8 +123,10 @@ async function emParalelo<T, R>(itens: T[], n: number, fn: (x: T) => Promise<R>)
 }
 const itensDe = (r: any) => r?.itens ?? r?.items ?? (Array.isArray(r) ? r : []);
 // "Código de referência" do lançamento, em qualquer dos nomes que a API usa (na parcela ou no evento)
-const refDe = (o: any) => o?.codigo_referencia ?? o?.referencia ?? o?.codigo_de_referencia ?? o?.numero_documento ?? o?.numero_referencia ??
-  o?.evento?.codigo_referencia ?? o?.evento?.referencia ?? o?.evento?.codigo_de_referencia ?? o?.evento?.numero_documento ?? null;
+// (na parcela, "referencia" é um OBJETO {id, revisao, origem}: só valem textos/números; o código fica em evento.codigo_referencia)
+const txtRef = (v: unknown) => (typeof v === 'string' || typeof v === 'number') && String(v).trim() ? String(v).trim() : null;
+const refDe = (o: any) => [o?.codigo_referencia, o?.evento?.codigo_referencia, o?.codigo_de_referencia, o?.evento?.codigo_de_referencia,
+  o?.referencia, o?.evento?.referencia, o?.numero_documento, o?.numero_referencia, o?.evento?.numero_documento].map(txtRef).find(Boolean) ?? null;
 
 // ---------- consultas ----------
 // todos=true: inclui as já pagas/renegociadas/perdidas (usado na conferência do DDA)

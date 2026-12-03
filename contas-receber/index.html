@@ -248,6 +248,8 @@ function carregarLocal() {
   versao++;
   notas = R.juntarNotas([], store.json(k('notas'), [])).notas;   // tira duplicadas de importações antigas
   contas = store.json(k('contas'), []); vinculos = store.json(k('vinculos'), {});
+  // leitura antiga gravava "[object Object]" no lugar do código de referência: lê de novo essas contas
+  for (const c of contas) if (/object/i.test(c.referencia || '')) { c.referencia = ''; c.refLida = false; }
   render();
 }
 const periodo = () => ({ de: $('de').value, ate: $('ate').value });
@@ -270,6 +272,7 @@ async function buscarCA() {
     const antes = new Map(contas.map(c => [c.id, c]));
     contas = ps.map(p => ({ ...(antes.has(p.id) ? { referencia: antes.get(p.id).referencia || '', refLida: antes.get(p.id).refLida, documento: antes.get(p.id).documento || '' } : {}), id: p.id, cliente: p.nome || '—', documento: p.documento || (antes.get(p.id) || {}).documento || '', id_cliente: p.id_cliente || '', valor: p.valor, total: p.total || p.valor, vencimento: p.vencimento,
       competencia: p.competencia || '', descricao: p.descricao || '', criado_em: p.criado_em || '', status: p.status || '', pago: p.pago || 0, referencia: p.referencia || (antes.get(p.id) || {}).referencia || '', refLida: (antes.get(p.id) || {}).refLida }));
+    for (const c of contas) if (/object/i.test(c.referencia || '')) { c.referencia = ''; c.refLida = false; }
     salvarLocal(); render();
     msg('ok', `${contas.length} conta(s) a receber do Conta Azul carregadas.`);
     if (contas.length && !contas.some(c => c.criado_em)) diagnosticarDataLancamento();
@@ -295,11 +298,15 @@ async function lerDocumentos() {
 // (valor igual ao de alguma nota importada e sem nota casada), em lotes de 40.
 async function lerReferencias() {
   const valores = new Set(notas.filter(n => !n.cancelada).flatMap(n => [n.valor, n.liquido].map(v => Math.round(v * 100))));
-  const casadas = new Set(R.conciliar(notas, contas, vinculos, periodo()).linhas.filter(l => l.tipo === 'conciliada').map(l => l.conta.id));
+  const linhasAgora = R.conciliar(notas, contas, vinculos, periodo()).linhas;
+  const casadas = new Set(linhasAgora.filter(l => l.tipo === 'conciliada').map(l => l.conta.id));
+  // primeiro as que viraram sugestão/provisão/casadas por valor: a referência pode mostrar que são de outra nota
+  const prioridade = new Set(linhasAgora.filter(l => l.conta && l.nota && !l.pelaRef && !l.manual).map(l => l.conta.id));
   // candidatas: sem referência, não casadas, com valor de alguma nota OU com data perto das notas (provisões)
   const ems = notas.map(n => n.emissao).filter(Boolean).sort(), ini = ems.length ? somar(ems[0], -60) : '', fim = ems.length ? somar(ems[ems.length - 1], 150) : '';
   const perto = c => ini && [c.competencia, c.vencimento].some(d => d && d >= ini && d <= fim);
-  const alvo = contas.filter(c => !c.referencia && !c.refLida && !casadas.has(c.id) && (valores.has(Math.round((c.total || c.valor) * 100)) || perto(c))).slice(0, 600);
+  const alvo = [...contas.filter(c => !c.referencia && !c.refLida && prioridade.has(c.id)),
+    ...contas.filter(c => !c.referencia && !c.refLida && !prioridade.has(c.id) && !casadas.has(c.id) && (valores.has(Math.round((c.total || c.valor) * 100)) || perto(c)))].slice(0, 1500);
   if (contas.some(c => c.referencia || c.refLida) && !alvo.length) return;
   try {
     const amostra = await api('campos-receber', { parcela_id: (alvo[0] || contas[0]).id });

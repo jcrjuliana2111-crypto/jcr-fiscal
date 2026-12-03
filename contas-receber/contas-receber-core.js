@@ -124,6 +124,19 @@
     const naBaixa = c.pago > 0 && dif < 0 ? ` — provável desconto/tarifa lançado na baixa do recebimento (${(-dif).toFixed(2)}): confira as baixas no Conta Azul` : '';
     return { valorStatus: 'diverge', diferenca: dif, naBaixa: !!naBaixa, aviso: `valor diverge: líquido da nota ${liq.toFixed(2)} × Conta Azul ${v.toFixed(2)} (diferença ${dif.toFixed(2)})${naBaixa}` };
   }
+  // números de nota no "Código de referência": "417", "NFs 450 A 452", "450, 451 e 452", "450/451", "450-452"
+  function numerosRef(txt) {
+    const s = norm(txt), out = [];
+    const re = /(\d+)(?:\s*(?:-|–|\ba\b|\bate\b|\bao\b)\s*(\d+))?/g;
+    let m;
+    while ((m = re.exec(s))) {
+      if (m.index > 0 && s[m.index - 1] === '/' && /^(19|20)\d\d$/.test(m[1]) && m[2] == null) continue;   // "417/2026": o ano não é nota
+      const a = +m[1], b = m[2] != null ? +m[2] : null;
+      if (b != null && b > a && b - a <= 60) for (let i = a; i <= b; i++) out.push(String(i));
+      else { out.push(String(a)); if (b != null) out.push(String(b)); }
+    }
+    return [...new Set(out.filter(x => x !== '0'))];
+  }
   function conciliar(notas, contas, vinculos = {}) {
     contas = contas || [];
     const usadas = new Set(), linhas = [];
@@ -131,14 +144,16 @@
     const chave = n => `${n.documento || norm(n.tomador)}|${n.numero}`;
     // caches: a comparação de nomes é cara e se repete (mesmo cliente × mesmo tomador em muitas contas)
     const semZero = s => soDig(s).replace(/^0+/, '');
-    const docC = new Map(contas.map(c => [c.id, soDig(c.documento)])), refC = new Map(contas.map(c => [c.id, semZero(c.referencia)]));
+    const docC = new Map(contas.map(c => [c.id, soDig(c.documento)]));
+    const refsC = new Map(contas.map(c => [c.id, numerosRef(c.referencia)]));       // nº(s) de nota do código de referência
+    const refC = new Map(contas.map(c => [c.id, refsC.get(c.id).join(',')]));
     const vC = new Map(contas.map(c => [c.id, r2(c.total || c.valor)]));
     const nomes = new Map(), reNum = new Map();
     const mesmoDoc = (n, c) => !!(n.documento && docC.get(c.id) && docC.get(c.id) === n.documento);
     const mesmoNome = (a, b) => { const k = `${a}\u0000${b}`; let r = nomes.get(k); if (r === undefined) { r = !!mesmoCredor(a, b); nomes.set(k, r); } return r; };
     const mesmoCliente = (n, c) => mesmoDoc(n, c) || mesmoNome(c.cliente, n.tomador);
     const temNumero = (n, c) => { if (!n.numero) return false; let re = reNum.get(n.numero); if (!re) { re = new RegExp(`(^|\\D)0*${n.numero}(\\D|$)`); reNum.set(n.numero, re); } return re.test(String(c.descricao || '')); };
-    const mesmaRef = (n, c) => !!refC.get(c.id) && refC.get(c.id) === semZero(n.numero);
+    const mesmaRef = (n, c) => refsC.get(c.id).includes(semZero(n.numero));
     const valorOk = (n, c) => { const v = vC.get(c.id); return v === n.valor || v === n.liquido; };
     const diaN = new Map(), dia = d => { let v = diaN.get(d); if (v === undefined) { v = Math.round(Date.parse(d + 'T12:00:00') / 864e5); diaN.set(d, v); } return v; };
     const dd = (a, b) => dia(b) - dia(a);                                   // = dias(a, b), com cache
@@ -160,10 +175,35 @@
     let resto = [...porChave.values()].sort((a, b) => String(a.emissao).localeCompare(String(b.emissao)));
     const tirar = n => { resto = resto.filter(x => x !== n); };
     // 2. código de referência = nº da nota (vale mesmo sem cliente na conta)
-    const porRef = new Map(); for (const c of contas) { const r = refC.get(c.id); if (r) (porRef.get(r) || porRef.set(r, []).get(r)).push(c); }
+    const porRef = new Map(); for (const c of contas) for (const r of refsC.get(c.id)) (porRef.get(r) || porRef.set(r, []).get(r)).push(c);
+    // 2a. um lançamento para várias notas ("NFs 450 A 452"): concilia todas e confere a soma dos líquidos
+    const porNum = new Map(); for (const n of resto) { const z = semZero(n.numero); (porNum.get(z) || porNum.set(z, []).get(z)).push(n); }
+    const canceladaNum = new Map((notas || []).filter(n => n.cancelada).map(n => [semZero(n.numero), n]));
+    for (const c of contas) {
+      const nums = refsC.get(c.id); if (nums.length < 2 || usadas.has(c.id)) continue;
+      let doGrupo = nums.map(z => (porNum.get(z) || []).filter(n => resto.includes(n))).map(l => l.find(n => mesmoCliente(n, c)) || l[0]).filter(Boolean);
+      if (doGrupo.some(n => mesmoCliente(n, c))) doGrupo = doGrupo.filter(n => mesmoCliente(n, c));   // números iguais de outro cliente ficam fora
+      if (!doGrupo.length) continue;
+      const achados = new Set(doGrupo.map(n => semZero(n.numero)));
+      const canc = nums.filter(z => !achados.has(z) && canceladaNum.has(z)), faltam = nums.filter(z => !achados.has(z) && !canceladaNum.has(z));
+      const liquido = r2(doGrupo.reduce((t, n) => t + (n.liquido || n.valor), 0)), bruto = r2(doGrupo.reduce((t, n) => t + n.valor, 0));
+      const cv = conferirValor({ valor: bruto, liquido }, c);
+      const lista = doGrupo.map(n => n.numero).join(', ');
+      let st = cv.valorStatus, aviso = `um lançamento para ${nums.length} notas (${lista}) — soma dos líquidos ${liquido.toFixed(2)}`;
+      if (faltam.length) { st = 'incompleto'; aviso += `; nota(s) ${faltam.join(', ')} não estão na importação — importe-as para conferir o valor`; }
+      else if (cv.valorStatus !== 'ok') aviso += `: ${cv.aviso}`;
+      if (canc.length) { st = st === 'ok' ? 'diverge' : st; aviso += `; a nota ${canc.join(', ')} está CANCELADA — retire-a do lançamento`; }
+      const grupo = { numeros: nums, notas: doGrupo.map(n => n.numero), faltam, canceladas: canc, liquido };
+      usadas.add(c.id);
+      doGrupo.forEach((n, i) => {
+        linhas.push({ tipo: 'conciliada', nota: n, conta: c, pelaRef: true, grupo, aviso,
+          ...(i === 0 ? { valorStatus: st, diferenca: faltam.length ? 0 : cv.diferenca, naBaixa: cv.naBaixa } : { valorStatus: 'ok', diferenca: 0, grupoSeguinte: true }) });
+        tirar(n);
+      });
+    }
     const melhorEm = (lista, nota) => { let m = null, mp = -Infinity; for (const c of lista || []) { if (usadas.has(c.id)) continue; const p = nota(c); if (p != null && p > mp) { mp = p; m = c; } } return m; };
     for (const n of [...resto]) {
-      const c = melhorEm(porRef.get(semZero(n.numero)), c => (mesmoCliente(n, c) ? 20 : 0) + (valorOk(n, c) ? 10 : 0));
+      const c = melhorEm((porRef.get(semZero(n.numero)) || []).filter(c => refsC.get(c.id).length === 1), c => (mesmoCliente(n, c) ? 20 : 0) + (valorOk(n, c) ? 10 : 0));
       if (c) { conc(n, c, { pelaRef: true }); tirar(n); }
     }
     // notas canceladas que estão lançadas no Conta Azul (pelo código de referência ou nº na descrição do mesmo cliente)
@@ -197,7 +237,7 @@
           aviso: `provisão do Conta Azul (${r2(c.total || c.valor).toFixed(2)}) para esta nota: atualizar para o líquido ${liq.toFixed(2)} e pôr o nº ${n.numero} no código de referência — não criar outro lançamento` }); }
     }
     for (const n of resto) linhas.push({ tipo: 'faltante', nota: n });
-    for (const c of contas) if (!usadas.has(c.id)) linhas.push({ tipo: 'sem_nota', conta: c, provisao: !semZero(c.referencia) && ehProvisaoTexto(c) });
+    for (const c of contas) if (!usadas.has(c.id)) linhas.push({ tipo: 'sem_nota', conta: c, provisao: !refC.get(c.id) && ehProvisaoTexto(c) });
     const conta = t => linhas.filter(l => l.tipo === t).length;
     const soma = t => r2(linhas.filter(l => l.tipo === t).reduce((s, l) => s + (l.nota ? (l.nota.liquido || l.nota.valor) : r2(l.conta.total || l.conta.valor)), 0));
     const divergentes = linhas.filter(l => l.tipo === 'conciliada' && l.valorStatus !== 'ok');
@@ -223,7 +263,7 @@
       competencia: n.emissao, vencimento: venc, observacao: n.descricao ? `Nota ${n.numero}: ${n.descricao}`.slice(0, 200) : '' };
   }
 
-  const api = { lerXML, lerPlanilha, conciliar, conferirValor, juntarNotas, sugestao, tag };
+  const api = { lerXML, lerPlanilha, conciliar, conferirValor, numerosRef, juntarNotas, sugestao, tag };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ContasReceber = api;
 })(typeof window !== 'undefined' ? window : globalThis);

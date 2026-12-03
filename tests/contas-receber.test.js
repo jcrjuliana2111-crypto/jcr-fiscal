@@ -128,3 +128,17 @@ test('lê a planilha "emitidas" do Emissor Nacional (nomes técnicos das colunas
   assert.deepStrictEqual(r.notas.map(n => [n.numero, n.emissao, n.documento, n.tomador, n.valor, n.liquido, n.cancelada, n.codServico, n.descricao]),
     [['2', '2026-01-06', '22222222000122', 'CLIENTE TESTE', 1000, 900, false, '04.21.01', 'Serviços de Home Care'], ['1', '2026-01-05', '22222222000122', 'CLIENTE TESTE', 500, 500, true, '04.21.01', 'Ambulância']]);
 });
+
+test('código de referência com várias notas ("NFs 450 A 452") concilia todas e confere a soma', () => {
+  assert.deepEqual(R.numerosRef('NFs 450 A 452'), ['450', '451', '452']);
+  assert.deepEqual(R.numerosRef('450, 451 e 452'), ['450', '451', '452']);
+  assert.deepEqual(R.numerosRef('NF 417/2026'), ['417']);
+  const n = (numero, liq) => ({ numero, valor: liq, liquido: liq, emissao: '2026-11-02', tomador: 'CLIENTE TESTE', documento: '11222333000181', descricao: 'enfermagem' });
+  const conta = v => ({ id: 'c1', cliente: 'CLIENTE TESTE', documento: '11222333000181', referencia: 'NFs 450 A 452', total: v, valor: v, vencimento: '2026-12-15', competencia: '2026-11-02' });
+  let r = R.conciliar([n('450', 500), n('451', 580), n('452', 600)], [conta(1680)]);
+  assert.equal(r.resumo.conciliadas, 3); assert.equal(r.resumo.divergentes, 0); assert.equal(r.resumo.semNota, 0);
+  r = R.conciliar([n('450', 500), n('451', 580), n('452', 650)], [conta(1680)]);
+  assert.equal(r.resumo.divergentes, 1); assert.equal(r.linhas[0].diferenca, -50);
+  r = R.conciliar([n('450', 500), n('452', 600)], [conta(1680)]);
+  assert.equal(r.linhas[0].valorStatus, 'incompleto'); assert.match(r.linhas[0].aviso, /451/);
+});

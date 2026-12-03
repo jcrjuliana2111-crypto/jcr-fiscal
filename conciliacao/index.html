@@ -963,7 +963,7 @@ function renderSemParcela(r) {
     <div style="width:100%;font-size:13px;color:var(--text2)"><b>Lançar no Conta Azul</b> (tarifas, juros, IOF, rendimentos…): marque os movimentos — só saídas <i>ou</i> só entradas — escolha categoria e ${dir === 'entrada' ? 'cliente' : 'fornecedor'} e clique em lançar. O robô cria o lançamento já baixado nesta conta.</div>
     <label>Categoria (${dir === 'entrada' ? 'receita' : 'despesa'})
       <select id="lcCategoria" onchange="store.set('robo_cat_${esc(k)}', this.value)">
-        ${cats ? '<option value="">— selecione —</option>' + cats.map(c => `<option value="${esc(c.id)}" ${store.get('robo_cat_' + k) === c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('') : '<option value="">carregando…</option>'}
+        ${cats ? '<option value="">— selecione —</option>' + cats.filter(c => !c.ehGrupo).map(c => ({ ...c, rot: c.grupo ? `${c.grupo} › ${c.nome}` : c.nome })).sort((a, b) => a.rot.localeCompare(b.rot, 'pt-BR')).map(c => `<option value="${esc(c.id)}" ${store.get('robo_cat_' + k) === c.id ? 'selected' : ''}>${esc(c.rot)}</option>`).join('') : '<option value="">carregando…</option>'}
       </select></label>
     <label>${dir === 'entrada' ? 'Cliente' : 'Fornecedor'} no Conta Azul
       <span style="display:flex;gap:6px"><input id="lcBusca" placeholder="buscar nome (ex.: banco)" onkeydown="if(event.key==='Enter')buscarContatos()">

@@ -242,8 +242,14 @@ async function buscarCA() {
   $('btnBuscar').disabled = true;
   try {
     const de = $('de').value || somar(hojeISO(), -60), ate = $('ate').value || hojeISO();
-    msg('info', `Buscando contas a receber no Conta Azul (vencimento de ${C.dt(somar(de, -30))} a ${C.dt(somar(ate, 120))})…`);
-    const ps = await api('parcelas', { de: somar(de, -30), ate: somar(ate, 120), tipos: ['receber'], todos: true });
+    // o Conta Azul aceita no máximo 365 dias de vencimento por consulta: divide em partes de 360 dias
+    const ini = somar(de, -30), fim = somar(ate, 120), ps = [], vistos = new Set();
+    const partes = [];
+    for (let a = ini; a <= fim; a = somar(a, 360)) partes.push([a, somar(a, 359) < fim ? somar(a, 359) : fim]);
+    for (const [i, [a, b]] of partes.entries()) {
+      msg('info', `Buscando contas a receber no Conta Azul (vencimento de ${C.dt(a)} a ${C.dt(b)})${partes.length > 1 ? ` — parte ${i + 1} de ${partes.length}` : ''}…`);
+      for (const x of await api('parcelas', { de: a, ate: b, tipos: ['receber'], todos: true })) if (!vistos.has(x.id)) { vistos.add(x.id); ps.push(x); }
+    }
     contas = ps.map(p => ({ id: p.id, cliente: p.nome || '—', documento: p.documento || '', valor: p.valor, total: p.total || p.valor, vencimento: p.vencimento,
       competencia: p.competencia || '', descricao: p.descricao || '', criado_em: p.criado_em || '', status: p.status || '', pago: p.pago || 0 }));
     salvarLocal(); render();

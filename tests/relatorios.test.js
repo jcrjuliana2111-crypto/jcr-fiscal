@@ -78,3 +78,36 @@ test('despesas mês a mês por grupo e categoria', () => {
   assert.deepStrictEqual(d.totalPorMes, [4000, 5200]); // empréstimo (fora da DRE) não soma
   assert.deepStrictEqual(d.grupos.fora.porMes, [0, 2000]);
 });
+
+test('centro de custo: receita pelo NBS da nota, despesa por fornecedor/categoria, palpite e "a classificar"', () => {
+  const R = require('../relatorios/relatorios-core.js');
+  const notas = [{ numero: '30', nbs: '123012100', descricao: 'Serviço' }, { numero: '31', nbs: '', codServico: '04.03', descricao: 'Atendimento domiciliar' }];
+  const ctx = { notasPorNumero: new Map(notas.map(n => [n.numero, n])), notaDaConta: new Map(),
+    regras: { nbs: { '123012100': 'ambulancia' }, contato: { 'posto shell': 'ambulancia' }, categoria: { 'Material médico': 'homecare' } } };
+  const ev = [
+    { id: 'r1', tipo: 'receber', referencia: '030', descricao: '', contato: 'Hospital', categoria: 'Receita', competencia: '2026-11-05', vencimento: '2026-11-20', dataPagamento: '2026-11-20', total: 1000, pago: 1000, aberto: 0 },
+    { id: 'r2', tipo: 'receber', referencia: '', descricao: 'NFS-e 31 - Fulano', contato: 'Fulano', categoria: 'Receita', competencia: '2026-11-06', vencimento: '2026-12-06', total: 500, pago: 0, aberto: 500 },
+    { id: 'p1', tipo: 'pagar', descricao: 'Combustível', contato: 'Posto Shell', categoria: 'Combustível', competencia: '2026-11-10', vencimento: '2026-11-10', dataPagamento: '2026-11-10', total: 300, pago: 300, aberto: 0 },
+    { id: 'p2', tipo: 'pagar', descricao: 'Luvas', contato: 'Dental X', categoria: 'Material médico', competencia: '2026-11-11', vencimento: '2026-11-11', dataPagamento: '2026-11-11', total: 200, pago: 200, aberto: 0 },
+    { id: 'p3', tipo: 'pagar', descricao: 'Aluguel', contato: 'Imobiliária', categoria: 'Aluguel', competencia: '2026-11-01', vencimento: '2026-11-05', dataPagamento: '2026-11-05', total: 900, pago: 900, aberto: 0 },
+  ];
+  assert.deepStrictEqual(ev.map(e => [R.centroDe(e, ctx).centro, R.centroDe(e, ctx).origem]),
+    [['ambulancia', 'NBS'], ['homecare', 'palpite'], ['ambulancia', 'fornecedor'], ['homecare', 'categoria'], ['', '']]);
+  const c = R.centroCusto(ev, ctx, '2026-11-01', '2026-12-31', '2026-11-30');
+  assert.deepStrictEqual([c.centros.ambulancia.total.entradas, c.centros.ambulancia.total.saidas, c.centros.ambulancia.total.resultado], [1000, 300, 700]);
+  assert.deepStrictEqual([c.centros.homecare.total.entradasPrev, c.centros.homecare.total.despesa, c.centros.homecare.meses['2026-12'].entradasPrev], [500, 200, 500]);
+  assert.strictEqual(c.centros[''].total.saidas, 900);   // a classificar
+});
+
+test('cruza centro do NBS com a categoria do Conta Azul e sugere a troca', () => {
+  const R = require('../relatorios/relatorios-core.js');
+  const notas = new Map([['1', { numero: '1', nbs: '111' }], ['2', { numero: '2', nbs: '111' }], ['3', { numero: '3', nbs: '222' }]]);
+  const ctx = { notasPorNumero: notas, regras: { nbs: { '111': 'ambulancia', '222': 'homecare' } } };
+  const base = { tipo: 'receber', competencia: '2026-11-05', vencimento: '2026-11-05', total: 100, pago: 0, aberto: 100, contato: 'X' };
+  const ev = [{ ...base, id: 'a', referencia: '1', categoria: 'Receita Remoções' }, { ...base, id: 'b', referencia: '2', categoria: 'Receita Home Care' },
+    { ...base, id: 'c', referencia: '3', categoria: 'Receita de serviços' }, { ...base, id: 'd', referencia: '3', categoria: 'Receita Home Care' }];
+  const c = R.centroCusto(ev, ctx, '2026-11-01', '2026-11-30', '2026-11-01');
+  const s = R.sugestoesCategoria(c.classificados, ctx.regras);
+  assert.deepStrictEqual(s.map(x => [x.ev.id, x.categoriaAtual, x.sugerida]), [['b', 'Receita Home Care', 'Receita Remoções'], ['c', 'Receita de serviços', 'Receita Home Care']]);
+  assert.match(s[0].motivo, /NBS 111/);
+});

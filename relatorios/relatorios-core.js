@@ -224,10 +224,93 @@
     return { meses: ms, rotulos: ms.map(nomeMes), grupos, totalPorMes: arred(totalPorMes) };
   }
 
+
+  // ---------- centro de custo (ex.: Ambulância × Home Care) ----------
+  // Receita: herda o centro do NBS (ou código de serviço) da nota emitida ligada ao lançamento
+  // (conciliação do Contas a receber ou nº da nota no código de referência). Sem nota: regra por cliente
+  // ou categoria. Despesa: regra por fornecedor, depois por categoria. Por fim, palpite pelo texto.
+  // regras = { nbs: {codigo: centro}, contato: {nomeNormalizado: centro}, categoria: {categoria: centro} }
+  const CENTROS = { ambulancia: 'Ambulância', homecare: 'Home Care' };
+  function palpiteCentro(texto) {
+    const t = norm(texto);
+    if (/ambulan|remoc|resgate|uti movel|transporte (de |inter)?(pacient|hospital|sanit)|socorr|simples remocao/.test(t)) return 'ambulancia';
+    if (/home ?care|domicil|atendimento em casa|internacao domiciliar|cuidador|enfermagem|fisioterap|fonoaud/.test(t)) return 'homecare';
+    return '';
+  }
+  const codigoServico = n => (n && (n.nbs || n.codServico)) || '';
+  const soNum = s => String(s ?? '').replace(/\D/g, '').replace(/^0+/, '');
+  function centroDe(ev, ctx = {}) {
+    const rg = ctx.regras || {}, R0 = { nbs: rg.nbs || {}, contato: rg.contato || {}, categoria: rg.categoria || {} };
+    if (ev.tipo === 'receber') {
+      let nota = ctx.notaDaConta && ctx.notaDaConta.get(ev.id);
+      if (!nota && ctx.notasPorNumero) {
+        const ref = soNum(ev.referencia), m = /\b(?:nfs-?e|nf-?e|nf|nota)\s*(?:n[º°o.]*\s*)?(\d+)/i.exec(ev.descricao || '');
+        nota = (ref && ctx.notasPorNumero.get(ref)) || (m && ctx.notasPorNumero.get(soNum(m[1]))) || null;
+      }
+      if (nota) {
+        const cod = codigoServico(nota);
+        if (cod && R0.nbs[cod]) return { centro: R0.nbs[cod], origem: 'NBS', codigo: cod, nota };
+        const p = palpiteCentro(nota.descricao);
+        if (p) return { centro: p, origem: 'palpite', codigo: cod, nota };
+        if (cod) return { centro: '', origem: '', codigo: cod, nota };
+      }
+    }
+    const c = R0.contato[norm(ev.contato)] || R0.categoria[ev.categoria || ''];
+    if (c) return { centro: c, origem: R0.contato[norm(ev.contato)] ? (ev.tipo === 'receber' ? 'cliente' : 'fornecedor') : 'categoria' };
+    const p = palpiteCentro(`${ev.descricao || ''} ${ev.categoria || ''} ${ev.contato || ''}`);
+    return { centro: p, origem: p ? 'palpite' : '' };
+  }
+  // fluxo de caixa (pago na data do pagamento + em aberto no vencimento) e resultado por competência, por centro e mês
+  function centroCusto(eventos, ctx, de, ate, hoje) {
+    const ms = meses(de, ate), vazio = () => ({ entradas: 0, saidas: 0, entradasPrev: 0, saidasPrev: 0, receita: 0, despesa: 0 });
+    const por = {}; for (const k of [...Object.keys(CENTROS), '']) por[k] = { total: vazio(), meses: Object.fromEntries(ms.map(m => [m, vazio()])) };
+    const classificados = [];
+    for (const ev of eventos) {
+      const cc = centroDe(ev, ctx), alvo = por[cc.centro] || por[''], ent = ev.tipo === 'receber';
+      const soma = (campo, data, v) => { if (!(v > 0) || !data || data < de || data > ate) return false; const m = alvo.meses[data.slice(0, 7)]; if (!m) return false; m[campo] += v; alvo.total[campo] += v; return true; };
+      let entrou = false;
+      if (ev.pago > 0) entrou = soma(ent ? 'entradas' : 'saidas', ev.dataPagamento || ev.vencimento, ev.pago) || entrou;
+      if (ev.aberto > 0 && ev.vencimento) entrou = soma(ent ? 'entradasPrev' : 'saidasPrev', ev.vencimento < hoje ? hoje : ev.vencimento, ev.aberto) || entrou;
+      entrou = soma(ent ? 'receita' : 'despesa', ev.competencia || ev.vencimento, ev.total) || entrou;
+      if (entrou) classificados.push({ ev, ...cc });
+    }
+    const fecha = o => { for (const k in o) o[k] = r2(o[k]); o.geracao = r2(o.entradas + o.entradasPrev - o.saidas - o.saidasPrev); o.resultado = r2(o.receita - o.despesa);
+      o.margem = o.receita ? r2(o.resultado / o.receita * 100) : null; return o; };
+    for (const k in por) { fecha(por[k].total); for (const m in por[k].meses) fecha(por[k].meses[m]); }
+    return { meses: ms, rotulos: ms.map(nomeMes), centros: por, classificados };
+  }
+
+  // cruza o centro (NBS da nota / fornecedor) com a CATEGORIA do Conta Azul e sugere a troca quando não batem
+  // (categoria de outro centro, ou genérica quando existe uma categoria específica do centro).
+  function sugestoesCategoria(classificados, regras = {}) {
+    const rc = regras.categoria || {};
+    const centroCat = cat => rc[cat] || palpiteCentro(cat);
+    const usos = {};                                              // tipo|centro → {categoria: n}
+    for (const x of classificados) {
+      const cat = x.ev.categoria; if (!cat) continue;
+      const cc = centroCat(cat); if (!cc) continue;
+      const k = `${x.ev.tipo}|${cc}`; (usos[k] = usos[k] || {})[cat] = (usos[k][cat] || 0) + 1;
+    }
+    const melhor = (tipo, centro) => Object.entries(usos[`${tipo}|${centro}`] || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+    const out = [];
+    for (const x of classificados) {
+      if (!x.centro || x.origem === 'categoria' || (x.origem === 'palpite' && !x.nota)) continue;   // centro sem base firme: não sugere
+      const cat = x.ev.categoria || '', cc = centroCat(cat);
+      if (cc === x.centro) continue;
+      const sug = melhor(x.ev.tipo, x.centro);
+      if (!sug && cc === '') continue;                              // genérica e não há categoria do centro: nada a sugerir
+      out.push({ ev: x.ev, centro: x.centro, origem: x.origem, codigo: x.codigo || '', categoriaAtual: cat, centroCategoria: cc, sugerida: sug,
+        motivo: cc ? `categoria é de ${CENTROS[cc]}, mas ${x.origem === 'NBS' ? `o NBS ${x.codigo} da nota` : `o ${x.origem}`} indica ${CENTROS[x.centro]}`
+          : `categoria genérica; ${x.origem === 'NBS' ? `NBS ${x.codigo}` : x.origem} indica ${CENTROS[x.centro]}` });
+    }
+    return out;
+  }
+
   const variacao = (a, b) => ({ valor: r2(a - b), pct: b ? r2((a - b) / Math.abs(b) * 100) : null });
 
   const api = { norm, dt, meses, nomeMes, periodoAnterior, anoAnterior, presetPeriodo, GRUPOS, LINHAS_DRE, palpiteGrupo, grupoDe, chaveCat,
-    naDRE, montarDRE, dreMensal, despesasMensais, fluxoCaixa, saldoEm, balanco, variacao, somarDias };
+    naDRE, montarDRE, dreMensal, despesasMensais, fluxoCaixa, saldoEm, balanco, variacao, somarDias,
+    CENTROS, palpiteCentro, centroDe, centroCusto, sugestoesCategoria };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Relatorios = api;
 })(this);

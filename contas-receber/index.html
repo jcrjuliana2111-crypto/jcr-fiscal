@@ -460,22 +460,26 @@ const SIT = { conciliada: ['ok', 'Conciliada'], faltante: ['off', 'Nota sem lan�
   sugestao: ['warn', 'Sugestão'], provisao: ['warn', 'Provisão → nota'], cancelada: ['off', 'Cancelada lançada'] };
 function render() {
   if (!resultado || versaoCalc !== versao) { resultado = R.conciliar(notas, contas, vinculos, periodo()); versaoCalc = versao; }
-  const rs = resultado.resumo;
+  // cards e contagens das abas seguem os filtros (busca, situação, vencimento, emissão, valor…)
+  const q = C.norm($('busca').value);
+  const passaBusca = l => !q || C.norm([l.nota && l.nota.tomador, l.nota && l.nota.numero, l.conta && l.conta.cliente, l.conta && l.conta.descricao, l.conta && l.conta.referencia].join(' ')).includes(q);
+  const filtrando = !!(q || ['fStatus', 'fVencDe', 'fVencAte', 'fEmDe', 'fEmAte', 'fMin', 'fMax'].some(id => $(id).value) || $('fSemCliente').checked || $('fZero').checked);
+  const filt = filtrando ? resultado.linhas.filter(l => passaFiltros(l) && passaBusca(l)) : resultado.linhas;
+  const rs = filtrando ? resumoFiltrado(filt) : resultado.resumo;
+  const nContas = filtrando ? new Set(filt.filter(l => l.conta).map(l => l.conta.id)).size : contas.length;
   $('stats').innerHTML = [
     ['Notas emitidas', rs.notas + (rs.canceladas ? ` <small style="font-size:11px;color:var(--text3)">+${rs.canceladas} cancel.</small>` : '') + (rs.foraPeriodo ? ` <small style="font-size:11px;color:var(--text3)">(${rs.foraPeriodo} fora do período, não contadas)</small>` : '')],
     ['Conciliadas', rs.conciliadas + (rs.divergentes ? ` <small style="font-size:11px;color:var(--danger,#c0392b)">${rs.divergentes} c/ valor divergente (${brl(rs.valorDivergente)})</small>` : '')],
     ['Sugestões / provisões', `${rs.sugestoes} / ${rs.provisoes}`],
     ...(rs.canceladasLancadas ? [['Canceladas lançadas', `<span style="color:var(--danger,#c0392b)">${rs.canceladasLancadas}</span>`]] : []),
     ['Notas sem lançamento', `${rs.faltantes} <small style="font-size:12px">${brl(rs.valorFaltantes)}</small>`],
-    ['Recebimentos sem nota', `${rs.semNota} <small style="font-size:12px">${brl(rs.valorSemNota)}</small>`], ['Contas no Conta Azul', contas.length],
-  ].map(([l, v]) => `<div class="stat"><div class="stat-label">${l}</div><div class="stat-value">${v}</div></div>`).join('');
+    ['Recebimentos sem nota', `${rs.semNota} <small style="font-size:12px">${brl(rs.valorSemNota)}</small>`], ['Contas no Conta Azul', nContas],
+  ].map(([l, v]) => `<div class="stat"><div class="stat-label">${l}${filtrando ? ' <span style="text-transform:none;opacity:.7">(filtrado)</span>' : ''}</div><div class="stat-value">${v}</div></div>`).join('');
   const naAba = (l, t) => t === 'todas' || l.tipo === t || (t === 'divergente' && l.tipo === 'conciliada' && l.valorStatus && l.valorStatus !== 'ok') || (t === 'ajustes' && !!l.ajustes && !l.grupoSeguinte);
-  const qtd = t => resultado.linhas.filter(l => naAba(l, t)).length;
+  const qtd = t => filt.filter(l => naAba(l, t)).length;
   $('tabs').innerHTML = [['todas', 'Todas'], ['faltante', 'Notas sem lançamento'], ['provisao', 'Provisões'], ['sugestao', 'Sugestões'], ['divergente', 'Valor divergente'], ['ajustes', 'Ajustes no Conta Azul'], ['cancelada', 'Canceladas lançadas'], ['sem_nota', 'Recebimentos sem nota'], ['conciliada', 'Conciliadas']]
     .map(([t, n]) => `<div class="tab ${aba === t ? 'active' : ''}" onclick="aba='${t}';render()">${n} (${qtd(t)})</div>`).join('');
-  const q = C.norm($('busca').value);
-  const vis = resultado.linhas.filter(l => naAba(l, aba) && passaFiltros(l) &&
-    (!q || C.norm([l.nota && l.nota.tomador, l.nota && l.nota.numero, l.conta && l.conta.cliente, l.conta && l.conta.descricao, l.conta && l.conta.referencia].join(' ')).includes(q)))
+  const vis = filt.filter(l => naAba(l, aba))
     .sort((a, b) => String((a.nota && a.nota.emissao) || (a.conta && a.conta.vencimento)).localeCompare(String((b.nota && b.nota.emissao) || (b.conta && b.conta.vencimento))));
   $('linhas').innerHTML = vis.map(l => {
     const n = l.nota, c = l.conta, [cls, nome] = SIT[l.tipo], kn = n ? resultado.chave(n) : '';
@@ -509,6 +513,19 @@ function render() {
   $('btnCriarLote').style.display = [...marcadas].some(kn => resultado.linhas.some(l => l.tipo === 'faltante' && resultado.chave(l.nota) === kn)) ? '' : 'none';
 }
 // ---------- filtros ----------
+// resumo (cards) só das linhas que passam nos filtros
+function resumoFiltrado(ls) {
+  const conta = t => ls.filter(l => l.tipo === t).length;
+  const soma = t => r2(ls.filter(l => l.tipo === t).reduce((s, l) => s + (l.nota ? (l.nota.liquido || l.nota.valor) : r2(l.conta.total || l.conta.valor)), 0));
+  const div = ls.filter(l => l.tipo === 'conciliada' && l.valorStatus !== 'ok');
+  const em = n => (!$('fEmDe').value || n.emissao >= $('fEmDe').value) && (!$('fEmAte').value || n.emissao <= $('fEmAte').value);
+  const p = periodo(), noPer = n => !n.emissao || ((!p.de || n.emissao >= p.de) && (!p.ate || n.emissao <= p.ate));
+  return { notas: new Set(ls.filter(l => l.nota && l.tipo !== 'cancelada').map(l => l.nota)).size,
+    canceladas: notas.filter(n => n.cancelada && noPer(n) && em(n) && (!$('busca').value || C.norm(`${n.tomador} ${n.numero}`).includes(C.norm($('busca').value)))).length, foraPeriodo: 0, canceladasLancadas: conta('cancelada'),
+    conciliadas: conta('conciliada'), divergentes: div.length, valorDivergente: r2(div.reduce((s, l) => s + (l.diferenca || 0), 0)),
+    sugestoes: conta('sugestao'), provisoes: conta('provisao'), faltantes: conta('faltante'), semNota: conta('sem_nota'),
+    valorFaltantes: soma('faltante'), valorSemNota: soma('sem_nota') };
+}
 function passaFiltros(l) {
   const n = l.nota, c = l.conta, st = $('fStatus').value;
   const statusCA = !c ? 'semconta' : c.status === 'RECEBIDO' ? 'recebido' : c.status === 'ATRASADO' || (c.vencimento < hojeISO() && c.status !== 'RECEBIDO') ? 'atrasado' : 'aberto';

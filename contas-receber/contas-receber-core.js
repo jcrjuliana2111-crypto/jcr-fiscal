@@ -359,14 +359,22 @@
     return m[1].trim().split(' ').filter(Boolean).slice(0, 8).join(' ');
   }
   // sugestão para lançar a nota faltante no Conta Azul
+  // descrição do lançamento = nº da nota + a discriminação da nota como está (paciente, protocolo, mês… do jeito que a nota traz);
+  // o cliente já fica no campo Cliente do Conta Azul. Corta em 200 caracteres sem partir palavra.
+  function descricaoLancamento(n) {
+    const ini = `${n.tipo === 'NF-e' ? 'NF-e' : 'NFS'} ${n.numero}`, disc = String(n.descricao || '').replace(/\s+/g, ' ').trim();
+    let t = disc ? `${ini} - ${disc}` : ini;
+    if (t.length > 200) t = t.slice(0, 199).replace(/\s+\S*$/, '') + '…';
+    return { texto: t, paciente: pacienteDe(n.descricao) };
+  }
   function sugestao(n, prazoDias = 30) {
     const venc = n.emissao ? CP.data(new Date(Date.parse(n.emissao + 'T12:00:00') + prazoDias * 864e5)) : '';
-    const pac = pacienteDe(n.descricao);
-    return { descricao: `${n.tipo === 'NF-e' ? 'NF-e' : 'NFS'} ${n.numero} - ${n.tomador}${pac ? ` - Paciente ${pac}` : ''}`.slice(0, 200), valor: n.liquido || n.valor, paciente: pac,
+    const d = descricaoLancamento(n);
+    return { descricao: d.texto, valor: n.liquido || n.valor, paciente: d.paciente,
       competencia: n.emissao, vencimento: venc, observacao: n.descricao ? `Nota ${n.numero}: ${n.descricao}`.slice(0, 200) : '' };
   }
 
-  const api = { lerXML, lerPlanilha, conciliar, conferirValor, numerosRef, citacoes, refPadrao, infoPdf, notaDoPdf, pacienteDe, juntarNotas, sugestao, tag };
+  const api = { lerXML, lerPlanilha, conciliar, conferirValor, numerosRef, citacoes, refPadrao, infoPdf, notaDoPdf, pacienteDe, descricaoLancamento, juntarNotas, sugestao, tag };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ContasReceber = api;
 })(typeof window !== 'undefined' ? window : globalThis);

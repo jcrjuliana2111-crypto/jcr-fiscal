@@ -5,7 +5,7 @@
 # github.com/ReceitaFederal/calculadora-rtc-regime-regular (a rotina mensal faz isso sozinha).
 
 FROM maven:3.9-eclipse-temurin-21 AS build
-ARG RTC_REF=150cccbe414d4a5edea703e4f7a424af5aa222c7
+ARG RTC_REF=0d4b073da96db8d015e50736d1552bbc7623224e
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 RUN git init -q . && git remote add origin https://github.com/ReceitaFederal/calculadora-rtc-regime-regular.git \

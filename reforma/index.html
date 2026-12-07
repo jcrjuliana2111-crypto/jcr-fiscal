@@ -106,12 +106,63 @@ const redTxt = c => { const r = R.reducoes(c); return r.cbs === r.ibs_uf && r.ib
 
 // ── abas ──
 const ABAS = [
-  ['sim', '🧮 Simulador'], ['calc', '🧾 Calculadora oficial'], ['lote', '📥 Classificar XMLs'], ['tab', '🔎 Consultar tabelas'], ['crono', '🗓️ Cronograma'], ['api', '⚙️ Servidor oficial'],
+  ['sim', '🧮 Simulador'], ['calc', '🧾 Calculadora oficial'], ['lote', '📥 Classificar XMLs'], ['tab', '🔎 Consultar tabelas'], ['crono', '🗓️ Cronograma'], ['api', '⚙️ Servidor oficial'], ['bib', '📚 Biblioteca'],
 ];
 let aba = (location.hash || '#sim').slice(1);
 function tabs() { $('tabs').innerHTML = ABAS.map(([k, n]) => `<button class="tab ${aba === k ? 'on' : ''}" onclick="ir('${k}')">${n}</button>`).join(''); }
 function ir(k) { aba = k; history.replaceState(null, '', '#' + k); tabs(); render(); }
-function render() { (({ sim: telaSimulador, calc: telaCalc, lote: telaLote, tab: telaTabelas, crono: telaCronograma, api: telaApi })[aba] || telaSimulador)(); }
+function render() { (({ sim: telaSimulador, calc: telaCalc, lote: telaLote, tab: telaTabelas, crono: telaCronograma, api: telaApi, bib: telaBiblioteca })[aba] || telaSimulador)(); }
+
+
+// ═════════════════════════ BIBLIOTECA ═════════════════════════
+// Índice de estudo: arquivo do site (reforma/indice.html).
+// Materiais de venda: bucket PRIVADO "materiais" no Supabase; só abrem com login, por link temporário.
+const BUCKET = 'materiais';
+const tamanho = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+async function telaBiblioteca() {
+  $('view').innerHTML = `
+  <div class="card" style="margin-bottom:14px">
+    <h3 style="font:700 16px Syne,sans-serif;margin-bottom:6px">📖 Índice da Reforma Tributária (estudo)</h3>
+    <p class="muted" style="margin-bottom:10px">LC 214, LC 227, EC 132, Antes × Depois, Normas complementares e a aba <b>Regulamento 2.0</b> (Decreto 13.194/2026 e Resolução CGIBS 23/2026).</p>
+    <a class="btn" href="indice.html" target="_blank" rel="noopener">Abrir índice ↗</a>
+  </div>
+  <div class="card">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <div><h3 style="font:700 16px Syne,sans-serif">🔒 Materiais protegidos</h3>
+      <p class="muted">Apostilas e produtos para venda. Ficam numa pasta privada: só abrem com login, por um link que vale 5 minutos.</p></div>
+      <label class="btn sec" style="cursor:pointer">⬆️ Enviar arquivo<input type="file" id="bib-up" multiple style="display:none"></label>
+    </div>
+    <div id="bib-lista" class="muted">Carregando…</div>
+  </div>`;
+  $('bib-up').onchange = enviarMateriais;
+  listarMateriais();
+}
+async function listarMateriais() {
+  const { data, error } = await sb.storage.from(BUCKET).list('', { limit: 200, sortBy: { column: 'name', order: 'asc' } });
+  if (error) { $('bib-lista').innerHTML = `<span style="color:var(--danger)">Não consegui listar: ${esc(error.message)}</span>`; return; }
+  const arqs = (data || []).filter(a => a.id);
+  $('bib-lista').innerHTML = arqs.length ? `<table style="width:100%;border-collapse:collapse">${arqs.map(a => `
+    <tr style="border-top:1px solid var(--border)"><td style="padding:8px 4px">${esc(a.name)}</td>
+    <td class="muted" style="padding:8px 4px;white-space:nowrap">${a.metadata ? tamanho(a.metadata.size) : ''}</td>
+    <td style="padding:8px 4px;text-align:right"><button class="btn sec" data-arq="${esc(a.name)}">Abrir</button></td></tr>`).join('')}</table>`
+    : 'Nenhum material ainda. Use “Enviar arquivo”.';
+  $('bib-lista').querySelectorAll('[data-arq]').forEach(b => b.onclick = () => abrirMaterial(b.dataset.arq));
+}
+async function abrirMaterial(nome) {
+  const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(nome, 300);
+  if (error) return toast('Não consegui abrir: ' + error.message, true);
+  window.open(data.signedUrl, '_blank', 'noopener');
+}
+async function enviarMateriais(ev) {
+  const arqs = [...ev.target.files]; if (!arqs.length) return;
+  for (const f of arqs) {
+    const nome = f.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.\-]+/g, '_');
+    toast('Enviando ' + f.name + '…');
+    const { error } = await sb.storage.from(BUCKET).upload(nome, f, { upsert: true, contentType: f.type || undefined });
+    if (error) toast('Erro em ' + f.name + ': ' + error.message, true); else toast('✅ ' + f.name + ' enviado');
+  }
+  ev.target.value = ''; listarMateriais();
+}
 
 // ═════════════════════════ SIMULADOR ═════════════════════════
 let CLIENTES = [], SIMS = [];

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regulamento da CBS 2.0: o que mudou · Juliana Ribeiro</title>
+<meta name="description" content="As mudanças do Decreto 13.194/2026 no Regulamento da CBS, comentadas artigo por artigo: texto oficial, linha do tempo, explicação simples e exemplos práticos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0B1F4B;--navy2:#123A8C;--gold:#F2A900;--gold2:#FFC93C;--cream:#FFF8EC;--ink:#14213D;--green:#1F9D55;--red:#E5533D}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Montserrat,system-ui,sans-serif;color:var(--ink);background:var(--cream);line-height:1.55}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+.btn{display:inline-block;background:linear-gradient(135deg,var(--gold2),#F28C00);color:var(--navy);font-weight:900;font-size:18px;padding:16px 30px;border-radius:999px;text-decoration:none;box-shadow:0 6px 0 #B36A00;transition:transform .1s}
+.btn:hover{transform:translateY(-2px)}
+.btn small{display:block;font-size:12px;font-weight:700;opacity:.8}
+header{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:56px 0 64px;position:relative;overflow:hidden}
+header:after{content:"";position:absolute;right:-120px;top:-120px;width:420px;height:420px;border-radius:50%;background:rgba(255,201,60,.12)}
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;position:relative;z-index:1}
+.tag{display:inline-block;background:var(--red);color:#fff;font-weight:900;font-size:12px;letter-spacing:.08em;padding:6px 14px;border-radius:999px;margin-bottom:16px}
+h1{font-size:44px;line-height:1.08;margin:0 0 16px;font-weight:900}
+h1 span{color:var(--gold2)}
+.lead{font-size:18px;opacity:.92;margin:0 0 26px}
+.hero img{width:100%;border-radius:10px;box-shadow:0 20px 50px rgba(0,0,0,.45);transform:rotate(2deg)}
+.price{margin-top:18px;font-size:14px;opacity:.85}
+section{padding:56px 0}
+h2{font-size:30px;line-height:1.15;margin:0 0 10px;font-weight:900;color:var(--navy)}
+h2 + p.sub{margin:0 0 28px;font-size:17px;color:#3c4660}
+.pain{background:#fff}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{background:#fff;border:2px solid #F0DFB4;border-radius:16px;padding:20px}
+.pain .card{background:var(--cream)}
+.card b{display:block;font-size:17px;margin-bottom:6px;color:var(--navy)}
+.ico{font-size:28px;margin-bottom:6px}
+.anat{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.anat .card{display:flex;gap:14px;align-items:flex-start}
+.n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--navy2);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900}
+.timeline{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-radius:16px;overflow:hidden;margin-top:22px;border:2px solid #E9D9B4}
+.timeline div{padding:16px;background:#fff}
+.timeline div h4{margin:0 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.t0 h4{color:#7A7F8C}.t1 h4{color:var(--navy2)}.t2 h4{color:var(--green)}
+.parts{background:var(--navy);color:#fff}
+.parts h2{color:#fff}
+.parts ol{columns:2;column-gap:40px;padding-left:22px;margin:0;font-size:16px}
+.parts li{margin:0 0 10px;break-inside:avoid}
+.parts li b{color:var(--gold2)}
+.samples{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.samples figure{margin:0}
+.samples img{width:100%;border-radius:10px;box-shadow:0 10px 30px rgba(11,31,75,.25);background:#fff}
+.samples figcaption{font-size:13px;margin-top:8px;color:#3c4660;text-align:center}
+.who{background:#fff}
+.author{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center}
+.seal{width:120px;height:120px;border-radius:50%;background:linear-gradient(135deg,var(--gold2),#F28C00);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--navy);font-weight:900;text-align:center;line-height:1.05}
+.seal b{font-size:40px}
+.faq details{background:#fff;border:2px solid #F0DFB4;border-radius:14px;padding:14px 18px;margin-bottom:10px}
+.faq summary{font-weight:800;cursor:pointer;color:var(--navy)}
+.cta{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;text-align:center}
+.cta h2{color:#fff}
+.cta p{font-size:17px;opacity:.9}
+.list{list-style:none;padding:0;margin:0 0 26px;display:inline-block;text-align:left}
+.list li{margin:6px 0}
+.list li:before{content:"✔ ";color:var(--gold2);font-weight:900}
+footer{background:#08163A;color:#c9cfdd;font-size:13px;padding:24px 0;text-align:center}
+footer a{color:var(--gold2)}
+@media (max-width:820px){
+ .hero,.anat,.grid3,.samples,.timeline,.author{grid-template-columns:1fr}
+ h1{font-size:32px}
+ .parts ol{columns:1}
+ .hero img{max-width:340px;margin:0 auto;display:block}
+ .author{text-align:center}.seal{margin:0 auto}
+}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="wrap hero">
+  <div>
+   <span class="tag">ACABOU DE SAIR · DOU EXTRA DE 02/12/2026</span>
+   <h1>O Regulamento da CBS mudou. <span>Você já sabe o que mudou?</span></h1>
+   <p class="lead">O Decreto 13.194/2026 alterou ou incluiu <b>mais de 80 artigos</b> do Regulamento da CBS. Aqui está cada mudança <b>em uma página</b>: texto oficial, como era, como ficou e o que muda na prática.</p>
+   <a class="btn" href="https://pay.kiwify.com.br/SLtfg7i">QUERO O MATERIAL<small>PDF com 80 páginas · acesso imediato</small></a>
+   <p class="price">Pagamento seguro pela Kiwify · Pix, cartão ou boleto</p>
+  </div>
+  <img src="capa.jpg" alt="Capa do material Regulamento da CBS 2.0: o que mudou">
+ </div>
+</header>
+
+<section class="pain">
+ <div class="wrap">
+  <h2>Ler o decreto inteiro não cabe na sua rotina</h2>
+  <p class="sub">E errar uma regra nova custa caro, no seu caixa ou no do seu cliente.</p>
+  <div class="grid3">
+   <div class="card"><div class="ico">🧾</div><b>Nota do adiantamento em 5 dias</b>Recebeu sinal? Agora existe prazo para emitir a nota do pagamento antecipado.</div>
+   <div class="card"><div class="ico">🔏</div><b>Assinatura da nota mudou</b>Empresas voltam a precisar de certificado digital; MEI e pessoa física seguem com a assinatura avançada.</div>
+   <div class="card"><div class="ico">💸</div><b>Crédito em empréstimos e antecipação</b>Fórmulas novas para tomar crédito sobre juros e deságio acima da Selic e do DI.</div>
+  </div>
+ </div>
+</section>
+
+<section>
+ <div class="wrap">
+  <h2>Como cada página funciona</h2>
+  <p class="sub">Um artigo por página, sempre na mesma ordem. Você acha o que precisa em segundos.</p>
+  <div class="anat">
+   <div class="card"><span class="n">1</span><div><b>Texto oficial</b>A redação nova, tirada do Planalto.</div></div>
+   <div class="card"><span class="n">2</span><div><b>Explicando sem juridiquês</b>O que a regra faz, em duas ou três frases.</div></div>
+   <div class="card"><span class="n">3</span><div><b>Linha do tempo</b>Antes da reforma → Regulamento 1.0 → Regulamento 2.0.</div></div>
+   <div class="card"><span class="n">4</span><div><b>Quem precisa saber e quando consultar</b>Para você saber se a mudança é com você.</div></div>
+   <div class="card"><span class="n">5</span><div><b>Na prática</b>Exemplo com números e a conclusão.</div></div>
+   <div class="card"><span class="n">6</span><div><b>Atenção</b>O erro mais comum ou o risco da mudança.</div></div>
+  </div>
+  <div class="timeline">
+   <div class="t0"><h4>Antes da reforma</h4>Como era no PIS/Cofins, ICMS, ISS ou IPI, com a lei citada.</div>
+   <div class="t1"><h4>Regulamento 1.0 (abr/2026)</h4>A redação original do Decreto 12.955.</div>
+   <div class="t2"><h4>Regulamento 2.0 (dez/2026)</h4>O que mudou com o Decreto 13.194.</div>
+  </div>
+ </div>
+</section>
+
+<section class="parts">
+ <div class="wrap">
+  <h2>O que tem dentro: 80 páginas em 10 partes</h2>
+  <ol>
+   <li><b>Incidência e split payment:</b> brindes, doações, energia, FII/Fiagro e a nova ordem de quitação dos débitos.</li>
+   <li><b>Apuração e créditos:</b> ressarcimento, Simples no regime regular, vencimento, alíquota zero e a nova substituição de nota fiscal.</li>
+   <li><b>Suspensões e transição:</b> exportadora com 30%, cooperativas e o crédito sobre o estoque de 2027.</li>
+   <li><b>Pagamento antecipado e documentos:</b> nota em 5 dias, entrega em até 90 dias, assinatura e DeRE.</li>
+   <li><b>Alíquota zero, produtor rural e combustíveis.</b></li>
+   <li><b>Imóveis:</b> permuta com torna, construção civil, sinal e caução, redutor de ajuste e recálculo.</li>
+   <li><b>Zona Franca, ALC e regime automotivo.</b></li>
+   <li><b>Serviços financeiros:</b> crédito sobre empréstimos, factoring e debêntures, com as fórmulas.</li>
+   <li><b>Arranjos de pagamento e programas de pontos.</b></li>
+   <li><b>Seguros, planos de saúde, loterias e proteção veicular</b>, com quadro-resumo dos eventos da DeRE.</li>
+  </ol>
+ </div>
+</section>
+
+<section>
+ <div class="wrap">
+  <h2>Veja como são as páginas</h2>
+  <p class="sub">Três páginas reais do material.</p>
+  <div class="samples">
+   <figure><img src="amostra1.jpg" alt="Página do art. 11: pagamento antecipado" loading="lazy"><figcaption>Art. 11 · Pagamento antecipado</figcaption></figure>
+   <figure><img src="amostra2.jpg" alt="Página do art. 63: equipamentos do funcionário" loading="lazy"><figcaption>Art. 63 · Celular e notebook do funcionário</figcaption></figure>
+   <figure><img src="amostra3.jpg" alt="Página do art. 99: exportadora" loading="lazy"><figcaption>Art. 99 · Exportadora com 30%</figcaption></figure>
+  </div>
+ </div>
+</section>
+
+<section class="who">
+ <div class="wrap author">
+  <div class="seal"><b>17</b>anos na área tributária</div>
+  <div>
+   <h2>Quem preparou</h2>
+   <p><b>Juliana Ribeiro</b>, contadora, à frente da <b>JCR Consultoria e Serviços Tributários</b>. Atua com apuração, obrigações acessórias, recuperação tributária e Reforma Tributária para empresas de vários setores e estados.</p>
+  </div>
+ </div>
+</section>
+
+<section class="faq">
+ <div class="wrap">
+  <h2>Perguntas frequentes</h2>
+  <details><summary>Como recebo o material?</summary><p>Logo após a confirmação do pagamento você recebe o acesso por e-mail e baixa o PDF na área de membros.</p></details>
+  <details><summary>Serve para quem?</summary><p>Contadores, analistas fiscais, advogados tributaristas, empresários e estudantes que precisam entender rápido o que mudou na CBS.</p></details>
+  <details><summary>Fala só da CBS? E o IBS?</summary><p>O foco é o Regulamento da CBS. A Resolução CGIBS 23/2026 fez mudanças espelho no Regulamento do IBS, com algumas datas de vigência diferentes, que o material indica.</p></details>
+  <details><summary>Posso imprimir?</summary><p>Sim. O PDF está em formato A4.</p></details>
+  <details><summary>E se eu não gostar?</summary><p>Você tem 7 dias de garantia pela Kiwify para pedir o reembolso.</p></details>
+ </div>
+</section>
+
+<section class="cta">
+ <div class="wrap">
+  <h2>Atualize-se sobre o Regulamento 2.0 hoje</h2>
+  <ul class="list">
+   <li>80 páginas, uma por mudança</li>
+   <li>Texto oficial e linha do tempo em cada artigo</li>
+   <li>Exemplos práticos e alertas</li>
+   <li>Acesso imediato e 7 dias de garantia</li>
+  </ul><br>
+  <a class="btn" href="https://pay.kiwify.com.br/SLtfg7i">QUERO O MATERIAL<small>Pix, cartão ou boleto</small></a>
+ </div>
+</section>
+
+<footer>
+ <div class="wrap">JCR Consultoria e Serviços Tributários · Juliana Ribeiro, contadora · Dúvidas: <a href="https://wa.me/5519974021965">WhatsApp (19) 97402-1965</a><br>Material de estudo e orientação. Não substitui a leitura da norma oficial nem a análise do caso concreto.</div>
+</footer>
+</body>
+</html>

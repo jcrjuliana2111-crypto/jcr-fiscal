@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script src="../assets/jcr-guard.js"></script>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Índice da Reforma Tributária</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: uma ferramenta de consulta jurídica, densa e ordenada
+   IDEA o vade-mécum impresso com abas coloridas na borda, uma cor por Livro
+   PICTURE a grade de quadradinhos numerados, um por artigo, agrupada por Título
+   COLOUR papel branco, tinta quase preta; Livro I azul, Livro II vinho, Livro III ocre
+   TYPE Libre Franklin 800 para títulos e números + Source Sans 3 para texto
+   LAYOUT barra de busca e abas no topo; grade à esquerda e painel de leitura fixo à direita; no celular o painel vira folha inferior */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#16181c,#eceef1);--mut:light-dark(#5b6170,#a4abb8);--line:light-dark(#e3e5ea,#2a2e35);--panel:light-dark(#f6f7f9,#1a1d22);--l1:light-dark(#1d3f8f,#7ea2ff);--l2:light-dark(#9b1c31,#ff8597);--l3:light-dark(#8a5a00,#f0bb52);--t1:light-dark(#e6ecfa,#1c2a4a);--t2:light-dark(#f8e3e6,#3d1d24);--t3:light-dark(#f6ecd6,#3a2e14)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+header{padding:20px max(4vw,16px) 12px;border-bottom:1px solid var(--line)}
+h1{font:800 clamp(28px,4vw,40px)/1.05 "Libre Franklin",system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 14px;max-width:70ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#q{flex:1 1 260px;font:16px "Source Sans 3",sans-serif;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+#q:focus{outline:2px solid var(--l1);outline-offset:1px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.laws{display:flex;flex-wrap:wrap;gap:0;margin:0 0 14px;border-bottom:2px solid var(--ink)}
+.law{font:800 16px "Libre Franklin",sans-serif;border:0;background:none;color:var(--mut);padding:0 18px;min-height:46px;cursor:pointer;border-radius:8px 8px 0 0}
+.law[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.law:focus-visible{outline:2px solid var(--l1);outline-offset:2px}
+.tab{font:600 15px "Libre Franklin",sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:0 14px;min-height:44px;cursor:pointer}
+.tab[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab:focus-visible{outline:2px solid var(--l1);outline-offset:2px}
+.count{color:var(--mut);font-size:14px;white-space:nowrap}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:0;align-items:start}
+#grid{padding:8px max(4vw,16px) 40px}
+.livro{margin-top:18px;padding:10px 12px;border-radius:10px;font:800 18px/1.2 "Libre Franklin",sans-serif;color:#fff}
+.livro.L1{background:var(--l1)}.livro.L2{background:var(--l2)}.livro.L3{background:var(--l3)}
+:root[data-theme=dark] .livro,.livro{color:var(--bg)}
+.grp{margin:16px 0 4px}
+.grp h3{font:600 15px/1.3 "Libre Franklin",sans-serif;margin:0 0 2px}
+.grp p{margin:0 0 8px;color:var(--mut);font-size:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}
+.sitl{font:600 14px "Libre Franklin",sans-serif;margin:0 0 6px;color:var(--mut)}
+.sits{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.sit{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:600 15px "Source Sans 3",sans-serif;cursor:pointer}
+.sit[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.mapa{margin:16px 0 8px;padding:16px;border:1px solid var(--line);border-radius:12px}
+.mapa h2,.leg h2{font:800 18px "Libre Franklin",sans-serif;margin:0 0 4px}
+.hint{margin:0 0 10px;color:var(--mut);font-size:14px}
+.mrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;border:0;background:none;color:var(--ink);padding:7px 4px;border-radius:8px;cursor:pointer;text-align:left;font:15px "Source Sans 3",sans-serif;min-height:40px}
+.mrow:hover{background:var(--panel)}
+.mt{line-height:1.25}
+.mbar{height:14px;border-radius:4px;display:block}
+.mbar.L1{background:var(--l1)}.mbar.L2{background:var(--l2)}.mbar.L3{background:var(--l3)}
+.mn{font-size:13px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.leg{margin:14px 0 6px}
+.legs{display:flex;flex-wrap:wrap;gap:6px}
+.lg{min-height:36px;padding:0 12px;border-radius:999px;border:2px solid transparent;font:600 14px "Source Sans 3",sans-serif;cursor:pointer;background:var(--panel);color:var(--ink)}
+.lg.on{border-color:var(--ink)}
+.sc{margin:0 0 8px;color:var(--mut);font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.card{display:flex;flex-direction:column;gap:6px;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);cursor:pointer;font:15px/1.35 "Source Sans 3",sans-serif;text-decoration:none;width:100%}
+.card:hover{border-color:var(--ink)}
+.card.on{outline:2px solid var(--ink);outline-offset:-1px}
+.card.vet{opacity:.55}
+.cn{font:800 16px "Libre Franklin",sans-serif;font-variant-numeric:tabular-nums}
+.cn small{display:block;font:600 12px "Source Sans 3",sans-serif;color:var(--mut)}
+.cm{display:flex;flex-wrap:wrap;gap:4px}
+.tm{font-size:12px;padding:2px 8px;border-radius:6px;line-height:1.5}
+.tm.lst{background:var(--ink);color:var(--bg)}
+.ant{font-size:12px;padding:2px 8px;border-radius:6px;border:1px dashed var(--mut);color:var(--mut)}
+.ant:hover{color:var(--ink);border-color:var(--ink)}
+.trail{list-style:none;counter-reset:t;padding:0;margin:16px 0;display:grid;gap:8px}
+.trail li{counter-increment:t;display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;align-items:start}
+.trail li::before{content:counter(t);font:800 18px "Libre Franklin",sans-serif;color:var(--mut);padding-top:12px;text-align:right}
+aside h4{font:800 15px "Libre Franklin",sans-serif;margin:18px 0 8px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font:14px "Source Sans 3",sans-serif;padding:6px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);color:var(--ink)}
+button.tag{cursor:pointer;min-height:36px}
+button.tag:hover{border-color:var(--ink)}
+.who{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.chk{list-style:none;padding:0;margin:6px 0 0}
+.chk li{padding-left:24px;position:relative;margin-bottom:4px}
+.chk li::before{content:"✓";position:absolute;left:4px;font-weight:800;color:var(--l1)}
+.before{margin:18px 0;padding:12px;border-radius:10px;border:1px dashed var(--mut)}
+.before h4{margin-top:0}
+.before .goc{margin-top:8px}
+.cmp.flash{outline:3px solid var(--ink)}
+.tile{aspect-ratio:1;border-radius:8px;border:1px solid transparent;font:800 15px "Libre Franklin",sans-serif;cursor:pointer;display:grid;place-items:center;padding:2px;color:var(--ink);font-variant-numeric:tabular-nums}
+.L1 .tile{background:var(--t1)}.L2 .tile{background:var(--t2)}.L3 .tile{background:var(--t3)}
+.tile:hover{border-color:var(--ink)}
+.tile:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.tile.on{background:var(--ink)!important;color:var(--bg)}
+.tile.vet{opacity:.45;text-decoration:line-through}
+.tile.hit{box-shadow:0 0 0 2px var(--ink) inset}
+aside{position:sticky;top:0;height:100svh;overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:22px 20px}
+.art{font:800 44px/1 "Libre Franklin",sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+.path{font-size:14px;color:var(--mut);margin:0 0 14px}
+.sum{font-size:18px;line-height:1.45;margin:0 0 18px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;background:var(--ink);color:var(--bg);text-decoration:none;font:600 15px "Libre Franklin",sans-serif}
+.nav{display:flex;gap:8px;margin-top:14px}
+.nav button{flex:1;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;font:600 15px "Libre Franklin",sans-serif;cursor:pointer}
+.note{font-size:13px;color:var(--mut);margin-top:18px}
+.close{display:none}
+main.wide{grid-template-columns:minmax(0,1fr)}
+main.wide aside{display:none}
+.cmp{border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0;background:var(--bg)}
+.cmp h3{font:800 19px/1.2 "Libre Franklin",sans-serif;margin:0 0 10px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);gap:12px;align-items:stretch}
+.old,.new{border-radius:10px;padding:12px 14px}
+.old{background:var(--panel)}
+.L1 .new{background:var(--t1)}.L2 .new{background:var(--t2)}.L3 .new{background:var(--t3)}
+.old p,.new p{margin:0 0 10px}
+.lab{font:600 13px "Libre Franklin",sans-serif;color:var(--mut)}
+.arrow{display:grid;place-items:center;font:800 22px "Libre Franklin",sans-serif;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;min-height:36px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);text-decoration:none;font-size:14px}
+.chip:hover{border-color:var(--ink)}
+.when{margin:10px 0 0;font-size:14px;color:var(--mut)}
+.nlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:10px}
+.nor{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:12px;text-decoration:none;color:var(--ink);border:1px solid var(--line)}
+.L1.nor{background:var(--t1)}.L2.nor{background:var(--t2)}.L3.nor{background:var(--t3)}
+.nor:hover{border-color:var(--ink)}
+.nd{font-size:13px;color:var(--mut)}
+@media(max-width:700px){.cols{grid-template-columns:minmax(0,1fr)}.arrow{transform:rotate(90deg);height:22px}}
+.empty{color:var(--mut);padding:30px 0}
+.anx{margin-top:28px}
+.anx h2{font:800 22px "Libre Franklin",sans-serif;margin:0 0 8px}
+.anx ol{margin:0;padding-left:1.4em;columns:2 300px;column-gap:28px}
+.anx li{break-inside:avoid;margin-bottom:4px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}aside{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;max-height:62svh;border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);transform:translateY(110%);transition:transform .2s}aside.open{transform:none}.close{display:block;position:absolute;right:12px;top:10px;min-height:44px;min-width:44px;border:0;background:none;color:var(--ink);font-size:26px;cursor:pointer}.art{font-size:36px}}
+@media(prefers-reduced-motion:reduce){aside{transition:none}}
+</style>
+</head>
+<body>
+<header>
+<h1 id="h1">Índice da Reforma Tributária</h1>
+<p class="sub" id="sub"></p>
+<div class="laws" role="group" aria-label="Escolher norma">
+<button class="law" data-k="lc214" aria-pressed="true">LC 214/2025</button>
+<button class="law" data-k="lc227" aria-pressed="false">LC 227/2026</button>
+<button class="law" data-k="ec132" aria-pressed="false">EC 132/2023</button>
+<button class="law" data-k="rcbs" aria-pressed="false">Regulamento 2.0</button>
+<button class="law" data-k="cmp" aria-pressed="false">Antes × Depois</button>
+<button class="law" data-k="nor" aria-pressed="false">Normas complementares</button>
+</div>
+<p class="sitl">Comece pela sua situação</p>
+<div class="sits" id="trilhas"></div>
+<div class="bar">
+<input id="q" type="search" placeholder="Busque por número (ex.: 47) ou assunto (ex.: split payment)" aria-label="Buscar artigo">
+<div class="tabs" id="ltabs" role="group" aria-label="Filtrar por Livro"></div>
+<span class="count" id="count"></span>
+</div>
+</header>
+<main>
+<div id="grid"></div>
+<aside id="pane" aria-live="polite">
+<button class="close" id="close" aria-label="Fechar">×</button>
+<div id="det"></div>
+</aside>
+</main>
+<script>
+{
+const LAWS={};let G=[];
+const law=(k,o)=>{o.G=G=[];LAWS[k]=o};
+const P="https://www.planalto.gov.br/ccivil_03/";
+law("lc214",{nome:"LC 214/2025",tit:"LC 214/2025 artigo por artigo",sub:"Institui IBS, CBS e Imposto Seletivo. Texto compilado com as alterações da LC 227/2026.",
+ livros:{1:"Livro I — Do IBS e da CBS",2:"Livro II — Do Imposto Seletivo",3:"Livro III — Disposições finais e transitórias"},
+ tabs:{1:"Livro I · IBS e CBS",2:"Livro II · Seletivo",3:"Livro III · Demais"},
+ url:(n)=>P+"leis/lcp/lcp214.htm#art"+n.replace("-","").toLowerCase(),
+ anexos:["Cesta Básica Nacional — alíquota zero","Serviços de educação — redução de 60%","Serviços de saúde — redução de 60%","Dispositivos médicos — redução de 60%","Dispositivos de acessibilidade — redução de 60%","Nutrição enteral/parenteral e fórmulas — redução de 60%","Alimentos para consumo humano — redução de 60%","Higiene pessoal e limpeza — redução de 60%","Insumos agropecuários e aquícolas — redução de 60%","Produções artísticas e culturais — redução de 60%","Soberania e segurança cibernética — redução de 60%","Dispositivos médicos — alíquota zero","Dispositivos de acessibilidade — alíquota zero","Medicamentos — alíquota zero (revogado pela LC 227)","Hortícolas, frutas e ovos — alíquota zero","Piso da alíquota do IBS 2029–2077","Bens e serviços sujeitos ao Imposto Seletivo","Simples Nacional — Comércio","Simples Nacional — Indústria","Simples Nacional — Locação e serviços","Simples Nacional — Serviços do § 5º-C","Simples Nacional — Serviços do § 5º-I","MEI — valores fixos"]});
+const g=(L,t,c,s)=>G.push({L,t,c,a:s.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>{const i=x.indexOf("|");return[x.slice(0,i),x.slice(i+1)]})});
+
+g(1,"Título I — Normas gerais do IBS e da CBS","Cap. I — Disposições preliminares",`
+1|Institui o IBS (Estados, DF e Municípios) e a CBS (União).
+2|Princípio da neutralidade: o tributo não deve distorcer decisões de consumo e organização.
+3|Define operação com bens e serviços, fornecimento, fornecedor, adquirente e destinatário.`);
+g(1,"Título I — Normas gerais do IBS e da CBS","Cap. II — Operações com bens e serviços · Seções I a V: incidência, imunidades, fato gerador, local e base",`
+4|Incidência sobre operações onerosas com bens ou serviços.
+5|Incidência também em fornecimentos não onerosos ou abaixo do mercado, brindes e partes relacionadas.
+6|Hipóteses de não incidência: vínculo empregatício, transferências internas, dividendos, rendimentos financeiros.
+7|Especificação de fornecimentos na mesma operação; principal e acessório.
+7-A|Ordem de prevalência entre alíquota zero, suspensão, isenção, diferimento e redução.
+8|Imunidade das exportações de bens e serviços.
+9|Imunidades: entes públicos, templos, partidos, sindicatos, livros, fonogramas, ouro financeiro.
+10|Momento do fato gerador: o fornecimento.
+11|Local da operação conforme o tipo de bem ou serviço (princípio do destino).
+12|Base de cálculo: valor integral da operação, com inclusões e exclusões.
+13|Arbitramento da base pela administração tributária.`);
+g(1,"Título I — Normas gerais do IBS e da CBS","Cap. II · Seção VI — Alíquotas (padrão e de referência)",`
+14|Cada ente fixa sua alíquota por lei específica.
+15|Alíquota do IBS = soma das alíquotas estadual e municipal do destino.
+16|Alíquota única por ente para todas as operações, salvo exceções.
+17|Devolução ou cancelamento usa a alíquota da operação original.
+18|Alíquotas de referência fixadas por resolução do Senado.
+19|Leis que alterem a arrecadação exigem ajuste compensatório nas alíquotas.
+20|Projetos com impacto arrecadatório precisam de estimativa de efeito nas alíquotas de referência.`);
+g(1,"Título I — Normas gerais do IBS e da CBS","Cap. II · Seção VII — Sujeição passiva",`
+21|Quem é contribuinte do IBS e da CBS.
+22|Responsabilidade das plataformas digitais.
+23|Inscrição obrigatória de plataformas digitais, inclusive estrangeiras.
+24|Responsabilidade solidária de terceiros, como na falta de documento fiscal.
+25|Responsabilidade abrange correção, multas e encargos.
+26|Quem não é contribuinte: condomínios, consórcios, fundos de investimento (com ressalvas).`);
+g(1,"Título I — Normas gerais do IBS e da CBS","Cap. II · Seção VIII — Extinção dos débitos (pagamento, split payment, adquirente)",`
+27|Modalidades de extinção dos débitos.
+28|Quem recolhe nas operações com energia elétrica.
+29|Pagamento pelo contribuinte até o vencimento; multa e juros no atraso.
+30|Mecanismo automatizado de pagamento com autorização prévia.
+31|Institui o recolhimento na liquidação financeira (split payment).
+32|Procedimento padrão do split payment.
+33|Split payment simplificado, opcional, com percentual preestabelecido.
+34|Regras complementares do split payment.
+35|Implantação gradual e orçamento do split payment.
+36|Recolhimento pelo adquirente quando o pagamento não permite segregar.
+37|Pagamento pelo responsável tributário.`);
+g(1,"Título I — Normas gerais do IBS e da CBS","Cap. II · Seções IX a XIII — Restituição, ressarcimento, regimes, apuração, créditos e uso pessoal",`
+38|Restituição de pagamento indevido ou a maior.
+39|Ressarcimento de saldo credor e prazos de análise.
+40|Créditos com prazo reduzido de ressarcimento (ex.: ativo imobilizado).
+41|Regime regular; relação com Simples Nacional e MEI.
+42|Apuração centralizada de todos os estabelecimentos.
+43|Período de apuração mensal.
+44|Regulamento fixa prazo de apuração e vencimentos.
+45|Saldo a pagar = débitos menos créditos; apuração confessa dívida.
+46|Apuração assistida pelo Fisco; silêncio presume o saldo correto.
+47|Créditos nascem da extinção dos débitos das aquisições (não cumulatividade).
+48|Dispensa de comprovar o pagamento do fornecedor em hipóteses específicas.
+49|Operações imunes, isentas, zero, diferidas ou suspensas não geram crédito.
+50|Crédito na suspensão com exigência posterior.
+51|Imunidade e isenção anulam créditos anteriores, proporcionalmente.
+52|Alíquota zero mantém créditos anteriores.
+53|Ordem de uso dos créditos: compensação ou ressarcimento.
+54|Prazo de cinco anos para usar créditos.
+55|Créditos intransferíveis, salvo sucessão societária.
+56|Abrangência das regras de crédito.
+57|Bens e serviços de uso ou consumo pessoal: vedação de crédito.`);
+g(1,"Título I — Normas gerais do IBS e da CBS","Cap. III — Operacionalização (cadastro, documento fiscal, cidadania fiscal)",`
+58|Atuação conjunta CGIBS e RFB; plataforma unificada de apuração.
+59|Cadastro com identificação única.
+60|Obrigação de emitir documento fiscal eletrônico.
+61|Programas de incentivo à cidadania fiscal.
+62|Adaptação dos emissores; NFS-e no padrão nacional.`);
+g(1,"Título I — Normas gerais do IBS e da CBS","Cap. IV — Importações",`
+63|Incidência sobre importação de bens e serviços.
+64|Importação de serviços e bens imateriais (consumo no País).
+65|Fato gerador na importação de bens materiais: entrada no território.
+66|Bens que retornam ou são devolvidos sem incidência.
+67|Momento da apuração na importação.
+68|Local da importação de bens materiais.
+69|Base de cálculo: valor aduaneiro mais tributos listados.
+70|Conversão cambial pela taxa do Imposto de Importação.
+71|Alíquotas iguais às da aquisição interna.
+72|Contribuintes: importador e adquirente de mercadoria entrepostada.
+73|Responsáveis: transportador, depositário e beneficiários de regimes aduaneiros.
+74|Responsáveis solidários na importação.
+75|Inscrição dos sujeitos passivos da importação.
+76|Pagamento até a entrega dos bens.
+77|Quebras e acréscimos de granéis.
+78|Crédito do IBS/CBS pago na importação.`);
+g(1,"Título I — Normas gerais do IBS e da CBS","Cap. V — Exportações",`
+79|Exportações imunes, com manutenção de créditos.
+80|Exportação de serviços e bens imateriais.
+81|Exportação sem saída física em hipóteses específicas.
+81-A|Comprovação da exportação em 180 dias, sob pena de cobrança.
+82|Suspensão nas vendas a comercial exportadora habilitada.
+83|Cancelamento da habilitação da comercial exportadora.`);
+g(1,"Título II — Regimes aduaneiros especiais, ZPE e bens de capital","Cap. I — Regimes aduaneiros, bagagem, remessas e combustível de aeronaves",`
+84|Suspensão no trânsito aduaneiro.
+85|Suspensão nos regimes de depósito.
+86|Depósito alfandegado certificado: bens tidos como exportados.
+87|Lojas francas e consumo de bordo.
+88|Admissão e exportação temporárias.
+89|Uso econômico temporário: tributo proporcional ao tempo.
+90|Regimes de aperfeiçoamento (drawback suspensão).
+91|Drawback isenção e restituição não alcançam IBS/CBS.
+92|Aperfeiçoamento passivo: tributa a diferença de valor.
+93|Repetro: petróleo e gás.
+94|Isenção para bagagem e remessas de pessoa física.
+95|Responsabilidade do fornecedor estrangeiro em remessas.
+96|Plataforma digital responde em remessas intermediadas.
+97|Responsabilidade solidária do destinatário da remessa.
+98|Combustível para aeronave em tráfego internacional é exportação.
+98-A|Regimes aduaneiros para bens destinados ao exterior.
+98-B|Bem destruído sob controle aduaneiro: suspensão vira alíquota zero.`);
+g(1,"Título II — Regimes aduaneiros especiais, ZPE e bens de capital","Cap. II e III — ZPE, Reporto, Reidi, Renaval e bens de capital",`
+99|ZPE: suspensão na compra de máquinas e equipamentos.
+100|ZPE: suspensão em matérias-primas e insumos.
+101|Venda de ZPE ao mercado interno paga os tributos suspensos.
+102|Operações entre empresas de ZPE.
+103|Alíquota zero no transporte de e para ZPE.
+104|ZPE segue a legislação aduaneira.
+105|Reporto: bens portuários e ferroviários.
+106|Reidi: obras de infraestrutura.
+107|Renaval: construção e reparo naval.
+108|Crédito integral e imediato na compra de bens de capital.
+109|Suspensão para bens de capital por ato conjunto.
+110|Alíquota zero para tratores, máquinas agrícolas e veículos de carga de produtores e autônomos.
+111|Ativo de contrato de concessionárias equiparado a imobilizado.`);
+g(1,"Título III — Cashback e Cesta Básica Nacional","Cap. I — Devolução personalizada (cashback) · Cap. II — Cesta Básica",`
+112|Devolução de CBS pela União e de IBS pelos entes a famílias de baixa renda.
+113|Destinatários: famílias do CadÚnico com renda e CPF regulares.
+114|RFB gere a devolução da CBS.
+115|CGIBS gere a devolução do IBS.
+116|Momento da devolução definido em regulamento.
+117|Devolução como percentual do tributo pago em consumo documentado.
+118|Percentuais: 100% CBS e 20% IBS no botijão; 50% e 20% em serviços domiciliares; 20% nos demais.
+119|Procedimentos simplificados em localidades com dificuldade operacional.
+120|Devolução não pode superar o tributo suportado.
+121|Devoluções deduzidas da arrecadação.
+122|Sistema unificado de devolução entre os entes.
+123|Início: CBS em 2027, IBS em 2029.
+124|Devolução geral e devolução específica.
+125|Alíquota zero para a Cesta Básica Nacional de Alimentos (Anexo I).`);
+g(1,"Título IV — Regimes diferenciados","Cap. I a III — Disposições gerais, redução de 30% e de 60%",`
+126|Regimes diferenciados uniformes com redução ou crédito presumido.
+127|Redução de 30%: profissões intelectuais regulamentadas.
+128|Rol das operações com redução de 60%.
+129|Educação (Anexo II): redução de 60%.
+130|Saúde (Anexo III): redução de 60%.
+131|Dispositivos médicos (Anexo IV): redução de 60%.
+132|Dispositivos de acessibilidade (Anexo V): redução de 60%.
+133|Medicamentos registrados ou manipulados: redução de 60%.
+134|Revisão da lista de composições nutricionais (Anexo VI).
+135|Alimentos para consumo humano (Anexo VII): redução de 60%.
+136|Higiene pessoal e limpeza (Anexo VIII): redução de 60%.
+137|Produtos agropecuários, pesqueiros e florestais in natura: redução de 60%.
+138|Insumos agropecuários e aquícolas (Anexo IX): redução de 60%.
+139|Produções artísticas, culturais e audiovisuais nacionais (Anexo X): redução de 60%.
+140|Comunicação institucional à administração pública: redução de 60%.
+141|Atividades desportivas: redução de 60%.
+142|Soberania, segurança nacional e cibernética (Anexo XI): redução de 60%.`);
+g(1,"Título IV — Regimes diferenciados","Cap. IV a VI — Alíquota zero, transporte público e reabilitação urbana",`
+143|Rol das operações com alíquota zero.
+144|Dispositivos médicos com alíquota zero (Anexo XII).
+145|Dispositivos de acessibilidade com alíquota zero (Anexo XIII).
+146|Medicamentos com alíquota zero (lista periódica após a LC 227).
+147|Produtos de saúde menstrual: alíquota zero.
+148|Hortícolas, frutas e ovos (Anexo XV): alíquota zero.
+149|Automóveis para PcD, TEA e taxistas: alíquota zero.
+150|Critérios de deficiência para o benefício.
+151|Comprovação por laudo.
+152|Intervalo mínimo entre usos do benefício.
+153|Reconhecimento do direito pelo Fisco.
+154|Acessórios opcionais são tributados.
+155|Venda antecipada do veículo devolve o benefício.
+156|Pesquisa e desenvolvimento por ICT sem fins lucrativos: alíquota zero.
+157|Transporte público coletivo urbano e metropolitano: isenção.
+158|Reabilitação urbana de zonas históricas: reduções de 60% e 80%.
+159|Objetivos da reabilitação urbana.
+160|Projetos submetidos à Comissão Tripartite.
+161|Composição da Comissão Tripartite.
+162|Benefício restrito a projetos aprovados.
+163|Lei ordinária detalha a Comissão.`);
+g(1,"Título IV — Regimes diferenciados","Cap. VII a X — Produtor rural, transportador autônomo, reciclagem e bens usados",`
+164|Produtor rural abaixo do limite e integrado não são contribuintes.
+165|Opção do produtor rural pelo regime regular.
+166|Renúncia à opção.
+167|Atualização anual do limite pelo IPCA.
+168|Crédito presumido na compra de produtor não contribuinte.
+169|Crédito presumido no frete de transportador autônomo PF ou MEI.
+170|Crédito presumido na compra de resíduos para reciclagem.
+171|Crédito presumido na revenda de bens móveis usados comprados de PF.`);
+g(1,"Título V — Regimes específicos","Cap. I — Combustíveis",`
+172|Incidência única (monofásica) sobre combustíveis.
+173|Base de cálculo: quantidade.
+174|Alíquotas específicas por unidade, uniformes nacionalmente.
+175|Biocombustíveis e hidrogênio de baixa emissão com carga menor.
+176|Contribuintes do regime de combustíveis.
+177|Responsabilidade solidária do adquirente.
+178|Etanol anidro: retenção pela refinaria, formulador e importador.
+179|Responsabilidade em misturas com etanol anidro.
+180|Vedação de crédito em combustível para revenda, com exceções.`);
+g(1,"Título V — Regimes específicos","Cap. II — Serviços financeiros",`
+181|Serviços financeiros em regime específico.
+182|O que são serviços financeiros.
+183|Fornecedores sujeitos ao regime.
+184|Tarifas de conta seguem as regras gerais.
+185|Base de cálculo: receitas com deduções.
+186|Reversões de provisões e recuperações integram a base.
+187|Deduções permitidas e vedadas.
+188|Cooperativas: reversão proporcional de deduções.
+189|Alíquotas de 2027 a 2033 e depois.
+190|Créditos na aquisição de serviços financeiros.
+191|Obrigações acessórias das financeiras.
+192|Crédito, câmbio e títulos: base e deduções.
+193|Securitização e faturização.
+194|Crédito sobre despesas financeiras do tomador.
+195|Crédito do emissor de títulos de dívida.
+196|Crédito em cessão, desconto e factoring.
+197|Vedações de crédito para associados de cooperativas e operações em moeda estrangeira.
+198|Crédito sobre tarifas e comissões.
+199|Vedação de outros créditos.
+200|Bens dados em garantia.
+201|Arrendamento mercantil: base e alíquota.
+202|Arrendamento: dedução de despesas de captação.
+203|Crédito do arrendatário.
+204|Administração de consórcio: base.
+205|Crédito na administração de consórcio.
+206|Intermediação de consórcio.
+207|Gestão e administração de recursos.
+208|Serviços a fundos que não são financeiros.
+209|Fundos e cotistas sem crédito, salvo contribuinte regular.
+210|Informações sobre fundos e cotistas.
+211|Gestão prestada diretamente ao investidor.
+212|FGTS: alíquotas; FGTS não é contribuinte.
+213|Fundos garantidores e de políticas públicas fora da incidência.
+214|Arranjos de pagamento: regime e base.
+215|Credenciado como tomador do serviço.
+216|Destinatário nos demais arranjos.
+217|(REVOGADO) Obrigações acessórias de arranjos.
+218|Crédito do credenciado.
+218-A|Regulamento operacionaliza o § 3º do art. 214.
+219|Antecipação de recebíveis de arranjos.
+219-A|Programas de fidelidade tributados na emissão de pontos.
+220|Mercados organizados e depositárias centrais.
+221|Crédito do adquirente desses serviços.
+222|Informações a prestar por essas entidades.
+223|Seguros e resseguros: base.
+224|Previdência complementar: base.
+225|Capitalização: base.
+226|Sem crédito na previdência complementar.
+227|Informações de seguradoras.
+228|Intermediação de seguros.
+229|Serviços de ativos virtuais.
+230|Crédito na aquisição de ativos virtuais.
+231|Importação de serviços financeiros.
+232|Exportação de serviços financeiros.
+233|Alíquotas de transição 2027–2033 dos serviços financeiros.`);
+g(1,"Título V — Regimes específicos","Cap. III e IV — Planos de saúde e concursos de prognósticos",`
+234|Planos de assistência à saúde em regime específico.
+235|Planos de saúde: base de cálculo.
+236|Planos funerários seguem as mesmas regras.
+237|Planos de saúde: redução de 60%.
+238|Vedação de crédito ao adquirente, com exceção.
+239|Informações dos beneficiários.
+240|Intermediação de planos.
+241|Importação de planos de saúde.
+242|Planos para residentes no exterior.
+243|Planos de saúde para animais: redução de 30%.
+244|Concursos de prognósticos, apostas e fantasy sport.
+245|Base: arrecadação menos prêmios e destinações.
+246|Alíquotas dos prognósticos.
+247|Sem crédito ao apostador.
+248|Informações das operadoras.
+249|Importação de apostas virtuais.
+250|Exportação de apostas virtuais.`);
+g(1,"Título V — Regimes específicos","Cap. V — Bens imóveis",`
+251|Operações com imóveis; regras para pessoas físicas.
+252|Operações com imóveis tributadas e exclusões.
+253|Locação residencial até 90 dias tratada como hotelaria.
+254|Momento do fato gerador nas operações com imóveis.
+255|Base de cálculo nas operações com imóveis.
+256|Valor de referência do imóvel.
+257|Redutor de ajuste a partir de 2027.
+258|Valor inicial do redutor de ajuste.
+259|Redutor social na venda de residencial novo e lote.
+260|Redutor social de R$ 600 por mês na locação residencial.
+261|Redução de 50% (venda) e 70% (locação e cessão).
+262|Incorporação e parcelamento do solo.
+263|Contribuintes nas operações com imóveis.
+264|Sociedade em conta de participação.
+265|Inscrição no CIB/Sinter.
+266|Prazos de inscrição no CIB.
+267|Certidão negativa de débitos do imóvel.
+268|Obrigações de tabeliães e registradores.
+269|Identificação cadastral da obra.
+270|Apuração por empreendimento.`);
+g(1,"Título V — Regimes específicos","Cap. VI a X — Cooperativas, bares, hotelaria, transporte, turismo, SAF, missões e disposições comuns",`
+271|Cooperativas: alíquota zero em operações com associados.
+272|Transferência de créditos do associado.
+273|Bares e restaurantes em regime específico.
+274|Bares e restaurantes: base e exclusão de gorjetas.
+275|Bares e restaurantes: redução de 40%.
+276|Sem crédito ao adquirente de alimentação.
+277|Hotelaria e parques em regime específico.
+278|Conceito de hotelaria.
+279|Conceito de parque de diversão e temático.
+280|Hotelaria e parques: base.
+281|Hotelaria e parques: redução de 40%.
+282|Créditos dos fornecedores.
+283|Sem crédito ao adquirente.
+284|Transporte coletivo de passageiros em regime específico.
+285|Transporte ferroviário e hidroviário urbano e metropolitano: redução de 100%.
+286|Transporte intermunicipal e interestadual: redução de 40%.
+287|Transporte aéreo regional de passageiros e carga: redução de 40%.
+288|Agências de turismo em regime específico.
+289|Agências: base deduzindo repasses.
+290|Crédito sobre a intermediação.
+291|Créditos da agência.
+292|SAF em regime específico.
+293|Tributo Específico do Futebol (TEF).
+294|Alíquotas do TEF 2027–2032.
+295|Importação de direitos de atletas.
+296|Cessão de atletas ao exterior.
+297|Tratados internacionais.
+298|Reembolso a missões diplomáticas.
+299|Regulamentação dos tratados.
+300|Apuração mensal nos regimes específicos.
+301|Base negativa compensável em cinco anos.
+302|Créditos nos regimes específicos.
+303|Vedação de crédito duplicado.
+304|Normas gerais nas operações fora do regime.
+305|Obrigações acessórias uniformes.
+306|Compras públicas de serviços financeiros e de saúde.
+307|Aplicação subsidiária das normas gerais.`);
+g(1,"Título VI — Regimes diferenciados da CBS","Cap. I — Prouni · Cap. II — Regime automotivo",`
+308|CBS zero para ensino superior no Prouni.
+309|Crédito presumido de CBS para veículos elétricos até 2032.
+310|Vedação de cumulação de benefícios.
+311|Percentuais decrescentes em 60 meses.
+312|Cálculo do crédito presumido.
+313|Uso apenas em compensação.
+314|Cancelamento ou suspensão da habilitação.
+315|Devolução do crédito no cancelamento.
+316|Prorrogação de benefícios de IPI até 2026.`);
+g(1,"Título VII — Administração do IBS e da CBS","Regulamento, harmonização, consulta e contencioso",`
+317|Competências regulamentares do CGIBS e da União.
+318|Dever de harmonização de normas e interpretações.
+319|Comitê de Harmonização e Fórum das Procuradorias.
+320|Funcionamento dos colegiados.
+321|Comitê de Harmonização: resoluções vinculantes.
+322|Fórum de Harmonização Jurídica.
+323|Atos conjuntos de harmonização.
+323-A|Direito à consulta escrita.
+323-B|Solução de consulta pelo CGIBS e RFB.
+323-C|Efeitos da consulta.
+323-D|Consulta não suspende prazos de pagamento.
+323-E|Proteção a quem segue a consulta.
+323-F|Solução de consulta é irrecorrível.
+323-G|Recurso especial de uniformização.
+323-H|Incidentes de uniformização.
+323-I|Decisões paradigmas.
+323-J|Legitimados no incidente repetitivo.
+323-K|Incidente por provimento vinculante.
+323-L|Legitimados e suspensão da exigibilidade.
+323-M|Regulamentação dos incidentes.`);
+g(1,"Título VII — Administração do IBS e da CBS","Fiscalização, lançamento e penalidades",`
+324|União fiscaliza CBS; Estados, DF e Municípios fiscalizam IBS.
+325|Compartilhamento de provas entre fiscos.
+326|Delegação recíproca de fiscalização de pequeno valor.
+327|Delegação de julgamento de pequeno valor.
+327-A|Suframa fiscaliza PPB na ZFM.
+328|Início do procedimento fiscal.
+329|Cruzamento de dados não afasta a espontaneidade.
+330|Auto de infração.
+331|Autos distintos por tributo.
+332|Intimação por domicílio tributário eletrônico.
+333|Sistema eletrônico compartilhado.
+334|(VETADO)
+335|Presunções de omissão de receita.
+336|Guarda de documentos até a decadência.
+337|Documentação de sistemas.
+338|Hipóteses do Regime Especial de Fiscalização.
+339|Medidas do REF.
+340|Disciplina do REF.
+341|Multas dobradas no REF.
+341-A|Conceito de infração tributária.
+341-B|Ordem de cálculo das multas.
+341-C|UPF de R$ 200 atualizada pelo IPCA.
+341-D|Penalidades cumulativas.
+341-E|Penalidade não exclui o tributo.
+341-F|Multa de ofício de 75%, majorada em fraude.
+341-G|Multas por obrigações acessórias.
+341-H|Reduções de multa por pagamento ou parcelamento.`);
+g(1,"Título VIII — Transição","Cap. I — Alíquotas na transição e alíquotas de referência",`
+342|Remissão às regras do IBS na transição.
+343|IBS 2026: 0,1% estadual.
+344|IBS 2027–2028: 0,05% estadual e 0,05% municipal.
+345|Remissão às regras da CBS na transição.
+346|CBS 2026: 0,9%.
+347|CBS 2027–2028: referência menos 0,1 ponto.
+348|2026: compensação com PIS/Cofins ou dispensa de recolhimento.
+349|Senado fixa as referências com cálculo do TCU.
+350|Receitas de referência dos entes.
+351|Receitas usadas no cálculo.
+352|Base do cálculo da referência da CBS.
+353|Referência da CBS 2027.
+354|Referência da CBS 2028.
+355|Referência da CBS 2029.
+356|Referência da CBS 2030.
+357|Referência da CBS 2031.
+358|Referência da CBS 2032.
+359|Referência da CBS 2033.
+360|Base do cálculo das referências do IBS.
+361|Referência do IBS 2029.
+362|Referência do IBS 2030.
+363|Referência do IBS 2031.
+364|Referência do IBS 2032.
+365|Referência do IBS 2033.
+366|2034 e 2035 mantêm as alíquotas de 2033.
+367|Tetos de referência.
+368|Redução da CBS 2030 se exceder o teto.
+369|Redução em 2035 se exceder o teto de 26,5%.
+370|Redutor nas compras públicas.`);
+g(1,"Título VIII — Transição","Cap. II a VII — Limites, contratos, saldos de PIS/Cofins, benefícios de ICMS e bens de capital",`
+371|Piso das alíquotas do IBS 2029–2077 (Anexo XVI).
+372|Compras governamentais na transição.
+373|Escopo do reequilíbrio de contratos.
+374|Reequilíbrio de contratos administrativos.
+375|Revisão de ofício quando a carga cair.
+376|Pedido de reequilíbrio pelo contratado.
+377|Aplicação subsidiária da lei do contrato.
+378|Saldos de PIS/Cofins continuam válidos.
+379|Crédito de CBS em devoluções de vendas anteriores.
+380|Créditos de depreciação viram presumidos.
+381|Crédito presumido sobre estoque em 1º/1/2027.
+382|Prioridade dos créditos de PIS/Cofins.
+383|Prazo de cinco anos.
+384|Compensação de benefícios onerosos de ICMS.
+385|Conceitos da compensação.
+386|Competências da RFB.
+387|Competências dos Auditores-Fiscais.
+388|Beneficiários da compensação.
+389|Requisitos de habilitação.
+390|Indeferimento, suspensão e cancelamento.
+391|Demonstração mensal do crédito.
+392|Reconhecimento e pagamento em 60 dias.
+393|Autorregularização.
+394|Revisão do crédito e rito.
+395|Constituição do crédito da União.
+396|Representação penal.
+397|Comunicação pelas unidades federadas.
+398|Representação fiscal estadual.
+399|Informações à RFB.
+400|Lista mensal de beneficiários.
+401|Tratamento tributário dos valores.
+402|Grupo de trabalho de benefícios.
+403|Sistema eletrônico da compensação.
+404|União complementa o Fundo.
+405|Saldo do Fundo em 2032.
+406|Venda de bens de capital usados na transição.
+407|Revenda de bens de capital usados.
+408|Disposições finais da transição; substituição de PIS/Cofins.`);
+g(2,"Título I — Disposições preliminares · Título II — Normas gerais","Fato gerador, base, alíquotas, contribuintes e pagamento",`
+409|Institui o Imposto Seletivo sobre bens e serviços prejudiciais.
+410|Incidência única, sem créditos.
+411|RFB administra o Imposto Seletivo.
+412|Momento do fato gerador.
+413|Não incidência: energia, telecom e bens com redução constitucional.
+414|Base de cálculo por tipo de operação.
+415|Base na comercialização ad valorem.
+416|Partes relacionadas: piso no valor de mercado.
+417|Exclusões da base.
+418|Devoluções abatidas.
+419|Alíquotas de veículos por lei ordinária, com critérios ambientais.
+420|Alíquota zero para veículos de beneficiários.
+421|Aeronaves e embarcações.
+422|Demais produtos: alíquotas e limites.
+423|Gás natural como insumo: alíquota zero.
+424|Contribuintes do IS.
+425|Responsáveis pelo IS.
+426|Não incidência na venda a comercial exportadora.
+427|Responsabilidade da exportadora.
+428|Perdimento de fumígenos sem documento.
+429|Restrição à venda de tabaco em folha.
+430|Apuração mensal.
+431|Apuração consolidada.
+432|Pagamento.
+433|Pagamento centralizado e split payment.`);
+g(2,"Título III — Importações · Título IV — Disposições finais","",`
+434|IS na importação.
+435|Isenção para bagagem e remessas.
+436|Alíquotas específicas atualizadas pelo IPCA.
+437|Comunicação eletrônica.
+438|Regulamento do IS pelo Presidente da República.`);
+g(3,"Título I — ZFM, áreas de livre comércio, turista, PNCT e split payment","Cap. I — Zona Franca de Manaus",`
+439|Benefícios da ZFM até o prazo do ADCT.
+440|Conceitos: indústria incentivada, bem intermediário e final.
+441|Produtos excluídos do regime da ZFM.
+442|Habilitação aos incentivos.
+443|Suspensão na importação pela indústria incentivada.
+444|Crédito presumido de IBS na importação para revenda.
+445|Alíquota zero em vendas nacionais para a ZFM.
+446|IBS na entrada no Amazonas.
+447|Crédito presumido de IBS nas aquisições nacionais.
+448|Alíquota zero entre indústrias incentivadas.
+449|Crédito presumido sobre bem intermediário.
+450|Créditos presumidos da indústria incentivada.
+451|CBS zero em operações internas na ZFM.
+452|Uso dos créditos presumidos em cinco anos.
+453|Demais operações seguem as regras gerais.
+454|IPI zero para produtos da ZFM a partir de 2027.
+455|Bens sem similar nacional.
+456|Renúncia considerada nas alíquotas de referência.
+457|Contrapartida de 1,5% pelo Amazonas.`);
+g(3,"Título I — ZFM, áreas de livre comércio, turista, PNCT e split payment","Cap. II a V — Áreas de livre comércio, turista, conformidade e penalidades do split",`
+458|Benefícios das áreas de livre comércio até o ADCT.
+459|Áreas contempladas.
+460|Habilitação.
+461|Suspensão na importação.
+462|Crédito presumido na importação para revenda.
+463|Alíquota zero em vendas nacionais às áreas.
+464|IBS na entrada no estado.
+465|Crédito presumido de IBS.
+466|CBS zero em operações internas.
+467|Crédito presumido de CBS.
+468|Uso dos créditos em cinco anos.
+469|Partes relacionadas.
+470|Renúncia considerada nas referências.
+471|Devolução ao turista estrangeiro.
+471-A|Programa Nacional de Conformidade Tributária (PNCT).
+471-B|Objetivos do PNCT.
+471-C|Benefícios do PNCT.
+471-D|Penalidades a instituições de pagamento no split.
+471-E|Sanções por reincidência.
+471-F|Prazo de impugnação.`);
+g(3,"Título II — Compras governamentais · Título III — Disposições transitórias","Avaliação, IPI, Comitê Gestor provisório e imóveis na transição",`
+472|Redução das alíquotas nas compras públicas.
+473|Arrecadação destinada ao ente contratante.
+474|Redução de créditos presumidos 2029–2032.
+475|Avaliação quinquenal dos regimes e teto de carga.
+476|Avaliação quinquenal do IS.
+477|Compensação aos entes pela substituição do IPI.
+478|Valor de referência da compensação.
+479|Critérios de repasse.
+480|CGIBS provisório.
+481|Conselho Superior provisório.
+482|Requisitos dos conselheiros.
+482-A|Arts. 480 a 482 só para o CGIBS provisório.
+483|Instalação do Conselho Superior.
+484|Financiamento da União ao CGIBS até R$ 3,8 bi.
+485|Incorporação iniciada antes de 2029: regime opcional.
+486|Parcelamento do solo: opção de 3,65%.
+487|Locação e arrendamento: opção de 3,65%.
+488|Dedução na alienação de imóveis comprados 2027–2032.
+489|Distribuição da receita do art. 487.
+490|Fundo de Arrendamento Residencial.`);
+g(3,"Título IV — Disposições finais","Alterações em outras leis, revogações e vigência",`
+491|Órgão sucessor em fusão ou extinção.
+492|Definição de NCM/SH e NBS.
+493|Índices substitutos (Selic, DI, IPCA).
+493-A|Associação pública RFB-CGIBS para sistemas.
+494|(VETADO)
+495|(VETADO)
+496|Altera o CTN: imunidade de templos.
+497|Altera o DL 37/1966: DI como confissão.
+498|Altera a Lei 10.931/2004: patrimônio de afetação.
+499|Altera a Lei 7.998/1990: CBS ao FAT.
+500|Altera a Lei 8.019/1990: CBS ao FAT e BNDES.
+501|Altera a LC 87/1996: redução do ICMS 2029–2032.
+502|Altera a Lei 9.430/1996: retenções federais.
+503|Altera a Lei 9.432/1997.
+504|Altera a Lei 9.718/1998: variações cambiais.
+505|Altera a Lei 9.779/1999.
+506|Altera a MP 2.158-35/2001.
+507|Altera a Lei 10.637/2002.
+508|Altera a LC 116/2003: redução do ISS 2029–2032.
+509|Altera a Lei 10.833/2003.
+510|Altera a Lei 10.931/2004: RET de incorporação.
+511|Altera a Lei 11.033/2004: Reporto.
+512|Altera a Lei 11.051/2004.
+513|Altera a Lei 11.079/2004: PPP.
+514|Altera a Lei 11.096/2005: Prouni.
+515|Altera a Lei 11.196/2005.
+516|Altera a LC 123/2006: Simples Nacional.
+517|Altera a LC 123/2006: IBS e CBS no Simples.
+518|Altera a LC 123/2006: IBS no Simples.
+519|Novos Anexos I a V da LC 123.
+520|Anexo VII da LC 123 (MEI).
+521|Altera a Lei 11.488/2007.
+522|Altera a Lei 11.508/2007: ZPE.
+523|Altera a Lei 11.898/2009.
+524|Altera a Lei 11.945/2009.
+525|Altera a Lei 12.249/2010.
+526|Altera a Lei 12.350/2010.
+527|Altera a Lei 12.431/2011.
+528|Altera a Lei 12.598/2012.
+529|Altera a Lei 12.599/2012.
+530|Altera a Lei 12.715/2012.
+531|Altera a Lei 13.097/2015.
+532|Altera a Lei 13.586/2017.
+533|Altera a Lei 14.148/2021.
+534|Altera a Lei 14.789/2023.
+535|Altera a LC 101/2000.
+536|(VETADO)
+537|Altera a Lei 9.718/1998: etanol.
+538|Altera a Lei 10.637/2002: etanol.
+539|Altera a Lei 10.833/2003: etanol.
+540|Revoga dispositivos da Lei 9.718/1998.
+541|Revogação a partir de 2025 na LC 123.
+542|Revogações a partir de 2027 (PIS/Cofins).
+543|Revogações a partir de 2033 (LC 87 e LC 116).
+544|Vigência e produção de efeitos.`);
+
+law("lc227",{nome:"LC 227/2026",tit:"LC 227/2026 artigo por artigo",sub:"Comitê Gestor do IBS, processo administrativo, distribuição da arrecadação, saldos de ICMS e normas gerais do ITCMD.",
+ livros:{1:"Livro I — Da administração e gestão do IBS",2:"Livro II — Do ITCMD",3:"Livro III — Disposições finais"},
+ tabs:{1:"Livro I · Gestão do IBS",2:"Livro II · ITCMD",3:"Livro III · Finais"},
+ url:(n)=>P+"leis/lcp/lcp227.htm#art"+n.replace("-","").toLowerCase()});
+g(1,"Título I — Do Comitê Gestor do IBS (CGIBS)","Cap. I e II — Disposições gerais, competências e fiscalização coordenada",`
+1|Institui o CGIBS, entidade pública técnica e operacional sediada no DF.
+2|Estados, DF e Municípios exercem as competências do IBS só por meio do CGIBS.
+3|Fiscalização por cada administração em seu território e, em hipóteses, fora dele.
+4|CGIBS coordena a fiscalização integrada; vedada divisão por setor ou porte.
+5|CGIBS coordena cobrança e representação administrativa e judicial do IBS.
+6|Regras de fiscalização e cobrança valem para o IBS do Simples Nacional.`);
+g(1,"Título I — Do Comitê Gestor do IBS (CGIBS)","Cap. III — Estrutura: Conselho Superior, Presidência, Corregedoria, Auditoria e Diretoria",`
+7|Órgãos do CGIBS, sigilo fiscal e conflito de interesses.
+8|Conselho Superior: 27 membros de Estados/DF e 27 de Municípios/DF.
+9|Requisitos, mandato de dois anos e perda do cargo dos conselheiros.
+10|Deliberações exigem maiorias cumulativas de Estados, população e Municípios.
+11|Competências do Conselho: eleger diretores, aprovar regulamento e orçamento.
+12|Atribuições do Presidente do CGIBS.
+13|Vice-Presidência com dois Vice-Presidentes.
+14|Primeiro Vice-Presidente substitui o Presidente.
+15|Segundo Vice-Presidente substitui o Primeiro.
+16|Eleição de Presidente e Vices para mandato de dois anos.
+17|Alternância da presidência entre Estados e Municípios.
+18|Secretaria-Geral de apoio ao Conselho.
+19|Assessoria de Relações Institucionais e Interfederativas.
+20|Funções da Assessoria: comunicação, imprensa e ouvidoria.
+21|Corregedoria: disciplina de servidores e empregados.
+22|Competências da Corregedoria.
+23|Auditoria Interna; reserva de 30% dos cargos a mulheres.
+24|Funções da Auditoria Interna.
+25|Diretoria Executiva como órgão técnico e executivo.
+26|Composição e mandato da Diretoria Executiva.
+27|Competências da Diretoria Executiva.
+28|Eleição do Diretor-Executivo com alternância bienal.
+29|Atribuições do Diretor-Executivo.
+30|As nove diretorias do CGIBS.
+31|Diretoria de Fiscalização.
+32|Diretoria de Arrecadação e Cobrança.
+33|Diretoria de Tributação: regulamento único e pareceres.
+34|Diretoria de Informações Econômico-Fiscais: cadastro e documentos fiscais.
+35|Diretoria de Tecnologia da Informação.
+36|Diretoria de Revisão do Crédito Tributário.
+37|Diretoria Administrativa.
+38|Diretoria de Procuradorias: dívida ativa e cobrança judicial.
+39|Diretoria de Tesouraria: distribuição de recursos.`);
+g(1,"Título I — Do Comitê Gestor do IBS (CGIBS)","Cap. IV a VIII — Controle externo, transparência, orçamento, contratações e transição",`
+40|Controle externo coordenado pelos Tribunais de Contas.
+41|Relatório bimestral da execução orçamentária.
+42|Relatório quadrimestral de gestão fiscal.
+43|Relatórios mensais de arrecadação, compensações e transferências.
+44|Demonstrações contábeis anuais.
+45|Receitas e despesas em demonstrativos próprios.
+46|Fontes de receita do CGIBS.
+47|Percentual de financiamento de até 0,2% da arrecadação e orçamento anual.
+48|Financiamento por retenção da arrecadação do IBS.
+49|Licitações seguem as normas gerais da administração pública.
+50|Publicidade dos atos normativos.
+51|Percentuais transitórios de financiamento 2026–2032.
+52|Orçamento 2025–2028 com recursos do art. 484 da LC 214.
+53|Presidência inicial com os Estados; cessão provisória de servidores.`);
+g(1,"Título II — Do processo administrativo tributário do IBS","Cap. I — Normas processuais: princípios, atos, prazos, intimações e nulidades",`
+54|Abrangência: lançamento de ofício, penalidades, restituições e outros.
+55|Princípios: verdade material, simplicidade, ampla defesa.
+56|Forma dos atos; processo eletrônico.
+57|Processo em sistema eletrônico do CGIBS.
+58|Documentos eletrônicos valem como originais.
+59|Atuação direta ou por procurador.
+60|Contraditório, ampla defesa e sustentação oral.
+61|Erro no nome do recurso não prejudica.
+62|Prazos em dias úteis; recesso de 20/12 a 20/1.
+63|Atos eletrônicos e prazo até 24h do último dia.
+64|Intimação por domicílio tributário eletrônico.
+65|Anulação de atos com vício de legalidade.
+66|Hipóteses de nulidade.`);
+g(1,"Título II — Do processo administrativo tributário do IBS","Cap. II — Contencioso: impugnação, diligências, recursos e uniformização",`
+67|Impugnação ao lançamento em 20 dias e regras de prova.
+68|Indeferimento de defesas intempestivas ou ineptas.
+69|Julgador pode determinar diligências.
+70|Prazo de 20 dias úteis para diligências.
+71|Manifestação sobre documentos da diligência.
+72|Desistência do litígio.
+73|Revelia.
+74|Provimentos vinculantes obrigatórios; vedado afastar lei por inconstitucionalidade.
+75|Recursos cabíveis e prazo de 20 dias.
+76|Rito sumário para baixo valor ou matéria simples.
+77|Recurso de ofício.
+78|Recurso voluntário à segunda instância.
+79|Recurso de uniformização à Câmara Superior.
+80|Pedido de retificação em 5 dias.
+81|Incidentes de uniformização.
+82|Incidente por repetição de julgamentos.
+83|Requisito de decisões repetidas.
+84|Legitimados; não suspende o crédito.
+85|Incidente por inobservância de vinculante.
+86|Indicação do provimento descumprido.
+87|Legitimados; suspende a exigibilidade.`);
+g(1,"Título II — Do processo administrativo tributário do IBS","Cap. III a V — Órgãos de julgamento, representação da Fazenda e disposições finais",`
+88|Contencioso do IBS decidido exclusivamente pelo CGIBS.
+89|Três instâncias, paridade e reserva de 30% a mulheres.
+90|Mandato de dois anos dos julgadores.
+91|Competência da primeira instância.
+92|27 Câmaras virtuais de primeira instância.
+93|Competência da segunda instância.
+94|27 Câmaras Recursais paritárias com representantes dos contribuintes.
+95|Instância de uniformização e provimentos vinculantes.
+96|Câmara Superior do IBS.
+97|Representação da Fazenda.
+98|Fundamentação e publicidade das decisões.
+99|Imunidade de opinião dos julgadores.
+100|Renúncia tácita ao mandato.
+101|Perda de mandato.
+102|CGIBS resolve casos omissos.`);
+g(1,"Título III — Da distribuição do produto da arrecadação do IBS","Receita-base, retenções de transição e destinações",`
+103|Rendimentos de aplicações distribuídos aos entes.
+104|Distribuição e transferência em até três dias úteis.
+105|Cálculo da Receita-Base de cada ente.
+106|Componentes da receita inicial.
+107|Ajustes por devoluções e alíquotas próprias.
+108|Ajustes por créditos presumidos, produtor rural e multas.
+109|Retenção de 80% (2029–2032), 90% em 2033 e queda até 2077.
+110|Retenção adicional de 5% até 2077, reduzida até 2096.
+111|Receita-Base após retenções.
+112|Ajustes de retenção e regras para 2027 e 2028.
+113|Receita de regimes específicos (combustíveis, financeiros).
+114|Distribuição do valor retido pela receita média de referência.
+115|Receitas da receita média de referência.
+116|Divulgação dos coeficientes até 31/8/2027.
+117|Distribuição aos entes com maior perda relativa.
+118|Ajustes da Receita-Base estadual.
+119|Ajustes da Receita-Base municipal.
+120|Ajustes da Receita-Base do DF.
+121|Divisão da receita retida entre componentes.
+122|Fundo estadual de pobreza, Fundeb e CGIBS.
+123|Fundo estadual de pobreza sobre contribuições.
+124|Deduções do DF.
+125|Deduções do DF sobre contribuições.
+126|Fundo municipal de pobreza.
+127|Fundo municipal, Fundeb e CGIBS.
+128|Cota-parte municipal por população, educação e ambiente.
+129|Fundos de pobreza de até 1% a partir de 2033.
+130|Estados informam coeficientes dos Municípios.
+131|Transparência dos cálculos em portal público.`);
+g(1,"Título IV — Transição do ICMS","Saldos credores de ICMS e ICMS-ST em estoque",`
+132|Saldos credores de ICMS em 31/12/2032 reconhecidos.
+133|Atualização pelo IPCA a partir de fev/2033.
+134|Pedido e prazos de homologação; homologação tácita.
+135|Compensação do saldo com ICMS.
+136|Estados informam o saldo homologado ao CGIBS.
+137|Compensação com IBS em 240 parcelas mensais.
+138|Transferência do saldo a terceiros.
+139|Ressarcimento em 240 parcelas.
+140|Regularidade fiscal e antecipação a partir de 2034.
+141|Dedução dos valores compensados do IBS arrecadado.
+142|Crédito do ICMS-ST de estoques em 31/12/2032.
+143|Valor do crédito do ICMS-ST.
+144|Inventário e compensação em 12 parcelas.
+145|Simples Nacional pede restituição ao ente.`);
+g(2,"Título I a III — Normas gerais do ITCMD","Fato gerador, imunidades, base, alíquotas, contribuintes e competência",`
+146|O Livro trata do ITCMD, estadual e distrital.
+147|Definições: excesso de meação, pessoas vinculadas, trust, doação.
+148|Incidência sobre transmissões gratuitas, inclusive trusts.
+149|Imunidades do ITCMD.
+150|Não incidência: renúncia à herança, extinção de usufruto, previdência.
+151|Momento do fato gerador: óbito ou formalização da doação.
+152|Base: valor de mercado, deduzidas dívidas.
+153|Base para bens financiados ou consorciados.
+154|Base para quotas, ações e empresário individual.
+155|Doações sucessivas somadas.
+156|Alíquotas progressivas até o teto do Senado.
+157|Contribuintes: sucessor e donatário.
+158|Competência para imóveis: local do bem.
+159|Competência para móveis: domicílio do falecido ou doador.
+160|Homologação privativa dos fiscos.
+161|Convênio com tribunais para troca de informações.
+162|Acesso a dados da RFB por convênio.
+163|Dever de informação dos registros.
+164|Padronização por convênio entre Estados.`);
+g(3,"Livro III — Disposições finais","Alterações em outras leis, revogações e vigência",`
+165|Altera o CTN.
+166|Altera a LC 63/1990.
+167|Altera a LC 87/1996 (Lei Kandir).
+168|Altera a LC 123/2006.
+169|Altera a LC 123/2006.
+170|Altera a LC 141/2012.
+171|Altera a Lei 14.113/2020 (Fundeb).
+172|Altera a Lei 1.079/1950: crimes de responsabilidade do Presidente do CGIBS.
+173|Altera o Decreto 70.235/1972 (processo fiscal federal).
+174|Altera a LC 214/2025.
+175|Altera a Lei 9.430/1996: reincidência no split payment.
+176|Altera o DL 37/1966: importação por conta e ordem.
+177|Altera a Lei 10.893/2004 (AFRMM).
+178|Altera a LC 192/2022.
+179|Receita da alteração do art. 172 da LC 214 na LOA.
+180|Prazo do art. 481, § 5º-A, da LC 214.
+181|Revogações.
+182|Vigência e produção de efeitos.`);
+
+law("ec132",{nome:"EC 132/2023",tit:"EC 132/2023 dispositivo por dispositivo",sub:"Emenda Constitucional da Reforma Tributária: artigos da própria emenda e os dispositivos que ela incluiu ou alterou na Constituição e no ADCT.",
+ livros:{1:"Artigos da EC 132/2023",2:"Constituição Federal — dispositivos incluídos ou alterados",3:"ADCT — dispositivos incluídos ou alterados"},
+ tabs:{1:"Artigos da EC",2:"Constituição",3:"ADCT"},
+ url:(n,L)=>{const a=n.replace(/[^0-9A-Za-z]/g,"").toLowerCase();return L===1?P+"constituicao/emendas/emc/emc132.htm#art"+a:L===2?P+"constituicao/constituicao.htm#art"+a:P+"constituicao/constituicao.htm#adctart"+a}});
+g(1,"Texto da Emenda","Arts. 1º a 23",`
+1|Altera diversos dispositivos da Constituição Federal.
+2|Altera o ADCT e acrescenta os arts. 124 a 137.
+3|Alterações da CF com vigência em 2027.
+4|Alterações da CF com vigência em 2033.
+5|Altera os arts. 82 e 104 do ADCT.
+6|Regras transitórias de repasses e vinculações até lei complementar.
+7|União compensa, a partir de 2027, perdas de repasses do IPI.
+8|Cria a Cesta Básica Nacional de Alimentos com alíquota zero.
+9|Regimes diferenciados: reduções de 60% e 100% e setores beneficiados.
+10|Conceitos de serviços financeiros e operações com imóveis.
+11|Preserva contribuições substitutivas sobre receita.
+12|Fundo de Compensação de Benefícios Fiscais do ICMS (2025–2032).
+13|Valores anuais do Fundo de Desenvolvimento Regional a partir de 2029.
+14|União custeia a instalação do Comitê Gestor do IBS.
+15|Fundos excluídos dos limites de despesa.
+16|Competência provisória do ITCMD até lei complementar.
+17|Nova competência do ITCMD para sucessões abertas após a publicação.
+18|Prazos para enviar as reformas da renda e da folha.
+19|Crédito presumido para veículos elétricos até 2032.
+20|Mantém o PASEP pelas regras atuais.
+21|Lei complementar pode ajustar contratos anteriores, inclusive concessões.
+22|Revogações em 2027 e 2033.
+23|Vigência de cada dispositivo.`);
+g(2,"Constituição Federal","Princípios, IVA dual, Imposto Seletivo e repartição",`
+43|§ 4º: incentivos regionais com critérios de sustentabilidade.
+50|Convocação de dirigente do Comitê Gestor pelo Congresso.
+105|STJ julga conflitos entre entes e o Comitê Gestor.
+145|§§ 3º e 4º: princípios da simplicidade, transparência, justiça, cooperação e meio ambiente.
+146|Ato cooperativo, Simples Nacional e normas gerais.
+149-A|Contribuição de iluminação e monitoramento públicos.
+149-B|Regras comuns a IBS e CBS.
+149-C|Arrecadação de compras públicas destinada ao ente contratante.
+150|Imunidade religiosa e benefícios só por lei específica.
+153|VIII e § 6º: Imposto Seletivo; IOF.
+155|ITCMD progressivo e IPVA sobre aeronaves e embarcações.
+156|IPTU com base atualizada pelo Executivo.
+156-A|Institui o IBS: princípios, destino, não cumulatividade.
+156-B|Comitê Gestor do IBS.
+158|Repasses aos Municípios, incluindo parcela do IBS.
+159|Repartição de receitas federais e do IS.
+159-A|Fundo Nacional de Desenvolvimento Regional.
+161|Valor adicionado para repasses.
+167|Vinculação de receitas do IBS a débitos com a União.
+177|CIDE para subsidiar transporte público.
+195|V e §§ 15 a 19: institui a CBS e a devolução.
+198|Mínimos da saúde com os novos tributos.
+212-A|Fundeb com parcela do IBS.
+225|Regime favorecido a biocombustíveis e hidrogênio.
+239|18% da CBS para o seguro-desemprego.`);
+g(3,"ADCT","Transição 2026–2033, partilha e saldos credores",`
+76-A|Desvinculação de 30% das receitas estaduais até 2032.
+76-B|Desvinculação de 30% das receitas municipais até 2032.
+82|Fundos de combate à pobreza com parcela do IBS.
+92-B|Diferencial da Zona Franca e fundos da Amazônia.
+104|Retenção de repasses pelo Comitê Gestor.
+124|Transição segue os arts. 125 a 133.
+125|2026: IBS 0,1% e CBS 0,9% de teste.
+126|2027: CBS cobrada; extinção de PIS e Cofins; IPI zerado.
+127|2027 e 2028: IBS de 0,05% por ente e CBS reduzida.
+128|2029 a 2032: redução gradual de ICMS e ISS.
+129|2033: extinção de ICMS e ISS.
+130|Senado fixa alíquotas de referência com cálculo do TCU.
+131|Distribuição do IBS entre entes de 2029 a 2077.
+132|Retenção de 5% para entes com menor receita.
+133|Tributos antigos fora da base do IBS e da CBS.
+134|Aproveitamento dos saldos credores de ICMS.
+135|Créditos de IPI, PIS e Cofins após a extinção.
+136|Contribuições estaduais substitutivas.
+137|Saldos de recursos da Covid-19.`);
+
+const PL="https://www.planalto.gov.br/ccivil_03/";
+const R={
+ d13194:["Decreto 13.194/2026","https://legis.senado.leg.br/norma/44503082"],
+ rcg23:["Resolução CGIBS 23/2026 (DOU extra 02/12/2026)","https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?jornal=600&pagina=1&data=02/12/2026"],
+ lc235:["LC 235/2026",PL+"leis/lcp/lcp235.htm"],
+ cf:["CF/88",PL+"constituicao/constituicao.htm"],
+ lc70:["LC 70/1991 (Cofins)",PL+"leis/lcp/lcp70.htm"],
+ l9718:["Lei 9.718/1998 (PIS/Cofins cumulativo)",PL+"leis/l9718compilada.htm"],
+ l10637:["Lei 10.637/2002 (PIS não cumulativo)",PL+"leis/2002/l10637.htm"],
+ l10833:["Lei 10.833/2003 (Cofins não cumulativa)",PL+"leis/2003/l10.833.htm"],
+ l10865:["Lei 10.865/2004 (PIS/Cofins-Importação)",PL+"_ato2004-2006/2004/lei/l10.865.htm"],
+ lc87:["LC 87/1996 (Lei Kandir — ICMS)",PL+"leis/lcp/lcp87.htm"],
+ lc190:["LC 190/2022 (Difal)",PL+"leis/lcp/lcp190.htm"],
+ lc160:["LC 160/2017 (convalidação de benefícios de ICMS)",PL+"leis/lcp/lcp160.htm"],
+ lc116:["LC 116/2003 (ISS)",PL+"leis/lcp/lcp116.htm"],
+ l4502:["Lei 4.502/1964 (IPI)",PL+"leis/l4502.htm"],
+ ripi:["Decreto 7.212/2010 (RIPI)",PL+"_ato2007-2010/2010/decreto/d7212.htm"],
+ lc123:["LC 123/2006 (Simples Nacional)",PL+"leis/lcp/lcp123.htm"],
+ l9249:["Lei 9.249/1995 (presunção IRPJ/CSLL)",PL+"leis/l9249.htm"],
+ l9430:["Lei 9.430/1996",PL+"leis/l9430.htm"],
+ l10931:["Lei 10.931/2004 (RET incorporação)",PL+"_ato2004-2006/2004/lei/l10.931.htm"],
+ d70235:["Decreto 70.235/1972 (PAF federal)",PL+"decreto/d70235cons.htm"],
+ sinief:["Ajuste SINIEF 07/2005 (NF-e)","https://www.confaz.fazenda.gov.br/legislacao/ajustes/2005/AJ_007_05"],
+ lc214:["LC 214/2025",PL+"leis/lcp/lcp214.htm"],
+ lc227:["LC 227/2026",PL+"leis/lcp/lcp227.htm"],
+ lc224:["LC 224/2025",PL+"leis/lcp/lcp224.htm"],
+ ec132:["EC 132/2023",PL+"constituicao/emendas/emc/emc132.htm"],
+ dcbs:["Decreto 12.955/2026 (RCBS)","https://legis.senado.leg.br/norma/43106091"],
+ ribs:["Resolução CGIBS 6/2026 (RIBS)","https://www.cgibs.gov.br/regulamentos"],
+ at1:["Ato Conjunto RFB/CGIBS 1/2025","https://www.cgibs.gov.br/upload/arquivos/202609/09104120-ato-conjunto-rfb-cgibs-n-1-de-22-de-dezembro-de-2025.pdf"],
+ at4:["Ato Conjunto RFB/CGIBS 4/2026 (cronograma)","https://cgibs.gov.br/receita-federal-e-comite-gestor-do-ibs-publicam-o-cronograma-de-implementacao-dos-documentos-fiscais-eletronicos"],
+ at7:["Ato Conjunto RFB/CGIBS 7/2026","https://www.cgibs.gov.br/upload/arquivos/202611/13061456-ato-conjunto-7-rfb-cgibs-alteracao-ato-4.pdf"],
+ in2306:["IN RFB 2.306/2026","https://www.normaslegais.com.br/legislacao/instrucao-normativa-rfb-2306-2025.htm"],
+ in2305:["IN RFB 2.305/2025","https://www.normaslegais.com.br/legislacao/instrucao-normativa-rfb-2305-2025.htm"],
+ prfb:["Perguntas e respostas RFB — LC 224 (v5)","https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/perguntas-e-respostas/beneficios-fiscais/perguntas-e-respostas-reducao-dos-incentivos-e-beneficios-tributarios-v5-final.pdf"],
+ mp1399:["Exposição de motivos da MP 1.399/2026",PL+"_ato2023-2026/2026/exm/exm-mp-1399-26.pdf"]
+};
+const ref=(k,art)=>{const[l,u]=R[k];const a=art?art.replace(/^arts?\.\s*/,"").split(/[ ,;e]+/)[0].replace(/[^0-9A-Za-z]/g,"").toLowerCase():"";return{l:l+(art?", "+art:""),u:u+(a&&u.includes("planalto")?"#art"+a:"")}};
+
+/* CMP: [area, tema, como era, [refs antes], como está/ficará, [refs depois], quando muda] */
+const CMP=[
+[1,"Quais tributos","Cinco tributos sobre consumo: PIS e Cofins (União, sobre receita), IPI (União, sobre industrialização), ICMS (Estados, sobre mercadorias, transporte e comunicação) e ISS (Municípios, sobre serviços da lista).",[["lc70"],["l10637"],["l10833"],["lc87"],["lc116"],["ripi"]],"IVA dual: CBS (União) substitui PIS/Cofins; IBS (Estados e Municípios) substitui ICMS e ISS; Imposto Seletivo substitui o IPI nos bens prejudiciais, e o IPI fica zerado salvo ZFM.",[["ec132"],["lc214","art. 1"],["lc214","art. 409"]],"CBS e IS em 2027; IBS gradual 2029–2033"],
+[1,"O que é tributado (incidência)","Cada tributo com seu fato gerador: PIS/Cofins sobre receita ou faturamento; ICMS sobre circulação de mercadorias e alguns serviços; ISS só sobre os serviços listados; IPI sobre produto industrializado. Gerava conflito ICMS × ISS (ex.: software).",[["l10637","art. 1"],["l9718","art. 2"],["lc87","art. 2"],["lc116","art. 1"],["ripi","art. 2"]],"Um só fato gerador amplo: qualquer operação onerosa com bens (materiais ou imateriais, inclusive direitos) e serviços, além de certos fornecimentos não onerosos.",[["lc214","art. 4"],["lc214","art. 5"],["dcbs"]],"2026 (teste); 2027 CBS"],
+[1,"Base de cálculo","ICMS calculado “por dentro” (integra a própria base); ICMS na base de PIS/Cofins até o Tema 69 do STF; tributos se sobrepondo uns aos outros.",[["lc87","art. 13"],["l9718","art. 3"]],"Cálculo “por fora”: CBS e IBS não integram a própria base nem a um do outro; base é o valor da operação com acréscimos, excluídos descontos incondicionais.",[["lc214","art. 12"],["ec132"]],"2026 (destaque); 2027 efetivo"],
+[1,"Alíquotas","PIS/Cofins 1,65% + 7,6% (não cumulativo) ou 0,65% + 3% (cumulativo); ICMS interno de cada UF e interestadual de 4%, 7% ou 12%; ISS de 2% a 5% por município; IPI pela TIPI.",[["l10637","art. 2"],["l10833","art. 2"],["l9718","art. 8"],["lc116","art. 8"]],"Alíquota única por ente para todos os bens e serviços; IBS = alíquota da UF + do município de destino; reduções de 30%, 60% e 100% só nas hipóteses da lei; referência fixada pelo Senado.",[["lc214","art. 14"],["lc214","art. 15"],["lc214","art. 18"],["lc214","art. 126"]],"CBS 2027; IBS 2029–2033"],
+[1,"Créditos (não cumulatividade)","Crédito restrito: PIS/Cofins só sobre “insumos” (discussão de essencialidade e relevância); ICMS com crédito físico e vedação a uso e consumo; ISS sem crédito; IPI sobre matéria-prima e embalagem; regime cumulativo sem crédito algum.",[["l10637","art. 3"],["l10833","art. 3"],["lc87","art. 20"],["lc87","art. 33"]],"Crédito financeiro amplo sobre toda aquisição, salvo uso e consumo pessoal; crédito condicionado à quitação do tributo do fornecedor; ressarcimento do saldo credor.",[["lc214","art. 47"],["lc214","art. 57"],["lc214","art. 39"]],"2027 CBS; IBS proporcional a partir de 2029"],
+[1,"Para quem vai o imposto (origem × destino)","ICMS misto origem/destino, com Difal nas vendas a consumidor final de outra UF; ISS em regra no município do prestador, com exceções; incentivava a guerra fiscal.",[["lc87","art. 11"],["lc190"],["lc116","art. 3"]],"Princípio do destino: o IBS fica com o Estado e o Município onde o bem ou serviço é consumido; regras de local por tipo de operação.",[["lc214","art. 11"],["lc227","art. 104"]],"Partilha migra de 2029 a 2078"],
+[1,"Benefícios fiscais","Benefícios de ICMS por convênio CONFAZ (e unilaterais convalidados pela LC 160); isenções e reduções de PIS/Cofins espalhadas em dezenas de leis.",[["lc160"],["lc87"]],"Benefícios só os previstos na CF/LC 214 (regimes diferenciados e específicos); benefícios de ICMS terminam em 2032, com Fundo de Compensação para os onerosos.",[["lc214","art. 126"],["lc214","art. 384"],["ec132","art. 12"]],"Fim em 31/12/2032"],
+[1,"Substituição tributária e monofásico","ICMS-ST amplamente usado (MVA, ressarcimento, complemento); PIS/Cofins monofásico em vários setores (combustíveis, fármacos, autopeças, bebidas).",[["lc87","art. 6"],["lc87","art. 10"]],"Sem ST no IBS; monofásico só em combustíveis; ICMS-ST de estoque em 31/12/2032 vira crédito compensável em 12 parcelas.",[["lc214","art. 172"],["lc227","art. 142"],["lc227","art. 144"]],"Combustíveis 2027; ST até 2032"],
+[1,"Saldo credor de ICMS","Saldo acumulado com transferência e ressarcimento dependendo de cada Estado.",[["lc87","art. 25"]],"Saldos de 31/12/2032 homologados e aproveitados com ICMS, com IBS ou ressarcidos em 240 parcelas, corrigidos pelo IPCA.",[["lc227","art. 132"],["lc227","art. 137"],["lc227","art. 139"]],"A partir de 2033"],
+[1,"Exportação","Imunidade de ICMS, IPI e PIS/Cofins nas exportações, mas com acúmulo de créditos difíceis de recuperar.",[["lc87","art. 3"],["l10637","art. 5"],["l10833","art. 6"]],"Imunidade com manutenção e ressarcimento dos créditos; regras específicas para exportação de serviços e comercial exportadora.",[["lc214","art. 8"],["lc214","art. 79"],["lc214","art. 82"]],"2027 CBS"],
+[1,"Importação","PIS/Cofins-Importação, ICMS-Importação, IPI e II, cada um com base própria.",[["l10865"],["lc87","art. 12"]],"IBS e CBS na importação de bens e de serviços, com a mesma alíquota da operação interna e crédito ao importador.",[["lc214","art. 63"],["lc214","art. 69"],["lc214","art. 78"]],"2027 CBS"],
+[2,"Emissão de notas fiscais","NF-e e NFC-e pelo Ajuste SINIEF (só ICMS/IPI); NFS-e com layout de cada prefeitura; CT-e e outros modelos estaduais.",[["sinief"],["lc116"]],"Documento fiscal eletrônico obrigatório para toda operação com IBS/CBS; os modelos atuais recebem grupos de IBS/CBS/IS; NFS-e no padrão nacional; novos documentos para operações que hoje não têm nota.",[["lc214","art. 60"],["lc214","art. 62"],["at1"],["at4"],["at7"]],"Regime regular desde 03/08/2026; demais em 01/01 ou 01/03/2027"],
+[2,"Penalidades na fase de teste","Multas próprias de cada legislação (RICMS, código municipal, legislação federal).",[["lc87"],["l9430"]],"Período educativo: sem multa pela falta dos campos de IBS/CBS até a obrigatoriedade de cada documento; apuração de 2026 com caráter informativo se cumpridas as obrigações.",[["at1"],["lc214","art. 348"]],"Ano de 2026"],
+[2,"Apuração e obrigações acessórias","Apuração pelo contribuinte em várias declarações: EFD ICMS/IPI, EFD-Contribuições, DCTF, GIA, DeSTDA, declarações municipais de ISS.",[["l10833"],["lc87"]],"Apuração assistida mensal: o Fisco pré-calcula débitos e créditos a partir das notas e dos pagamentos; DeRE para regimes específicos. As obrigações antigas continuam para ICMS/ISS até 2032.",[["lc214","art. 45"],["lc214","art. 46"],["dcbs"],["ribs"]],"2027 CBS; DeRE desde 15/12/2026"],
+[2,"Recolhimento","Guias separadas por ente (DARF, GNRE, guias estaduais, DAM municipal); pagamento só pelo contribuinte.",[["l9430"]],"Pagamento pelo contribuinte, split payment na liquidação financeira, split simplificado e recolhimento pelo adquirente.",[["lc214","art. 27"],["lc214","art. 31"],["lc214","art. 36"]],"Split facultativo B2B no 2º semestre de 2027"],
+[2,"Contencioso administrativo","Cada ente com seu processo: PAF federal (CARF), tribunais administrativos estaduais e municipais.",[["d70235"]],"CBS segue o processo federal; IBS ganha processo único no CGIBS, com três instâncias e uniformização nacional.",[["lc227","art. 54"],["lc227","art. 88"],["lc227","art. 173"]],"Com a cobrança do IBS"],
+[3,"Simples Nacional","DAS único com PIS, Cofins, IPI, ICMS e ISS embutidos; cliente com crédito limitado de ICMS e PIS/Cofins conforme o caso.",[["lc123","art. 13"],["lc123","art. 18"]],"Opção semestral: CBS/IBS dentro do DAS (crédito ao cliente igual ao pago) ou pelo regime regular (crédito integral); opção em setembro e março.",[["lc214","art. 41"],["lc214","art. 516"],["lc214","art. 517"]],"Janelas de setembro e março; efeitos desde 2027"],
+[3,"Operações com imóveis","PIS/Cofins e ISS conforme a atividade; RET de incorporação de 4%; ITBI municipal.",[["l10931","art. 4"]],"Regime específico com reduções de 50% (venda) e 70% (locação), redutor de ajuste e redutor social; opção de 3,65% para contratos já existentes.",[["lc214","art. 251"],["lc214","art. 261"],["lc214","art. 487"]],"2027 CBS"],
+[3,"Lucro Presumido (IRPJ/CSLL)","Presunção sobre a receita bruta: IRPJ 8% (comércio/indústria), 32% (serviços); CSLL 12% ou 32%. PIS/Cofins cumulativo de 0,65% + 3%.",[["l9249","art. 15"],["l9249","art. 20"],["l9718","art. 8"]],"Acréscimo de 10% nos percentuais de presunção sobre a receita que passar de R$ 5 milhões no ano (ex.: 32% → 35,2%); IRPJ desde 01/01/2026 e CSLL desde 01/04/2026. PIS/Cofins do presumido não mudou; em 2027 dá lugar à CBS.",[["lc224","art. 4"],["in2305"],["in2306"],["prfb"]],"Desde 2026; PLP 299/2026 propõe 20%"],
+[3,"Benefícios de PIS/Cofins e IPI (corte linear)","Alíquota zero, isenções e créditos presumidos integrais.",[["l10637"],["l10833"]],"Corte de 10%: isenção e alíquota zero passam a pagar 10% da alíquota padrão; reduções limitadas a 90%; créditos presumidos limitados a 90%.",[["lc224","art. 4"],["in2305"]],"Efeitos desde 01/04/2026"],
+[3,"ITCMD","Leis estaduais com alíquotas até 8% (Resolução do Senado), progressividade facultativa e cobrança no exterior sem lei complementar.",[["cf","art. 155"]],"Normas gerais nacionais: progressividade obrigatória, base no valor de mercado, regras para quotas, trusts e bens no exterior; competência por domicílio do falecido.",[["lc227","art. 146"],["lc227","art. 156"],["lc227","art. 159"]],"Conforme adaptação das leis estaduais"],
+[3,"IPI × Imposto Seletivo","IPI sobre todo produto industrializado, com alíquotas da TIPI.",[["l4502"],["ripi"]],"IPI zerado (salvo ZFM); IS sobre veículos, embarcações, aeronaves, fumígenos, bebidas alcoólicas e açucaradas, minerais e apostas. Em 2027, alíquotas provisórias pela MP 1.399/2026.",[["lc214","art. 409"],["lc214","art. 454"],["mp1399"]],"2027"]
+];
+
+/* Normas complementares: [grupo, nome, data, o que trata, refKey] */
+const NOR=[
+[1,"Ato Conjunto RFB/CGIBS 1/2025","22/12/2025","Rol de documentos fiscais do IBS/CBS e período educativo sem penalidades em 2026.","at1"],
+[1,"Ato Conjunto RFB/CGIBS 4/2026","30/07/2026","Cronograma de obrigatoriedade dos documentos fiscais eletrônicos com IBS/CBS.","at4"],
+[1,"Ato Conjunto RFB/CGIBS 7/2026","13/11/2026","Adia hipóteses para 01/01 e 01/03/2027, Simples para março/2027 e fixa a 1ª DeRE em 15/12/2026.","at7"],
+[2,"Decreto 12.955/2026 (RCBS)","29/04/2026","Regulamento da CBS; alterado pelos Decretos 13.075/2026 e 13.194/2026.","dcbs"],
+[2,"Decreto 13.194/2026 (Regulamento da CBS 2.0)","02/12/2026","Altera cerca de 150 dispositivos do Regulamento da CBS: brindes, pagamento antecipado, substituição de nota, serviços financeiros, fidelidade, imóveis, cooperativas e ZFM. Veja a aba Regulamento 2.0.","d13194"],
+[2,"Resolução CGIBS 23/2026 (Regulamento do IBS 2.0)","02/12/2026","Alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026), com efeitos de parte dos artigos em 2027 e 2029.","rcg23"],
+[2,"LC 235/2026","28/08/2026","Altera a LC 214: exportação mínima de 30% para a suspensão (art. 82, § 11, I), combustíveis e etanol.","lc235"],
+[2,"Resolução CGIBS 6/2026 (RIBS)","30/04/2026","Regulamento do IBS; a Portaria Conjunta MF/CGIBS 7/2026 trata das normas comuns.","ribs"],
+[2,"MP 1.399/2026","04/11/2026","Alíquotas do Imposto Seletivo para 2027.","mp1399"],
+[3,"LC 224/2025","26/12/2025","Corte linear de 10% em benefícios federais e acréscimo de 10% na presunção do Lucro Presumido acima de R$ 5 milhões.","lc224"],
+[3,"IN RFB 2.305/2025","31/12/2025","Regulamenta a redução linear de benefícios da LC 224.","in2305"],
+[3,"IN RFB 2.306/2026","22/01/2026","Cálculo trimestral do acréscimo de 10% no IRPJ e na CSLL do Lucro Presumido.","in2306"],
+[3,"Perguntas e respostas da Receita sobre a LC 224 (v5)","30/07/2026","Orientações da RFB sobre o acréscimo no Lucro Presumido e os benefícios cortados.","prfb"]
+];
+
+law("rcbs",{nome:"Regulamento 2.0",tit:"Regulamento da CBS 2.0 — o que mudou",sub:"Decreto 13.194/2026 (DOU extra de 02/12/2026) altera o Regulamento da CBS (Decreto 12.955/2026). A Resolução CGIBS 23/2026 faz o mesmo no Regulamento do IBS. Cada artigo mostra como era, como ficou e o que muda na prática.",
+ livros:{1:"Normas gerais, documentos e DeRE",2:"Regimes diferenciados e específicos",3:"ZFM, automotivo, ALC e transição"},
+ tabs:{1:"Normas gerais",2:"Regimes",3:"ZFM e transição"},
+ url:()=>"https://legis.senado.leg.br/norma/44503082/publicacao/44507090"});
+g(1,"Normas gerais · fato gerador, base e pagamento antecipado","Arts. 5º a 26",`
+5|Brinde passa a exigir finalidade promocional, publicitária ou comercial.
+6|Doação: destaque da CBS na nota não gera crédito ao donatário.
+11|Pagamento antecipado: nota em até 5 dias; entrega prevista limitada a 90 dias.
+22|Mantidos créditos nas etapas anteriores das operações do § 1º.
+25|FII e Fiagro: opção pelo regime regular; cada classe de cotas é um fundo.
+26|Ordem de quitação dos débitos pelo momento de recepção da nota nos sistemas.`);
+g(1,"Normas gerais · ressarcimento, crédito e documentos fiscais","Arts. 39 a 63",`
+39|Pedido de ressarcimento pode ser cancelado; saldo vai para compensação.
+41|Simples: trava de saída do regime regular vale para IBS e CBS.
+45|Último dia útil conta feriados do domicílio da matriz.
+47|Alíquota zero mantém créditos anteriores.
+61-A|NOVO · Substituição de nota fiscal com erro após o fornecimento.
+63|Bens e serviços ao empregado: sai a palavra “estritamente”.`);
+g(1,"Operacionalização · suspensões, documentos e DeRE","Arts. 99 a 145-A",`
+99|Exportadora: receita mínima de exportação cai de 50% para 30%.
+105|Inclui os fundos de investimento do art. 25, V.
+115|Nota do pagamento antecipado é obrigatória, com dispensas.
+118|Assinatura eletrônica da nota: qualificada ou avançada.
+123|Hipóteses de falta de nota: não emissão ou contingência sem transmissão.
+145-A|NOVO · DeRE: eventos de tabela, mensais e transacionais.`);
+g(2,"Regimes diferenciados · alimentos, produtor rural e combustíveis","Arts. 197 a 266",`
+197|Anexo V: Tabela I e Tabela II.
+238|Produtor rural inclui integrado, aquicultura e pesca.
+266|Ressarcimento da distribuidora de combustível por requerimento à RFB.`);
+g(2,"Regimes específicos · serviços financeiros","Arts. 269 a 312-B",`
+269|Serviços com valores mobiliários incluem assessor e consultor.
+270|Só atividades financeiras do art. 269 ficam no regime específico.
+275|CBS de serviço financeiro medida pelo crédito do adquirente.
+279|Regime financeiro não estorna créditos, salvo deduções.
+285|Crédito na compra de serviço financeiro via eventos da DeRE.
+286|Tarifas e comissões: base é a remuneração menos deduções comprovadas.
+287|Securitização: regras de base e crédito do cedente.
+288|Empresa que toma empréstimo pode tomar crédito sobre despesas financeiras.
+290|Factoring e antecipação: crédito sobre o deságio acima do CDI.
+291|Momento de apropriar os créditos dos arts. 288 a 290.
+295|Aplica-se o art. 145-A, I.
+297|Base dos incisos I e II segue o art. 145-A.
+299|Consórcio: dedução de intermediação com nota idônea.
+303|Gestão de recursos e fundos segue o art. 145-A, I.
+309|Fundos garantidores: inclui administração e operações de crédito.
+310|Prazos dos eventos transacionais em seis faixas.
+312|Contas de pagamento: CBS sobre rendimentos menos o que se paga ao titular.
+312-A|NOVO · Vencimento da CBS nos arranjos de pagamento.
+312-B|NOVO · Antecipação da CBS nos arranjos de pagamento.`);
+g(2,"Regimes específicos · fidelidade, seguros e prognósticos","Arts. 314 a 355",`
+314|Crédito sobre deságio acima do CDI (§§ 6º, 9º a 11).
+315|Programas de fidelidade: só pontos emitidos de forma onerosa.
+316|Mercados organizados e depositárias: CBS sobre o valor do fornecimento.
+319|Seguros: dedução de indenizações e receitas financeiras a partir de 2027.
+324|Seguradoras informam eventos na DeRE.
+325|Serviço de estipulante segue as normas gerais.
+327-A|NOVO · Proteção patrimonial mutualista (arts. 327-A a 327-D).
+329|Crédito das deduções no período seguinte.
+334|Planos de saúde: sem estorno de créditos; deduções na DeRE.
+351|Concursos de prognósticos: mesma regra do art. 334.`);
+g(2,"Regimes específicos · bens imóveis e cooperativas","Arts. 360 a 393",`
+360|Permuta com torna e conceitos de construção civil.
+363|Arras entram no pagamento antecipado; caução só quando revertida.
+373|Redutor de ajuste alocado por valor de mercado ou por área.
+375|Redutor por estimativa; definitivo na 1ª alienação a partir de 2027.
+375-A|NOVO · Recálculo da CBS das unidades após a obra e anualmente.
+380|Alíquota da data do ato de alienação.
+382|Pessoa física volta a não contribuinte no ano seguinte.
+391|Sem anulação de crédito se outra regra der alíquota zero.
+393|Cooperativas: opção até 30/11 do ano anterior.`);
+g(3,"Zona Franca, automotivo e áreas de livre comércio","Arts. 435 a 536",`
+435|Suframa: requisitos de projeto e PPB.
+438|Regras análogas para matérias-primas regionais.
+518|Regime automotivo: produção deve começar até 1º/1/2028.
+519|Auditoria anual enviada à RFB.
+523|Débitos do estabelecimento incentivado proporcionais à venda incentivada.
+528|ZFM: suspensão na importação convertida em isenção.
+536|Áreas de livre comércio: mesmas regras do art. 528.`);
+g(3,"Transição","Art. 606",`
+606|Crédito presumido sobre estoque: memória de cálculo por item por 5 anos.`);
+
+law("cmp",{nome:"Antes × Depois",mode:"cmp",tit:"Como era e como fica",sub:"Compare, tema por tema, a legislação anterior à reforma com a nova. Cada norma é um link para o texto oficial.",
+ livros:{1:"Tributos e regras de cálculo",2:"Notas fiscais, obrigações e recolhimento",3:"Regimes, IRPJ/CSLL e patrimônio"},
+ tabs:{1:"Tributos e cálculo",2:"Notas e obrigações",3:"Regimes e IR"},url:()=>"#"});
+law("nor",{nome:"Normas complementares",mode:"nor",tit:"Normas complementares",sub:"Atos das notas fiscais, regulamentos da CBS e do IBS e a LC 224 (Lucro Presumido), com link para o texto oficial.",
+ livros:{1:"Documentos fiscais",2:"Regulamentos e Imposto Seletivo",3:"LC 224 e Lucro Presumido"},
+ tabs:{1:"Notas fiscais",2:"Regulamentos",3:"LC 224"},url:()=>"#"});
+
+const chips=rs=>rs.map(([k,a])=>{const r=ref(k,a);return`<a class="chip" href="${esc(r.u)}" target="_blank" rel="noopener">${esc(r.l)} ↗</a>`}).join("");
+function renderCmp(){
+  const o=LAWS[K];const term=norm(q.value.trim());let html="",shown=0;
+  [1,2,3].forEach(ar=>{
+    if(L&&ar!==L)return;
+    if(o.mode==="cmp"){
+      const rows=CMP.filter(c=>c[0]===ar&&(!term||norm(c.slice(1).flat(2).join(" ")+" "+c[3].concat(c[5]).map(([k])=>R[k][0]).join(" ")).includes(term)));
+      if(!rows.length)return;shown+=rows.length;
+      html+=`<div class="livro L${ar}">${esc(o.livros[ar])}</div>`+rows.map(c=>`<article class="cmp L${ar}"><h3>${esc(c[1])}</h3><div class="cols"><div class="old"><p class="lab">Como era</p><p>${esc(c[2])}</p><div class="chips">${chips(c[3])}</div></div><div class="arrow" aria-hidden="true">→</div><div class="new"><p class="lab">Como está / como fica</p><p>${esc(c[4])}</p><div class="chips">${chips(c[5])}</div></div></div><p class="when">Quando muda: ${esc(c[6])}</p></article>`).join("");
+    }else{
+      const rows=NOR.filter(n=>n[0]===ar&&(!term||norm(n.join(" ")).includes(term)));
+      if(!rows.length)return;shown+=rows.length;
+      html+=`<div class="livro L${ar}">${esc(o.livros[ar])}</div><div class="nlist">`+rows.map(n=>`<a class="nor L${ar}" href="${esc(R[n[4]][1])}" target="_blank" rel="noopener"><span class="nd">${esc(n[2])}</span><strong>${esc(n[1])} ↗</strong><span>${esc(n[3])}</span></a>`).join("")+`</div>`;
+    }
+  });
+  if(!shown)html=`<p class="empty">Nada encontrado para “${esc(q.value)}”.</p>`;
+  if(o.mode==="cmp"&&shown)html+=`<p class="note">Os links levam ao texto oficial (Planalto, CONFAZ, CGIBS, Senado). Leis antigas abrem na versão compilada, já com as alterações; quando a página tem a âncora, abre direto no artigo.</p>`;
+  gridEl.innerHTML=html;cnt.textContent=shown+(o.mode==="cmp"?(shown===1?" tema":" temas"):(shown===1?" norma":" normas"));
+}
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const num=n=>{const m=/^(\d+)(?:-([A-Z]))?/.exec(n);return m?+m[1]+(m[2]?(m[2].charCodeAt(0)-64)/100:0):0};
+
+const TEMAS={
+ reg:["Regras gerais","#E6F1FB","#0C447C"],
+ cre:["Crédito e pagamento","#E1F5EE","#085041"],
+ nf:["Notas, cadastro e fiscalização","#FAEEDA","#633806"],
+ red:["Reduções e benefícios","#EEEDFE","#3C3489"],
+ set:["Setores e regimes específicos","#FAECE7","#712B13"],
+ ext:["Comércio exterior e ZFM","#FBEAF0","#72243E"],
+ tra:["Transição e partilha","#F1EFE8","#444441"],
+ sel:["Imposto Seletivo","#FCEBEB","#791F1F"],
+ ges:["Comitê Gestor e processo","#EAF3DE","#27500A"],
+ itc:["ITCMD","#FAEEDA","#412402"],
+ out:["Alterações de outras leis","#F1EFE8","#2C2C2A"]
+};
+const tema214=n=>{const x=num(n);
+ if(x<27)return"reg";if(x<58)return"cre";if(x<63)return"nf";if(x<112)return"ext";if(x<172)return"red";if(x<308)return"set";if(x<317)return"red";
+ if(x<324)return"ges";if(x<342)return"nf";if(x<409)return"tra";if(x<439)return"sel";if(x<471.01)return"ext";if(x<472)return"nf";if(x<491)return"tra";return"out"};
+const temaR=n=>{const x=num(n);if(x<39)return"reg";if(x<99)return x===61?"nf":"cre";if(x<197)return x<105?"ext":"nf";if(x<269)return"red";if(x<435)return"set";if(x<600)return"ext";return"tra"};
+const tema227=n=>{const x=num(n);if(x<103)return"ges";if(x<146)return"tra";if(x<165)return"itc";return"out"};
+const EC2={"43":"out","50":"ges","105":"ges","145":"reg","146":"set","149-A":"out","149-B":"reg","149-C":"reg","150":"red","153":"sel","155":"itc","156":"out","156-A":"reg","156-B":"ges","177":"out","195":"reg","225":"red","239":"out"};
+const EC1={"6":"tra","7":"tra","8":"red","9":"red","10":"set","12":"tra","13":"tra","14":"ges","15":"tra","16":"itc","17":"itc","19":"red","21":"tra"};
+const temaOf=(k,a)=>k==="rcbs"?temaR(a.n):k==="lc214"?tema214(a.n):k==="lc227"?tema227(a.n):a.L===1?(EC1[a.n]||"out"):a.L===2?(EC2[a.n]||"tra"):(a.n==="92-B"?"ext":"tra");
+
+const key=(k,a)=>k+"-"+a.L+"-"+a.n.replace(/[^0-9A-Za-z]/g,"").toLowerCase();
+for(const k in LAWS){const o=LAWS[k];o.ALL=[];o.G.forEach((gr,gi)=>gr.a.forEach(([n,t])=>{const a={n,t,gi,L:gr.L,v:/^\((VETADO|REVOGADO)\)/.test(t)};a.tm=o.mode?"":temaOf(k,a);a.k=key(k,a);o.ALL.push(a)}))}
+const find=(k,n,L)=>LAWS[k].ALL.find(a=>a.n===n&&(!L||a.L===L));
+
+/* artigos da LC 214 citados no Antes × Depois → tema comparado */
+const ANTES={};
+CMP.forEach((c,i)=>c[5].forEach(([k,art])=>{if(k==="lc214"&&art){const n=art.replace(/^arts?\.\s*/,"");if(!ANTES[n])ANTES[n]=i}}));
+
+/* detalhes estruturados */
+const DET={
+ "rcbs-5":{"faz": "Brinde passa a exigir finalidade promocional, publicitária ou comercial.", "antes": "Brinde era o bem ou serviço dado gratuitamente a consumidor final, que não fosse objeto da atividade do fornecedor.", "depois": "Além disso, a entrega gratuita precisa ter finalidade promocional, publicitária ou de outra estratégia comercial (§ 1º, I).", "vig": "02/12/2026 (publicação)", "pratica": "Brinde sem finalidade comercial comprovável deixa de ter o tratamento de brinde. Guarde a prova da campanha ou ação.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-6":{"faz": "Doação: destaque da CBS na nota não gera crédito ao donatário.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "O destaque da CBS na nota da doação não descaracteriza o doador como consumidor final e não dá crédito ao donatário (§ 6º).", "vig": "02/12/2026 (publicação)", "pratica": "Quem recebe doação não pode aproveitar crédito, mesmo que a nota venha com CBS destacada.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-11":{"faz": "Pagamento antecipado: nota em até 5 dias; entrega prevista limitada a 90 dias.", "antes": "Não havia prazo específico para documentar o pagamento antecipado; sem data de entrega, presumia-se o fornecimento na emissão da nota.", "depois": "Base é cada parcela paga (§ 5º); nota do adiantamento em até 5 dias, nunca depois do 3º dia do período seguinte (§ 5º-B); dispensa se o fornecimento sair em 5 dias (§ 5º-C); pode emitir antes do pagamento (§ 5º-E). Data prevista de entrega vale como fornecimento, limitada a 90 dias da emissão; sem ela vale a saída ou a emissão (§§ 8º a 10).", "vig": "02/12/2026 (publicação)", "pratica": "Clientes que recebem sinal ou adiantamento precisam de rotina para emitir a nota do adiantamento em até 5 dias. Atenção ao campo de previsão de entrega na NF-e.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-22":{"faz": "Mantidos créditos nas etapas anteriores das operações do § 1º.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Nas etapas anteriores aos fornecimentos dos incisos I e II do § 1º, os créditos das operações anteriores ficam mantidos, salvo previsão expressa em contrário (§ 3º).", "vig": "02/12/2026 (publicação)", "pratica": "Reforça o direito de manter crédito (ex.: cadeia de energia elétrica).", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-25":{"faz": "FII e Fiagro: opção pelo regime regular; cada classe de cotas é um fundo.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "FII e Fiagro podem optar a qualquer momento, de forma irretratável, pelo regime regular, conforme ato conjunto (§ 10). Classe de cotas com patrimônio segregado é tratada como fundo próprio (§ 15).", "vig": "02/12/2026 (publicação)", "pratica": "Importa para clientes do setor imobiliário que investem por fundos.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-26":{"faz": "Ordem de quitação dos débitos pelo momento de recepção da nota nos sistemas.", "antes": "A ordem cronológica considerava o momento da autorização do documento fiscal.", "depois": "Imputação pelo momento de recepção do documento nos sistemas da RFB e do CGIBS, no horário de Brasília (§ 1º, I e § 2º, III e V). Débito vencido pago em parte: proporção entre principal e acréscimos, mas o crédito do adquirente é integral no split payment ou recolhimento por ele (§ 4º). Novo § 1º-A para arranjos de pagamento (art. 312-B).", "vig": "02/12/2026 (publicação)", "pratica": "Afeta a conciliação do split payment: o que conta é quando a nota chega ao sistema, não quando foi autorizada.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-39":{"faz": "Pedido de ressarcimento pode ser cancelado; saldo vai para compensação.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "O pedido pode ser cancelado e o saldo remanescente, quando cabível, compensado nos termos do art. 53 (§ 2º).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-41":{"faz": "Simples: trava de saída do regime regular vale para IBS e CBS.", "antes": "A trava referia-se só à CBS.", "depois": "Quem recebeu ressarcimento no ano atual ou anterior não pode sair do regime regular da CBS e do IBS (§ 5º).", "vig": "02/12/2026 (publicação)", "pratica": "Cliente do Simples que optou pelo regime regular e pediu ressarcimento fica preso ao regime regular.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-45":{"faz": "Último dia útil conta feriados do domicílio da matriz.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "O último dia útil é aferido pelo calendário do domicílio da matriz, com feriados nacionais, estaduais e municipais e dias sem expediente bancário (parágrafo único, incluído).", "vig": "02/12/2026 (publicação)", "pratica": "Confira feriados municipais da matriz ao calcular vencimento.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-47":{"faz": "Alíquota zero mantém créditos anteriores.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Em operações com alíquota zero mantêm-se os créditos das operações anteriores, salvo previsão expressa em contrário (§ 7º; art. 52 da LC 214).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-61-A":{"faz": "NOVO · Substituição de nota fiscal com erro após o fornecimento.", "antes": "Não havia previsão de substituir documento fiscal depois do fornecimento.", "depois": "Ato conjunto RFB/CGIBS pode permitir substituir a nota por erro de preenchimento ou emissão. O substituto desfaz o original; se reduzir o débito com crédito ao adquirente, depende do aceite dele (Seção XIV-A, incluída).", "vig": "02/12/2026 (publicação)", "pratica": "Ainda depende de ato conjunto. Quando sair, vira o caminho para corrigir nota errada sem cancelar.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-63":{"faz": "Bens e serviços ao empregado: sai a palavra “estritamente”.", "antes": "Exigia vinculação “estritamente” às funções do empregado.", "depois": "Veículos, informática, comunicação, transporte, telefonia e dados para atividades vinculadas às funções do empregado, sem o “estritamente” (§ 2º, II e III).", "vig": "02/12/2026 (publicação)", "pratica": "Facilita tomar crédito sobre celular, notebook e veículo usados pelo funcionário.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-99":{"faz": "Exportadora: receita mínima de exportação cai de 50% para 30%.", "antes": "Exigia receita de exportação acima de 50% da receita bruta nos 3 anos anteriores.", "depois": "Basta receita de exportação acima de 30% da receita bruta total, nos 3 anos-calendário anteriores, excluídos os tributos (inciso I). Segue a LC 235/2026 (art. 82, § 11, I, da LC 214).", "vig": "02/12/2026 (publicação)", "pratica": "Mais clientes exportadores passam a ter direito à suspensão na compra.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-105":{"faz": "Inclui os fundos de investimento do art. 25, V.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Os fundos do art. 25, caput, V, contribuintes ou não, entram na hipótese (§ 3º, IV).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-115":{"faz": "Nota do pagamento antecipado é obrigatória, com dispensas.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "A obrigação de emitir documento abrange o pagamento antecipado (§ 4º); dispensa se a nota do fornecimento for emitida e tudo for imune ou isento (§ 5º); ato conjunto pode dispensar para não contribuintes (§ 2º).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-118":{"faz": "Assinatura eletrônica da nota: qualificada ou avançada.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Assinatura qualificada do emitente ou do ente; admite avançada nas interações com as administrações (NFS-e, NFF) e para pessoa física e MEI (caput, I e § 2º).", "vig": "02/12/2026 (publicação)", "pratica": "MEI e pessoa física podem assinar com gov.br (avançada).", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-123":{"faz": "Hipóteses de falta de nota: não emissão ou contingência sem transmissão.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Não emissão do documento exigido ou emissão em contingência sem posterior transmissão (incisos I e II).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-145-A":{"faz": "NOVO · DeRE: eventos de tabela, mensais e transacionais.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Cria a Seção VII-A da DeRE com três tipos de evento: de tabela, periódicos mensais e periódicos transacionais. Os efeitos do art. 112, § 2º, dependem do tipo transmitido.", "vig": "02/12/2026 (publicação)", "pratica": "Base para os serviços financeiros e seguros informarem suas operações.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-197":{"faz": "Anexo V: Tabela I e Tabela II.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Inciso I do caput vale para a Tabela I do Anexo V e inciso II para a Tabela II (parágrafo único).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-238":{"faz": "Produtor rural inclui integrado, aquicultura e pesca.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Produtor rural: quem explora atividade em área própria, arrendada ou cedida; o integrado por contrato de integração vertical; e quem faz aquicultura ou pesca (caput, I a III).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-266":{"faz": "Ressarcimento da distribuidora de combustível por requerimento à RFB.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "A distribuidora protocola requerimento, decidido pela RFB (§ 2º).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-269":{"faz": "Serviços com valores mobiliários incluem assessor e consultor.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Inclui operações com títulos e valores mobiliários, inclusive as de assessor e consultor de valores mobiliários (inciso III).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-270":{"faz": "Só atividades financeiras do art. 269 ficam no regime específico.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "As demais atividades saem do regime específico, salvo intermediação ou fornecimento a terceiros (§ 2º-A).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-275":{"faz": "CBS de serviço financeiro medida pelo crédito do adquirente.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Com o art. 145-A, II, a CBS é mensurada pelo crédito equivalente do adquirente (incisos IV a VI e parágrafo único).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-279":{"faz": "Regime financeiro não estorna créditos, salvo deduções.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Sem estorno de créditos, salvo deduções de base; deduções vão em evento mensal na DeRE; crédito indevido sofre acréscimos (§§ 1º a 3º). Revogado o parágrafo único.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-285":{"faz": "Crédito na compra de serviço financeiro via eventos da DeRE.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Apropriado pelos eventos periódicos transacionais da DeRE, sujeito aos arts. 47 a 61.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-286":{"faz": "Tarifas e comissões: base é a remuneração menos deduções comprovadas.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Cooperativa e associado: operações de crédito fora da receita (§ 8º). Tarifas e comissões: base é a remuneração menos deduções; dedução depende de individualização na DeRE (§§ 11 e 12).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-287":{"faz": "Securitização: regras de base e crédito do cedente.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Descontos e perdas na base só na proporção que passa à securitizadora (§ 7º); tarifas sem deduções e crédito do cedente (§ 8º).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-288":{"faz": "Empresa que toma empréstimo pode tomar crédito sobre despesas financeiras.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Tomador no regime regular apropria CBS sobre despesas financeiras pagas, com fórmula quando as parcelas embutem tributos (caput e parágrafo único).", "vig": "02/12/2026 (publicação)", "pratica": "Clientes com empréstimos e financiamentos ganham crédito: precisa calcular pela fórmula.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-290":{"faz": "Factoring e antecipação: crédito sobre o deságio acima do CDI.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Tomador de cessão, antecipação, desconto, securitização ou factoring credita-se do deságio acima da curva DI (caput e §§ 2º a 4º).", "vig": "02/12/2026 (publicação)", "pratica": "Antecipação de recebíveis passa a gerar crédito na parte que excede o CDI.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-291":{"faz": "Momento de apropriar os créditos dos arts. 288 a 290.", "antes": "Havia também o inciso III do caput (revogado).", "depois": "Apropriação conforme os débitos extintos, ou integral no vencimento se a base for zero ou negativa (I, II e parágrafo único).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-295":{"faz": "Aplica-se o art. 145-A, I.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Serviços desta Seção seguem o art. 145-A, parágrafo único, I (§ 4º).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-297":{"faz": "Base dos incisos I e II segue o art. 145-A.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "§ 5º, I e II.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-299":{"faz": "Consórcio: dedução de intermediação com nota idônea.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Administradora deduz despesas de intermediação com documento idôneo, individualizáveis por operação (§ 1º); aplica-se o art. 145-A, I (§ 6º).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-303":{"faz": "Gestão de recursos e fundos segue o art. 145-A, I.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Parágrafo único incluído.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-309":{"faz": "Fundos garantidores: inclui administração e operações de crédito.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "§ 1º.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-310":{"faz": "Prazos dos eventos transacionais em seis faixas.", "antes": "Havia o § 5º (revogado).", "depois": "Prazos em seis faixas conforme o dia do fornecimento; ato conjunto trata de impossibilidade técnica (§§ 7º e 8º).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-312":{"faz": "Contas de pagamento: CBS sobre rendimentos menos o que se paga ao titular.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "§§ 1º e 2º.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-312-A":{"faz": "NOVO · Vencimento da CBS nos arranjos de pagamento.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Vencimento conforme o papel (instituidor, emissor, credenciadora) e o dia do fornecimento.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-312-B":{"faz": "NOVO · Antecipação da CBS nos arranjos de pagamento.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Instituidor e participantes podem antecipar a CBS vinculada à operação, antes do vencimento.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-314":{"faz": "Crédito sobre deságio acima do CDI (§§ 6º, 9º a 11).", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Define taxa DI e fórmula do crédito.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-315":{"faz": "Programas de fidelidade: só pontos emitidos de forma onerosa.", "antes": "Incisos I e II do caput (revogados).", "depois": "Fidelização no regime específico só para emissão onerosa de pontos; pontos não onerosos seguem o art. 13, § 3º. Arts. 315-A a 315-D definem conceitos, base em regime de caixa e controles.", "vig": "02/12/2026 (publicação)", "pratica": "Programas próprios de pontos de clientes precisam controlar emissão, resgate e expiração por cliente.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-316":{"faz": "Mercados organizados e depositárias: CBS sobre o valor do fornecimento.", "antes": "Havia parágrafo único (revogado).", "depois": "Caput e §§ 1º e 2º.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-319":{"faz": "Seguros: dedução de indenizações e receitas financeiras a partir de 2027.", "antes": "Havia o § 4º (revogado).", "depois": "Receitas financeiras contam a partir de 1º/1/2027; indenizações de seguros pessoais dedutíveis se individualizadas na DeRE (§§ 5º a 11).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-324":{"faz": "Seguradoras informam eventos na DeRE.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Ato conjunto pode dispensar (caput e § 3º).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-325":{"faz": "Serviço de estipulante segue as normas gerais.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "§§ 4º e 5º.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-327-A":{"faz": "NOVO · Proteção patrimonial mutualista (arts. 327-A a 327-D).", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Cria regime específico de CBS para associações de proteção veicular/patrimonial, com base, contribuinte e regras próprias.", "vig": "02/12/2026 (publicação)", "pratica": "Associações de proteção veicular passam a ter regra própria.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-329":{"faz": "Crédito das deduções no período seguinte.", "antes": "Havia o § 1º, II (revogado).", "depois": "§§ 2º e 7º.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-334":{"faz": "Planos de saúde: sem estorno de créditos; deduções na DeRE.", "antes": "Parágrafo único revogado.", "depois": "§§ 1º a 3º.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-351":{"faz": "Concursos de prognósticos: mesma regra do art. 334.", "antes": "Parágrafo único revogado.", "depois": "§§ 1º a 3º.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-360":{"faz": "Permuta com torna e conceitos de construção civil.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Torna em dinheiro ou bens não imóveis segue o regime de imóveis; torna em bens ou serviços é operação autônoma (§ 3º e § 4º); operações intermediárias entram em construção civil (§§ 12-A a 15).", "vig": "02/12/2026 (publicação)", "pratica": "Permutas de terreno por unidades: reveja o tratamento da torna.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-363":{"faz": "Arras entram no pagamento antecipado; caução só quando revertida.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "§§ 4º a 7º.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-373":{"faz": "Redutor de ajuste alocado por valor de mercado ou por área.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Em incorporação ou parcelamento do solo pode seguir a área (inciso I e parágrafo único).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-375":{"faz": "Redutor por estimativa; definitivo na 1ª alienação a partir de 2027.", "antes": "Incisos I e II do § 12 revogados.", "depois": "§§ 4º-A, 11 e 12.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-375-A":{"faz": "NOVO · Recálculo da CBS das unidades após a obra e anualmente.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Recálculo com atualização pelo IPCA e crédito ou restituição da diferença.", "vig": "02/12/2026 (publicação)", "pratica": "Incorporadoras: rotina anual de recálculo.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-380":{"faz": "Alíquota da data do ato de alienação.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Em incorporação e parcelamento, cada pagamento usa a alíquota da data da alienação (§ 7º).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-382":{"faz": "Pessoa física volta a não contribuinte no ano seguinte.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "§ 1º-A.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-391":{"faz": "Sem anulação de crédito se outra regra der alíquota zero.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "§ 4º.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-393":{"faz": "Cooperativas: opção até 30/11 do ano anterior.", "antes": "A opção ia até o fim de outubro.", "depois": "Opção entre 1º/9 e 30/11 do ano anterior, com efeitos em 1º/1 seguinte (§ 1º). Nota conjunta RFB/CGIBS de 3/12/2026 admite concluir a opção de 2027 até 15/12/2026.", "vig": "02/12/2026 (publicação)", "pratica": "Cooperativas clientes: confirmar a opção até 15/12/2026.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-435":{"faz": "Suframa: requisitos de projeto e PPB.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Descumprir o processo produtivo básico obriga a recolher o tributo (caput, §§ 6º a 8º).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-438":{"faz": "Regras análogas para matérias-primas regionais.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Caput e §§ 7º a 9º.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-518":{"faz": "Regime automotivo: produção deve começar até 1º/1/2028.", "antes": "§ 3º, I revogado.", "depois": "Benefício para elétricos e veículos a biocombustível; projeto deve iniciar produção até 1º/1/2028 (§§ 1º a 3º e 2º-A).", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-519":{"faz": "Auditoria anual enviada à RFB.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "Parágrafo único.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-523":{"faz": "Débitos do estabelecimento incentivado proporcionais à venda incentivada.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "§§ 2º e 3º.", "vig": "02/12/2026 (publicação)", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-528":{"faz": "ZFM: suspensão na importação convertida em isenção.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "§§ 2º a 4º. Vigência em 1º/1/2027.", "vig": "1º/1/2027", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-536":{"faz": "Áreas de livre comércio: mesmas regras do art. 528.", "antes": "Redação anterior não destacada nas fontes consultadas: confira no texto original do Decreto 12.955/2026.", "depois": "§§ 2º a 4º. Vigência em 1º/1/2027.", "vig": "1º/1/2027", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "rcbs-606":{"faz": "Crédito presumido sobre estoque: memória de cálculo por item por 5 anos.", "antes": "O prazo de guarda contava da data do inventário.", "depois": "Exige memória de cálculo individualizada, mantida por no mínimo 5 anos (§§ 3º e 4º).", "vig": "02/12/2026 (publicação)", "pratica": "Quem vai usar crédito sobre estoque de abertura deve montar a memória item a item.", "nota": "No IBS, a Resolução CGIBS 23/2026 fez a alteração espelho no Regulamento do IBS (Resolução CGIBS 6/2026). No IBS, os arts. 515, 525 e 526 valem a partir de 1º/1/2027 e os arts. 517, 518, 528, 529, 535, 536-A, 555 e 562 a partir de 1º/1/2029."},
+ "lc214-82":{"faz":"Suspensão do IBS e da CBS nas vendas a comercial exportadora habilitada.","nota":"Alterado pela LC 235/2026 (DOU de 28/08/2026): a receita mínima de exportação exigida para a suspensão na aquisição caiu de 50% para 30% da receita bruta (art. 82, § 11, I). A mesma lei trouxe regras para combustíveis e etanol."},
+ "lc214-127":{faz:"Reduz em 30% as alíquotas de IBS e CBS dos serviços prestados por profissionais de atividade intelectual de natureza científica, literária ou artística, sujeitos à fiscalização de conselho profissional.",
+  lista:["Administradores","Advogados","Arquitetos e urbanistas","Assistentes sociais","Bibliotecários","Biólogos","Contabilistas","Economistas","Economistas domésticos","Profissionais de educação física","Engenheiros e agrônomos","Estatísticos","Médicos veterinários e zootecnistas","Museólogos","Químicos","Profissionais de relações públicas","Técnicos industriais","Técnicos agrícolas"],listaT:"Profissões (incisos I a XVIII)",
+  quem:[["Pessoa física","Serviços vinculados à sua habilitação profissional."],["Pessoa jurídica — todas as condições","Sócios habilitados na profissão ligada ao objeto social e sujeitos a conselho","Sem sócio pessoa jurídica","Não ser sócia de outra pessoa jurídica","Não exercer atividade diferente das habilitações dos sócios","Serviços da atividade-fim prestados diretamente pelos sócios, admitidos auxiliares ou colaboradores"]],
+  nao:["Natureza jurídica da sociedade","Sociedade entre profissionais de áreas diferentes, se cada sócio atuar na sua habilitação","Forma de distribuição de lucros"],
+  exc:"As condições dos §§ 1º e 2º não se aplicam à educação física prestada por pessoa jurídica fiscalizada por conselho (§ 3º)."},
+ "lc214-128":{faz:"Lista as operações com redução de 60% das alíquotas de IBS e CBS. Cada item tem artigo próprio com as condições e, quando há, o anexo com os códigos.",listaT:"Itens com redução de 60%",
+  links:[["Educação","129"],["Saúde","130"],["Dispositivos médicos","131"],["Dispositivos de acessibilidade","132"],["Medicamentos","133"],["Alimentos","135"],["Higiene pessoal e limpeza","136"],["Produtos agropecuários in natura","137"],["Insumos agropecuários","138"],["Produções artísticas e culturais","139"],["Comunicação institucional","140"],["Atividades desportivas","141"],["Soberania e segurança","142"]]},
+ "lc214-143":{faz:"Lista as operações com alíquota zero de IBS e CBS (redução de 100%). Cada item tem artigo próprio com as condições.",listaT:"Itens com alíquota zero",
+  links:[["Dispositivos médicos","144"],["Dispositivos de acessibilidade","145"],["Medicamentos","146"],["Saúde menstrual","147"],["Hortícolas, frutas e ovos","148"],["Automóveis PcD, TEA e taxistas","149"],["Pesquisa por ICT","156"]],nota:"A Cesta Básica Nacional tem alíquota zero pelo art. 125."}
+};
+
+/* trilhas por situação: [lei, artigo, Livro?] ou ["cmp",índice] ou ["nor",ref] */
+const T=(k,...ns)=>ns.map(n=>[k,n]);
+const TRILHAS=[
+ ["nota","Vou emitir nota",[...T("lc214","60","62","58","59","11","12","348"),["nor","at1"],["nor","at4"],["nor","at7"],["cmp",11],["cmp",12]]],
+ ["simples","Cliente do Simples",[...T("lc214","41","516","517","518","519","520"),["lc227","6"],["lc227","145"],["ec132","146",2],["cmp",16]]],
+ ["credito","Quero tomar crédito",[...T("lc214","47","48","49","51","52","53","54","55","57","39","40","108","168","169","170","171"),["cmp",4]]],
+ ["imoveis","Imóveis e aluguel",[...T("lc214","251","252","253","254","255","257","259","260","261","263","265","485","486","487","488"),["cmp",17]]],
+ ["liberal","Profissional liberal",[...T("lc214","127","126","128")]],
+ ["presumido","Lucro Presumido",[["cmp",18],["cmp",19],["nor","lc224"],["nor","in2306"],["nor","prfb"],...T("lc214","346","347","348")]],
+ ["exterior","Importo ou exporto",[...T("lc214","8","79","80","81","81-A","82","63","64","65","69","71","78")]],
+ ["datas","Datas da transição",[["ec132","125",3],["ec132","126",3],["ec132","127",3],["ec132","128",3],["ec132","129",3],...T("lc214","343","344","346","347","348"),["lc227","109"],["lc227","132"]]]
+];
+
+let K="lc214",L=0,TM="",cur=null,TR=null;
+const gridEl=document.getElementById("grid"),det=document.getElementById("det"),pane=document.getElementById("pane"),q=document.getElementById("q"),cnt=document.getElementById("count"),ltabs=document.getElementById("ltabs"),h1=document.getElementById("h1"),sub=document.getElementById("sub"),trEl=document.getElementById("trilhas");
+trEl.innerHTML=TRILHAS.map(t=>`<button class="sit" data-t="${t[0]}">${esc(t[1])}</button>`).join("");
+
+const chipT=tm=>{const t=TEMAS[tm];return t?`<span class="tm" style="background:${t[1]};color:${t[2]}">${esc(t[0])}</span>`:""};
+function card(k,a,extra){
+  const o=LAWS[k];const ant=k==="lc214"&&ANTES[a.n]!=null?`<span class="ant" data-c="${ANTES[a.n]}">antes: ${esc(R[CMP[ANTES[a.n]][3][0][0]][0].split(" (")[0])}</span>`:"";
+  return`<button class="card${a.v?" vet":""}${cur&&cur.k===a.k?" on":""}" data-k="${esc(a.k)}" data-law="${k}"><span class="cn">${extra?`<small>${esc(o.nome)}</small>`:""}Art. ${esc(a.n)}</span><span class="ct">${esc(a.t)}</span><span class="cm">${chipT(a.tm)}${DET[k+"-"+a.n]?'<span class="tm lst">abre lista</span>':""}${ant}</span></button>`;
+}
+function mapa(o){
+  const tits=[];
+  o.G.forEach((gr,gi)=>{const p=gr.t.split(" — ");const t=p[0]+(p[1]?" — "+p[1].split(" · ")[0]:"");gr.tt=t;
+    const last=tits[tits.length-1];const la=gr.a[gr.a.length-1][0];
+    if(last&&last.t===t&&last.L===gr.L){last.n+=gr.a.length;last.last=la}else tits.push({t,L:gr.L,n:gr.a.length,gi,first:gr.a[0][0],last:la})});
+  const max=Math.max(...tits.map(x=>x.n));
+  return`<section class="mapa"><h2>Mapa da ${esc(o.nome)}</h2><p class="hint">Cada faixa é uma parte da norma; o tamanho mostra quantos dispositivos ela tem. Toque para ir direto.</p>`+tits.map(x=>`<button class="mrow" data-gi="${x.gi}"><span class="mt">${esc(x.t)}</span><span class="mbar L${x.L}" style="width:${Math.max(6,Math.round(x.n/max*100))}%"></span><span class="mn">arts. ${esc(x.first)} a ${esc(x.last)} · ${x.n}</span></button>`).join("")+`</section>`;
+}
+function legenda(o){
+  const used=[...new Set(o.ALL.map(a=>a.tm))];
+  return`<section class="leg"><h2>Filtrar por tema</h2><div class="legs"><button class="lg${TM?"":" on"}" data-tm="">Todos</button>`+used.map(tm=>`<button class="lg${TM===tm?" on":""}" data-tm="${tm}" style="background:${TEMAS[tm][1]};color:${TEMAS[tm][2]}">${esc(TEMAS[tm][0])}</button>`).join("")+`</div></section>`;
+}
+function setLaw(k,keep){
+  K=k;L=0;TM="";TR=null;cur=null;const o=LAWS[K];
+  document.querySelectorAll(".law").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===K));
+  document.querySelectorAll(".sit").forEach(b=>b.setAttribute("aria-pressed","false"));
+  h1.textContent=o.tit;sub.textContent=o.sub;
+  ltabs.innerHTML=`<button class="tab" data-l="0" aria-pressed="true">Todos</button>`+Object.entries(o.tabs).map(([l,t])=>`<button class="tab" data-l="${l}" aria-pressed="false">${esc(t)}</button>`).join("");
+  ltabs.style.display="";
+  if(!keep)q.value="";
+  document.querySelector("main").classList.toggle("wide",!!o.mode);
+  q.placeholder=o.mode?"Busque por tema ou norma (ex.: crédito, Simples, LC 87)":"Busque por número (ex.: 47) ou assunto (ex.: split payment)";
+  render();
+  if(o.mode){det.innerHTML="";pane.classList.remove("open");return}
+  det.innerHTML=`<p class="empty">Toque em um artigo para ver o resumo, a lista de itens quando houver, a regra anterior e o link oficial.</p>`;
+  pane.classList.toggle("open",window.matchMedia("(min-width:861px)").matches);
+}
+function setTrilha(id){
+  TR=TRILHAS.find(t=>t[0]===id);cur=null;
+  document.querySelectorAll(".sit").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===id));
+  document.querySelectorAll(".law").forEach(b=>b.setAttribute("aria-pressed","false"));
+  h1.textContent=TR[1];sub.textContent="Os dispositivos das três normas e as normas complementares sobre esta situação, na ordem em que vale ler.";
+  ltabs.style.display="none";q.value="";document.querySelector("main").classList.remove("wide");
+  let html=`<ol class="trail">`;
+  TR[2].forEach(it=>{
+    if(it[0]==="cmp"){const c=CMP[it[1]];html+=`<li><button class="card cmpc" data-c="${it[1]}"><span class="cn">Antes × Depois</span><span class="ct">${esc(c[1])}</span><span class="cm"><span class="tm" style="background:var(--panel);color:var(--ink)">comparar regra antiga e nova</span></span></button></li>`}
+    else if(it[0]==="nor"){const r=R[it[1]];const n=NOR.find(x=>x[4]===it[1]);html+=`<li><a class="card norc" href="${esc(r[1])}" target="_blank" rel="noopener"><span class="cn">Norma complementar ↗</span><span class="ct">${esc(n?n[1]+" — "+n[3]:r[0])}</span></a></li>`}
+    else{const a=find(it[0],it[1],it[2]);if(a)html+=`<li>${card(it[0],a,true)}</li>`}
+  });
+  gridEl.innerHTML=html+"</ol>";cnt.textContent=TR[2].length+" itens";
+  det.innerHTML=`<p class="empty">Toque em um item da trilha para ver os detalhes.</p>`;
+  pane.classList.toggle("open",window.matchMedia("(min-width:861px)").matches);
+}
+function render(){
+  if(TR)return;
+  const o=LAWS[K];if(o.mode){renderCmp();return}
+  const raw=q.value.trim();const term=norm(raw);
+  const isNum=/^\d+(-[a-z])?$/i.test(raw)?raw.toUpperCase():null;
+  let html=(!term&&!L&&!TM?mapa(o):"")+legenda(o),lastL=0,shown=0;
+  if(o.G[0].tt===undefined)mapa(o);
+  let lastT="";
+  o.G.forEach((gr,gi)=>{
+    if(L&&gr.L!==L)return;
+    const items=o.ALL.filter(a=>a.gi===gi&&(!TM||a.tm===TM)&&(!term||(isNum?a.n===isNum||a.n.startsWith(isNum+"-"):norm(a.n+" "+a.t+" "+gr.t+" "+gr.c+" "+TEMAS[a.tm][0]).includes(term))));
+    if(!items.length)return;
+    if(gr.L!==lastL){html+=`<div class="livro L${gr.L}">${esc(o.livros[gr.L])}</div>`;lastL=gr.L;lastT=""}
+    shown+=items.length;
+    html+=`<section class="grp" id="g${gi}">${gr.tt!==lastT?`<h3>${esc(gr.t.split(" · ")[0])}</h3>`:""}${gr.c?`<p class="sc">${esc(gr.c)}</p>`:""}<div class="cards">`+items.map(a=>card(K,a)).join("")+`</div></section>`;
+    lastT=gr.tt;
+  });
+  if(!shown)html+=`<p class="empty">Nada encontrado para “${esc(raw)}”. Tente outro termo, outro tema ou uma das situações acima.</p>`;
+  if(o.anexos&&!L&&!term&&!TM)html+=`<section class="anx"><h2>Anexos</h2><ol type="I">${o.anexos.map(a=>`<li>${esc(a)}</li>`).join("")}</ol></section>`;
+  gridEl.innerHTML=html;cnt.textContent=shown+(shown===1?" dispositivo":" dispositivos");
+}
+function show(k,a){
+  const o=LAWS[k];cur=a;const gr=o.G[a.gi];const d=DET[k+"-"+a.n];
+  let h=`<p class="art">Art. ${esc(a.n)}</p><p class="path">${esc(o.nome)} · ${esc(o.livros[gr.L])}<br>${esc(gr.t)}${gr.c?"<br>"+esc(gr.c):""}</p><p>${chipT(a.tm)}</p>`;
+  h+=`<p class="sum">${esc(d&&d.faz?d.faz:a.t)}</p>`;
+  if(d){
+    if(d.lista)h+=`<h4>${esc(d.listaT)}</h4><div class="tags">${d.lista.map(x=>`<span class="tag">${esc(x)}</span>`).join("")}</div>`;
+    if(d.links)h+=`<h4>${esc(d.listaT)}</h4><div class="tags">${d.links.map(([x,n])=>`<button class="tag go" data-n="${n}">${esc(x)} · art. ${n}</button>`).join("")}</div>`;
+    if(d.depois)h+=`<div class="before"><h4>Como era</h4><p>${esc(d.antes)}</p></div><h4>Como ficou</h4><p>${esc(d.depois)}</p>`+(d.pratica?`<h4>O que muda na prática</h4><p>${esc(d.pratica)}</p>`:"")+`<p><strong>Vigência:</strong> ${esc(d.vig)}</p>`;
+    if(d.nota)h+=`<p class="note">${esc(d.nota)}</p>`;
+    if(d.quem)h+=`<h4>Quem tem direito</h4>`+d.quem.map(([t,...xs])=>`<div class="who"><strong>${esc(t)}</strong><ul class="chk">${xs.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`).join("");
+    if(d.nao)h+=`<h4>Não impede a redução</h4><ul>${d.nao.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+    if(d.exc)h+=`<h4>Exceção</h4><p>${esc(d.exc)}</p>`;
+  }
+  if(k==="lc214"&&ANTES[a.n]!=null){const c=CMP[ANTES[a.n]];h+=`<div class="before"><h4>Como era antes</h4><p>${esc(c[2])}</p><div class="chips">${chips(c[3])}</div><button class="tag goc" data-c="${ANTES[a.n]}">Ver comparação completa</button></div>`}
+  h+=`<a class="btn" href="${esc(o.url(a.n,a.L))}" target="_blank" rel="noopener">Abrir texto oficial ↗</a><div class="nav"><button id="prev">← Anterior</button><button id="next">Próximo →</button></div><p class="note">Resumo para orientação; confira sempre a redação oficial. O link abre a norma no Planalto, já no artigo quando a página tem a âncora.</p>`;
+  det.innerHTML=h;
+  document.querySelectorAll(".card.on").forEach(t=>t.classList.remove("on"));
+  const el=gridEl.querySelector(`.card[data-k="${CSS.escape(a.k)}"]`);if(el)el.classList.add("on");
+  const i=o.ALL.indexOf(a);const pv=document.getElementById("prev"),nx=document.getElementById("next");
+  pv.disabled=i===0;nx.disabled=i===o.ALL.length-1;
+  pv.onclick=()=>openArt(k,o.ALL[i-1]);nx.onclick=()=>openArt(k,o.ALL[i+1]);
+  pane.classList.add("open");pane.scrollTop=0;
+  try{history.replaceState(null,"","#"+a.k)}catch(e){}
+}
+function openArt(k,a){if(TR||K!==k){if(K!==k||TR)setLaw(k)}show(k,a);const el=gridEl.querySelector(`.card[data-k="${CSS.escape(a.k)}"]`);if(el)el.scrollIntoView({block:"nearest"})}
+function goCmp(i){setLaw("cmp");const el=gridEl.querySelectorAll(".cmp")[i];if(el){el.scrollIntoView({block:"start"});el.classList.add("flash")}}
+
+gridEl.addEventListener("click",e=>{
+  const m=e.target.closest(".mrow");if(m){const s=document.getElementById("g"+m.dataset.gi);if(s)s.scrollIntoView({block:"start"});return}
+  const lg=e.target.closest(".lg");if(lg){TM=lg.dataset.tm;render();return}
+  const an=e.target.closest(".ant");if(an){e.stopPropagation();goCmp(+an.dataset.c);return}
+  const cc=e.target.closest(".cmpc");if(cc){goCmp(+cc.dataset.c);return}
+  const b=e.target.closest(".card[data-k]");if(!b)return;const k=b.dataset.law;const a=LAWS[k].ALL.find(x=>x.k===b.dataset.k);if(a){if(TR)show(k,a);else show(k,a)}
+});
+det.addEventListener("click",e=>{
+  const g=e.target.closest(".go");if(g){const a=find("lc214",g.dataset.n);if(a)openArt("lc214",a);return}
+  const gc=e.target.closest(".goc");if(gc)goCmp(+gc.dataset.c);
+});
+ltabs.addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b)return;L=+b.dataset.l;ltabs.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-pressed",x===b));render()});
+document.querySelectorAll(".law").forEach(b=>b.addEventListener("click",()=>setLaw(b.dataset.k)));
+trEl.addEventListener("click",e=>{const b=e.target.closest(".sit");if(b)setTrilha(b.dataset.t)});
+q.addEventListener("input",()=>{if(TR)setLaw(K);render()});
+document.getElementById("close").addEventListener("click",()=>pane.classList.remove("open"));
+document.addEventListener("keydown",e=>{if(e.key==="Escape")pane.classList.remove("open")});
+const h=location.hash.slice(1);const hk=h.split("-")[0];
+setLaw(LAWS[hk]?hk:"lc214");
+if(h){const a=LAWS[K].ALL&&LAWS[K].ALL.find(x=>x.k===h);if(a)openArt(K,a)}
+}
+</script>
+</body>
+</html>

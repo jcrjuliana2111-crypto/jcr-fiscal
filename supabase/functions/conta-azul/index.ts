@@ -501,6 +501,19 @@ async function referencias(cliente: string, ids: string[]) {
   });
 }
 
+// Observação das contas (onde o escritório anota a chave PIX): a lista não traz, lê a parcela de cada uma.
+// Junta a observação da parcela ("nota") e a do lançamento (evento), sem repetir.
+async function observacoes(cliente: string, ids: string[]) {
+  return emParalelo([...new Set(ids)].slice(0, 80), 6, async (id) => {
+    try {
+      const p = await ca(cliente, `/v1/financeiro/eventos-financeiros/parcelas/${id}`);
+      const textos = [p?.nota, p?.observacao, p?.observacoes, p?.evento?.observacao, p?.evento?.observacoes, p?.evento?.nota]
+        .filter((t) => typeof t === 'string' && t.trim()).map((t) => String(t).trim());
+      return { id, observacao: [...new Set(textos)].join('\n') };
+    } catch (e) { return { id, observacao: '', erro: String((e as Error).message).slice(0, 160) }; }
+  });
+}
+
 // ---------- provisão → nota: atualiza valor (líquido da nota) e código de referência (nº da nota) ----------
 // A API não documenta quais campos o PATCH da parcela aceita para valor e referência: tenta os nomes
 // possíveis, confere relendo a parcela e guarda o que funcionou (como na previsão).
@@ -761,6 +774,8 @@ Deno.serve(async (req) => {
         return json(await atualizarProvisao(cliente, p));
       case 'documentos':
         return json(await documentos(cliente, (p.ids ?? []) as string[]));
+      case 'observacoes':
+        return json(await observacoes(cliente, (p.ids ?? []) as string[]));
       case 'referencias':
         return json(await referencias(cliente, (p.ids ?? []) as string[]));
       case 'previsao': {

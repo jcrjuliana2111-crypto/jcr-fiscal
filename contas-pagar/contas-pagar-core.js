@@ -101,6 +101,8 @@
     const colTem = (...nomes) => cab.findIndex(c => nomes.some(n => c.includes(n)));
     const c = { credor: colTem('credor', 'fornecedor'), venc: colTem('vencimento'), obs: col('observacao'),
       desc: col('descricao'), valor: col('valor'), pix: col('pix', 'chave') };
+    // planilha do dia sem o título "Valor" (a célula do título traz o total): o valor é a coluna logo depois da Descrição
+    if (c.valor < 0 && c.desc >= 0) c.valor = c.desc + 1;
     const b = { banco: col('banco'), conta: col('conta'), limite: cab.findIndex(x => x.startsWith('limite') && !x.includes('utiliz') && !x.includes('dispon')),
       utilizado: cab.findIndex(x => x.includes('utilizado')), disponivel: cab.findIndex(x => x.startsWith('limite') && x.includes('disponivel')), saldo: cab.findIndex(x => x.startsWith('saldo disponivel (sem')) };
     const itens = [], saldos = [];
@@ -148,6 +150,28 @@
     return { itens: [...doCA, ...sobra], juntadas: manuais.length - sobra.length };
   }
 
+  // chave PIX escrita na observação do Conta Azul ("PIX: 123.456.789-09", "pix celular (21) 98888-7777", e-mail, chave aleatória…)
+  // Procura primeiro o que vem depois da palavra PIX; senão, a primeira chave reconhecível. '' se não achar.
+  const RE_CHAVES = [
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,                 // aleatória
+    /[\w.+-]+@[\w-]+(\.[\w-]+)+/,                                                   // e-mail
+    /\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/,                                    // CNPJ
+    /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/,                                            // CPF
+    /(\+?55\s?)?\(?\b\d{2}\)?\s?9\s?\d{4}[-\s]?\d{4}\b/                          // celular
+  ];
+  function primeiraChave(t) {
+    let melhor = null;
+    for (const re of RE_CHAVES) { const m = re.exec(t); if (m && (!melhor || m.index < melhor.index)) melhor = m; }
+    return melhor ? melhor[0].trim() : '';
+  }
+  function extrairPix(texto) {
+    const t = String(texto ?? '');
+    if (!t.trim()) return '';
+    const m = /pix/i.exec(t);
+    if (m) { const k = primeiraChave(t.slice(m.index + 3)); if (k) return k; }
+    return primeiraChave(t);
+  }
+
   // próximo dia útil (pula sábado e domingo)
   function proximoDiaUtil(iso) {
     const d = new Date(iso + 'T12:00:00');
@@ -165,7 +189,7 @@
       manuaisAmanha: manuais.filter(i => !(i.pagar && valor(i.valorPagar) > 0)), amanha: proximoDiaUtil(hoje) };
   }
 
-  const api = { proximoDiaUtil, planoFechamento, mesmoCredor, mesmaConta, juntar, limiteDisponivel, norm, valor, data, dias, situacao, alertas, ordenar, totais, resumo, listaPix, lerPlanilha, brl, dt };
+  const api = { extrairPix, proximoDiaUtil, planoFechamento, mesmoCredor, mesmaConta, juntar, limiteDisponivel, norm, valor, data, dias, situacao, alertas, ordenar, totais, resumo, listaPix, lerPlanilha, brl, dt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ContasPagar = api;
 })(this);

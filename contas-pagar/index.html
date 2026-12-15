@@ -172,6 +172,7 @@
       <label>Pago em
         <input type="date" id="dataBaixa"></label>
       <button class="btn btn-success" id="btnBaixarSel" onclick="baixarMarcadas()" title="Dá baixa no Conta Azul das contas marcadas que estão aparecendo">✓ Dar baixa nas marcadas visíveis</button>
+      <button class="btn btn-outline" id="btnPixCA" onclick="buscarPixCA()" title="Lê a observação de cada conta marcada no Conta Azul e traz a chave PIX escrita lá">🔑 Trazer PIX do Conta Azul</button>
       <button class="btn btn-outline" onclick="$('colarBox').style.display = $('colarBox').style.display ? '' : 'none'">📋 Colar lista da planilha</button>
       <span class="muted" id="fInfo" style="align-self:center"></span>
     </div>
@@ -290,7 +291,7 @@ function reportarErro(mensagem, acao, detalhe) {
 }
 window.addEventListener('error', ev => mostrarErro('Erro inesperado na página: ' + esc(ev.message || 'desconhecido') + '. Recarregue com Ctrl+F5; se repetir, avise a equipe.', 'página'));
 window.addEventListener('unhandledrejection', ev => mostrarErro('Erro inesperado: ' + esc((ev.reason && ev.reason.message) || String(ev.reason || 'desconhecido')) + '.', 'página'));
-const NOME_ACAO = { 'contas-financeiras': 'carregar bancos', parcelas: 'carregar contas', baixar: 'dar baixa', previsao: 'previsão', clientes: 'verificar conexão', 'boleto-pdf': 'boleto' };
+const NOME_ACAO = { 'contas-financeiras': 'carregar bancos', parcelas: 'carregar contas', baixar: 'dar baixa', previsao: 'previsão', clientes: 'verificar conexão', 'boleto-pdf': 'boleto', observacoes: 'ler as observações (PIX)' };
 
 // ---------- conexão (mesma chave e clientes da Conciliação) ----------
 async function api(action, body) {
@@ -396,8 +397,38 @@ async function buscarCA() {
     salvar(); render();
     msg('ok', `${doCA.length} conta(s) do Conta Azul na lista.` + (j.juntadas ? ` ${j.juntadas} conta(s) da planilha/manuais eram as mesmas do Conta Azul e foram juntadas (observação e PIX mantidos).` : '') +
       (saiu ? ` ${saiu} que estavam na lista não estão mais em aberto (pagas ou excluídas) e saíram.` : ''));
+    await buscarPixCA(true);
   } catch (e) { msg('erro', esc(e.message)); }
   finally { $('btnBuscar').disabled = false; }
+}
+
+// ---------- chave PIX da observação do Conta Azul ----------
+// Lê a observação das contas marcadas (do Conta Azul) que estão sem PIX e preenche com a chave escrita lá.
+// Não troca um PIX que já esteja na linha (digitado ou vindo da planilha).
+async function buscarPixCA(auto) {
+  const alvo = itens.filter(i => i.origem === 'ca' && i.pagar && !i.pix);
+  if (!alvo.length) { if (!auto) msg('info', 'Nenhuma conta marcada do Conta Azul está sem PIX.'); return; }
+  const btn = $('btnPixCA'); if (btn) btn.disabled = true;
+  let achou = 0, semChave = [], erros = 0;
+  try {
+    for (let k = 0; k < alvo.length; k += 40) {
+      msg('info', `Lendo a observação de ${Math.min(k + 40, alvo.length)} de ${alvo.length} conta(s) no Conta Azul…`);
+      const r = await api('observacoes', { ids: alvo.slice(k, k + 40).map(i => i.id) });
+      const porId = new Map((r || []).map(x => [x.id, x]));
+      for (const i of alvo.slice(k, k + 40)) {
+        const x = porId.get(i.id);
+        if (!x || x.erro) { erros++; continue; }
+        const chave = C.extrairPix(x.observacao);
+        if (chave) { i.pix = chave; i.pixFonte = 'Conta Azul'; achou++; }
+        else semChave.push(i.credor);
+      }
+    }
+    salvar(); render();
+    msg(semChave.length || erros ? 'info' : 'ok', `PIX trazido do Conta Azul em ${achou} conta(s).` +
+      (semChave.length ? ` ${semChave.length} conta(s) sem chave PIX na observação (boleto? ou a chave está escrita de outro jeito): ${esc(semChave.slice(0, 8).join(', '))}${semChave.length > 8 ? '…' : ''}. Use o filtro “Marcadas sem PIX”.` : '') +
+      (erros ? ` ${erros} conta(s) não puderam ser lidas agora; clique de novo em “Trazer PIX do Conta Azul”.` : ''));
+  } catch (e) { msg('erro', 'Não consegui ler as observações no Conta Azul: ' + esc(e.message)); }
+  finally { if (btn) btn.disabled = false; }
 }
 
 async function importarPlanilha(f) {
@@ -416,6 +447,7 @@ async function importarPlanilha(f) {
     msg('ok', `${novos.length} conta(s) importadas de “${esc(f.name)}”${r.saldos.length ? ` e ${r.saldos.length} conta(s) bancárias` : ''}. ` +
       (j.juntadas ? `${j.juntadas} já estavam na lista do Conta Azul e foram juntadas. ` : '') +
       'As outras entram como “não está no Conta Azul” — ao buscar no Conta Azul, as que existirem lá são juntadas sozinhas.');
+    if (itens.some(i => i.origem === 'ca')) await buscarPixCA(true);
   } catch (e) { msg('erro', 'Não consegui ler a planilha: ' + esc(e.message)); }
   $('planilha').value = '';
 }

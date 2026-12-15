@@ -76,3 +76,24 @@ test('lista colada: linha de títulos repetida no meio é ignorada', () => {
     ['PREFEITURA X', '02/12/2026', 'IPTU', 'R$ 104,50'], ['Nome do Credor', 'Data de vencimento', 'Descrição', 'Valor'], ['FORNECEDOR Y', '02/12/2026', 'NF', '200,00']]);
   assert.deepStrictEqual(r.itens.map(i => i.credor), ['PREFEITURA X', 'FORNECEDOR Y']);
 });
+
+test('extrairPix: chave na observação do Conta Azul', () => {
+  assert.strictEqual(C.extrairPix('PIX: 123.456.789-09'), '123.456.789-09');
+  assert.strictEqual(C.extrairPix('Geap Paciente Maria\npix celular (21) 98036-3770'), '(21) 98036-3770');
+  assert.strictEqual(C.extrairPix('chave pix fulano@gmail.com - banco inter'), 'fulano@gmail.com');
+  assert.strictEqual(C.extrairPix('PIX 05.652.247/0003-78'), '05.652.247/0003-78');
+  assert.strictEqual(C.extrairPix('pix aleatória 3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90'), '3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90');
+  assert.strictEqual(C.extrairPix('NF 123 ref. 10/2026 - paciente João - PIX 12345678909'), '12345678909');
+  assert.strictEqual(C.extrairPix('Geap Paciente Maria'), '');
+  assert.strictEqual(C.extrairPix(''), '');
+});
+
+test('lerPlanilha: planilha do dia sem título "Valor" (total no título)', () => {
+  const linhas = [
+    ['Nome do Credor', 'Vencimento', 'Observação', 'Descrição', 40926.75],
+    ['FULANO DE TAL', '15/12/2026', null, 'FOLHA MULTI', 350],
+    ['GOMES', '31/08/2026', null, 'ACORDO', 0]
+  ];
+  const r = C.lerPlanilha(linhas);
+  assert.deepStrictEqual(r.itens.map(i => i.valor), [350, 0]);
+});

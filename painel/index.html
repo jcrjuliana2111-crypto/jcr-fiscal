@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script src="../assets/jcr-guard.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel · Portal JCR</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14; --surface: #13161e; --surface2: #1a1e2a; --border: #2a2f42;
+    --accent: #4f8ef7; --accent2: #22d3ee; --success: #4fcf8a; --warn: #ffb84f;
+    --text: #e8eaf2; --text2: #9aa1b8; --text3: #626a85;
+    --font: 'DM Sans', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 32px; display: flex; align-items: center; gap: 20px; height: 64px; position: sticky; top: 0; z-index: 10; }
+  .logo { display: flex; align-items: center; gap: 12px; font-family: 'Syne', var(--font); font-size: 16px; font-weight: 700; }
+  .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, #22d3ee, #4f8ef7); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .header-right { margin-left: auto; display: flex; gap: 10px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; background: transparent; border: 1px solid var(--border); color: var(--text2); }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 32px 60px; }
+  .lead { color: var(--text2); font-size: 14px; margin-bottom: 22px; line-height: 1.5; }
+  .busca { width: 100%; background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 11px 14px; font-size: 14px; font-family: var(--font); outline: none; margin-bottom: 24px; }
+  .busca:focus { border-color: var(--accent); }
+  section { margin-bottom: 30px; }
+  h2 { font-size: 12px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--text2); margin-bottom: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .card { display: block; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; text-decoration: none; color: var(--text); transition: border-color .15s; }
+  .card:hover { border-color: var(--accent); }
+  .card b { display: block; font-size: 14px; margin-bottom: 4px; }
+  .card span { font-size: 12px; color: var(--text2); line-height: 1.4; }
+  .table-wrap { border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 9px 10px; font-size: 11px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--text2); border-bottom: 1px solid var(--border); background: var(--surface2); white-space: nowrap; }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  td.mono { font-family: var(--mono); font-size: 12px; white-space: nowrap; color: var(--accent2); }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-family: var(--mono); background: var(--surface2); color: var(--text2); white-space: nowrap; }
+  .pill.pc { color: var(--warn); }
+  .nota { font-size: 12px; color: var(--text3); margin-top: 8px; line-height: 1.5; }
+  .nota a { color: var(--accent); }
+  .oculto { display: none !important; }
+  @media (max-width: 700px) { header { padding: 0 16px; } main { padding: 18px 16px 40px; } .header-right .btn span { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><div class="logo-icon">🧭</div>Painel</div>
+  <div class="header-right">
+    <a class="btn" href="https://claude.ai/artifact/NTDFzGSBknFgugasMGuYx3" target="_blank" rel="noopener">📄 <span>Mapa do Sistema</span></a>
+    <a class="btn" href="../index.html">‹ Portal</a>
+  </div>
+</header>
+<main>
+  <p class="lead">Tudo o que você usa no dia a dia, as tarefas automáticas do Claude e quando usar cada skill. O documento completo (n8n, custos, pendências) continua no <a href="https://claude.ai/artifact/NTDFzGSBknFgugasMGuYx3" target="_blank" rel="noopener" style="color:var(--accent)">Mapa do Sistema JCR</a>.</p>
+  <input class="busca" id="busca" type="search" placeholder="Buscar no painel (ex.: SOS, CAPAG, Radar, proposta)…" autocomplete="off">
+
+  <section>
+    <h2>Acesso rápido</h2>
+    <div class="grid" id="rapido"></div>
+  </section>
+
+  <section>
+    <h2>Tarefas agendadas do Claude</h2>
+    <div class="table-wrap"><table><thead><tr><th>Horário</th><th>Tarefa</th><th>Onde</th><th>O que faz</th></tr></thead><tbody id="tarefas"></tbody></table></div>
+    <p class="nota">Horário de Brasília, dias úteis salvo indicação. Nenhuma tarefa publica, paga ou envia nada sem o seu OK. Para ver ou pausar: <a href="https://claude.ai/code/routines" target="_blank" rel="noopener">tarefas agendadas</a>.</p>
+  </section>
+
+  <section>
+    <h2>Skills — quando usar</h2>
+    <div class="table-wrap"><table><thead><tr><th>Área</th><th>Skill</th><th>Use quando</th></tr></thead><tbody id="skills"></tbody></table></div>
+    <p class="nota">As skills entram sozinhas quando o assunto aparece na conversa. Backup de todas (e das 1.317 do Skill na Veia) no <a href="https://drive.google.com/drive/folders/1RgvZD9TxV4Kz1HyRypJ702aTTPfXD7dL" target="_blank" rel="noopener">Drive</a>; para reinstalar, envie o .skill em Configurações › Recursos › Skills.</p>
+  </section>
+</main>
+
+<script>
+const RAPIDO = [
+  ['Daily todo', 'Agenda, tarefas e checklist do dia (atualiza às 6h49)', 'https://claude.ai/artifact/Mn3xQyfXK2fo1h3T2NGLsV'],
+  ['Contas a pagar do dia', 'Planilha do dia, PIX do Conta Azul, lista para aprovar', '../contas-pagar/'],
+  ['Manual — Contas a pagar', 'Passo a passo do contas a pagar do dia', 'https://claude.ai/artifact/JnrkVhafFfqZ1RGzi6nLQQ'],
+  ['Gerador de lista Pix', 'Pix em lote', '../pix-lote/'],
+  ['Conciliação', 'Robô de conciliação do Conta Azul', '../conciliacao/'],
+  ['cClassTrib em lote', 'Classificação de planilhas de produtos', 'https://claude.ai/artifact/RexMTWHUKU14kb44GFA4y9'],
+  ['Cérebro Tributário', 'Normas tributárias com chat', 'https://claude.ai/artifact/Ee4JTp74RBVNYDC5ULtZLm'],
+  ['Controle de normas', 'Planilha do Cérebro Tributário', 'https://claude.ai/artifact/CzkJRkt1KPCzQMmdJ6FtwF'],
+  ['DRE JCR 2026', 'Resultado da JCR mês a mês', 'https://claude.ai/artifact/LcLBudf3mss9jpotDMVxfz'],
+  ['Divergências receita SOS', 'Receita SOS 2026', 'https://claude.ai/artifact/FLWvxYk1UzNHYuhUFMtw1J'],
+  ['Meus cursos e acessos', 'Cursos comprados e onde acessar', 'https://claude.ai/artifact/UYDwAjqyhE4ZyuZ3VDMdDv'],
+  ['Briefing da assistente', 'Pendências e projetos da Ju', 'https://claude.ai/artifact/X9XNufEuXAFtFsWnCXvyW3'],
+  ['Central de Conversas', 'Sessões e o que espera você (revisão de segunda)', 'https://claude.ai/artifact/EQ77ARdovLbPxG79MvRLLT'],
+  ['Checklist de entrada de cliente', 'Documentos para pedir', 'https://claude.ai/artifact/FD1QNdoJFre7KxSqgWUgKs'],
+  ['Manual de estilo no WhatsApp', 'Como a Maju escreve como você', 'https://claude.ai/artifact/4vS18NncM8HM3ZWhiy7bEL'],
+  ['Backup das skills', 'Pasta no Drive, inventário e Skill na Veia', 'https://drive.google.com/drive/folders/1RgvZD9TxV4Kz1HyRypJ702aTTPfXD7dL'],
+  ['Todos os artefatos', 'Galeria do Claude', 'https://claude.ai/code/artifacts'],
+];
+const TAREFAS = [
+  ['6h17 e 20h17', 'Radar Tributário JCR', 'Nuvem', 'Novidades em fonte oficial, artes e aviso no Ju Marketing'],
+  ['6h49 (todo dia)', 'Daily todo', 'Nuvem', 'Agenda, tarefas e checklist do dia'],
+  ['7h03 e 13h03', 'Post diário JCR', 'Nuvem', 'Post na fila; o n8n desenha e pede aprovação no Telegram'],
+  ['7h43', 'Revisão diária da Maju', 'Nuvem', 'Riscos e melhorias nos workflows do n8n'],
+  ['8h', 'Erros do robô Conta Azul', 'Nuvem', 'Resumo de conciliações e erros'],
+  ['8h03', 'Rotina SOS', 'ThinkPad', 'Comprovantes, OFX, estornos, Conta Azul'],
+  ['8h35 (todo dia)', 'Morning brief', 'Nuvem', 'Resumo da manhã'],
+  ['9h17', 'Robô Passivo Tributário', 'ThinkPad', 'Consulta PGFN e Receita dos pedidos da fila'],
+  ['9h13 a 17h13', 'Fila urgente SOS', 'ThinkPad', 'Pedidos urgentes, com a senha digitada por você'],
+  ['Segunda 6h41', 'Agente de Marketing JCR', 'Nuvem', 'Plano da semana e ações de captação'],
+  ['Segunda 10h42', 'Revisão semanal das conversas', 'Nuvem', 'Atualiza a Central de Conversas e sugere o que arquivar'],
+];
+const SKILLS = [
+  ['SOS Vida', 'analista-financeiro-sos', 'Rotina diária: extrato, comprovantes, Conta Azul'],
+  ['SOS Vida', 'contas-a-pagar-sos-vida', 'Planilha de aprovação da Dra. Flávia'],
+  ['BPO e Conta Azul', 'conciliacao-conta-azul', 'Robô de conciliação do Portal'],
+  ['BPO e Conta Azul', 'conciliacao-bancaria-assistida', 'Conciliar qualquer extrato x controle'],
+  ['BPO e Conta Azul', 'relatorio-financeiro-mensal-para-cliente', 'Fechamento mensal do cliente'],
+  ['BPO e Conta Azul', 'estruturacao-de-dre-gerencial-para-pme', 'Cliente sem DRE gerencial'],
+  ['BPO e Conta Azul', 'analise-de-inadimplencia-da-carteira', 'Contas a receber atrasadas'],
+  ['BPO e Conta Azul', 'diagnostico-financeiro-de-novo-cliente', 'Onboarding de cliente novo'],
+  ['Fiscal', 'fechamento-fiscal-dominio', 'Fechamento no Domínio'],
+  ['Fiscal', 'obrigacoes-federais-dominio', 'EFD-Contribuições, Reinf, DCTFWeb, DAS'],
+  ['Fiscal', 'iss-gare-portais', 'ISS nas prefeituras e GARE'],
+  ['Tributário', 'analise-de-repeticao-de-indebito-e-compensacao-tributaria', 'Restituição e PER/DCOMP'],
+  ['Tributário', 'analise-de-prescricao-e-decadencia-em-materia-tributaria', 'Débito antigo, auto de infração'],
+  ['Tributário', 'analise-de-tese-vinculante-stf-stj', 'Tema do STF/STJ que se aplica ao cliente'],
+  ['Tributário', 'pesquisa-de-jurisprudencia-tributaria', 'Precedentes para defesa ou parecer'],
+  ['Tributário', 'analise-de-mandado-de-seguranca-tributario', 'Avaliar mandado de segurança'],
+  ['Tributário', 'defesa-em-execucao-fiscal', 'Exceção de pré-executividade ou embargos'],
+  ['Tributário', 'revisao-de-capag-pgfn', 'CAPAG errada na PGFN'],
+  ['Jurídico', 'sintese-executiva-de-processo', 'Resumir processo longo'],
+  ['Jurídico', 'parecer-simplificado-para-cliente', 'Explicar algo técnico ao empresário'],
+  ['Jurídico', 'analise-e-revisao-de-contratos', 'Contrato recebido para assinar'],
+  ['Jurídico', 'gerador-de-contratos-e-clausulas', 'Contrato da JCR com cliente ou parceiro'],
+  ['Jurídico', 'notificacao-extrajudicial', 'Cobrar ou responder notificação'],
+  ['Jurídico', 'controle-de-prazos-e-demandas', 'Prazos acumulados'],
+  ['Comercial', 'funil-comercial-jcr', 'Captar, responder lead, call, fechar, revisar o funil'],
+  ['Comercial', 'proposta-comercial-de-consultoria-financeira', 'Proposta depois da reunião'],
+  ['Comercial', 'pacotizacao-e-precificacao-de-servicos-contabeis', 'Pacotes e preços'],
+  ['Comercial', 'banco-de-respostas-para-objecoes', '"Está caro", "vou pensar"'],
+  ['Comercial', 'script-de-follow-up-para-fechar-proposta', 'Proposta sem resposta'],
+  ['Comercial', 'cobrador-de-honorarios-com-profissionalismo', 'Honorário atrasado'],
+  ['Marketing', 'conteudo-linkedin-autoridade-financeira', 'Post de LinkedIn'],
+];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const externo = u => /^https?:/.test(u) ? ' target="_blank" rel="noopener"' : '';
+document.getElementById('rapido').innerHTML = RAPIDO.map(([n, d, u]) =>
+  `<a class="card" href="${esc(u)}"${externo(u)}><b>${esc(n)}</b><span>${esc(d)}</span></a>`).join('');
+document.getElementById('tarefas').innerHTML = TAREFAS.map(([h, n, o, d]) =>
+  `<tr><td class="mono">${esc(h)}</td><td>${esc(n)}</td><td><span class="pill${o === 'ThinkPad' ? ' pc' : ''}">${esc(o)}</span></td><td>${esc(d)}</td></tr>`).join('');
+document.getElementById('skills').innerHTML = SKILLS.map(([a, s, q]) =>
+  `<tr><td><span class="pill">${esc(a)}</span></td><td class="mono">${esc(s)}</td><td>${esc(q)}</td></tr>`).join('');
+
+const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+document.getElementById('busca').addEventListener('input', e => {
+  const q = norm(e.target.value.trim());
+  document.querySelectorAll('.card, tbody tr').forEach(el => el.classList.toggle('oculto', q && !norm(el.textContent).includes(q)));
+});
+</script>
+</body>
+</html>

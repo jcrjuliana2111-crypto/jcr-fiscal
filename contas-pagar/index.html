@@ -82,6 +82,7 @@
   <div class="logo"><div class="logo-icon">🗓️</div>Contas a pagar do dia</div>
   <span style="color:var(--text3);font-size:12px;font-family:var(--mono)">// BPO Financeiro · Portal JCR</span>
   <div class="header-right">
+    <a class="btn btn-outline" href="https://claude.ai/artifact/JnrkVhafFfqZ1RGzi6nLQQ" target="_blank" rel="noopener" title="Passo a passo do contas a pagar do dia">📖 Manual</a>
     <a class="btn btn-outline" href="../contas-receber/">Contas a receber</a>
     <a class="btn btn-outline" href="../index.html#/bpo">‹ BPO Financeiro</a>
   </div>
@@ -406,8 +407,10 @@ async function buscarCA() {
 // Lê a observação das contas marcadas (do Conta Azul) que estão sem PIX e preenche com a chave escrita lá.
 // Não troca um PIX que já esteja na linha (digitado ou vindo da planilha).
 async function buscarPixCA(auto) {
-  const alvo = itens.filter(i => i.origem === 'ca' && i.pagar && !i.pix);
+  // automático: só as contas que vieram da planilha do dia (as do Conta Azul podem ser centenas de vencidas)
+  const alvo = itens.filter(i => i.origem === 'ca' && i.pagar && !i.pix && (!auto || i.daPlanilha));
   if (!alvo.length) { if (!auto) msg('info', 'Nenhuma conta marcada do Conta Azul está sem PIX.'); return; }
+  if (!auto && alvo.length > 150 && !confirm(`São ${alvo.length} contas marcadas sem PIX (vai demorar alguns minutos). Dica: filtre ou desmarque o que não vai pagar hoje. Ler mesmo assim?`)) return;
   const btn = $('btnPixCA'); if (btn) btn.disabled = true;
   let achou = 0, semChave = [], erros = 0;
   try {

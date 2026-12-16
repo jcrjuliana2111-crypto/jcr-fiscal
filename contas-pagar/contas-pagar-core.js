@@ -146,6 +146,7 @@
       usados.add(alvo.id);
       alvo.obs = alvo.obs || m.obs; alvo.pix = alvo.pix || m.pix; alvo.nota = alvo.nota || m.nota;
       alvo.pagar = m.pagar; alvo.valorPagar = m.valorPagar;
+      alvo.daPlanilha = true;
     }
     return { itens: [...doCA, ...sobra], juntadas: manuais.length - sobra.length };
   }

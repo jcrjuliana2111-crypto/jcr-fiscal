@@ -275,6 +275,7 @@ window.JCR_DEPARTAMENTOS = [
 ];
 
 window.JCR_ACESSO_RAPIDO = [
+  { nome: 'Painel', url: 'painel/', ic: '🧭' },
   { nome: 'Maju', url: 'maju/', ic: '✦' },
   { nome: 'Entregas', url: 'entregas/', ic: '✅' },
   { nome: 'Gestão Fiscal', url: 'gclik.html', ic: '📊' },

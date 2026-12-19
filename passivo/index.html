@@ -51,6 +51,23 @@ details.inst{background:var(--surface);border:1px solid var(--border);border-rad
 details.inst summary{cursor:pointer;font-weight:700}
 details.inst ol{padding-left:20px;line-height:1.65;margin-top:8px}
 @media (max-width:860px){main{padding:16px 16px 90px}.g2,.g3,.g4,.kpis{grid-template-columns:1fr}}
+/* Simulação de negociação */
+.sim-deb{border:1px solid var(--border);border-radius:12px;margin-top:12px;overflow:hidden;break-inside:avoid}
+.sim-deb .cab{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:10px 12px;background:var(--surface2);border-bottom:1px solid var(--border)}
+.sim-deb .cab b{font-size:13.5px}.sim-deb .cab span{font-size:12px;color:var(--text2)}
+.sim-deb table td,.sim-deb table th{padding:7px 12px}
+.sim-deb tr.rec td{background:rgba(52,211,153,.10);font-weight:600}
+.sim-deb .tag{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:700;background:var(--ok);color:#06281c;vertical-align:middle}
+.sim-deb .eco{color:var(--ok);font-weight:700}
+.sim-deb td:nth-child(2),.sim-deb td:nth-child(3){white-space:nowrap}
+.kpi b.eco-k{color:var(--ok)}
+body.preview .kpi b.eco-k{color:#047857}
+.sim-acordo{border:1px solid rgba(248,113,113,.45);background:rgba(248,113,113,.06);border-radius:12px;padding:10px 12px;margin-top:12px;break-inside:avoid}
+.sim-acordo.ok{border-color:var(--border);background:var(--surface2)}
+.sim-acordo b.t{display:block;margin-bottom:4px}
+body.preview .sim-deb .cab{background:#f4f5f8;border-color:#ddd}body.preview .sim-deb{border-color:#ccc}
+body.preview .sim-deb tr.rec td{background:#e7f8ef}body.preview .sim-deb .eco{color:#047857}
+body.preview .sim-acordo{background:#fff1f1;border-color:#f0b4b4;color:#222}body.preview .sim-acordo.ok{background:#f4f5f8;border-color:#ddd}
 /* Ver relatório na tela: mesmo visual do PDF */
 #prev-bar{display:none}
 html:has(body.preview),body.preview{background:#e9ebf0}
@@ -65,6 +82,9 @@ body.preview #rel-cab img{max-height:56px}
 body.preview #prev-bar{display:flex;position:fixed;top:0;left:0;right:0;z-index:50;gap:8px;align-items:center;justify-content:center;padding:10px;background:#212839;color:#fff}
 @media print{
   #prev-bar{display:none!important}
+  .sim-deb .cab{background:#f4f5f8!important;border-color:#ddd!important}.sim-deb{border-color:#ccc!important}
+  .sim-deb tr.rec td{background:#e7f8ef!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.sim-deb .eco{color:#047857!important}
+  .sim-acordo{background:#fff1f1!important;border-color:#f0b4b4!important;color:#222!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.preview main{margin:0;padding:0;box-shadow:none;max-width:none}
   body,html{background:#fff;color:#000;font-size:11.5px}
   .no-print,#jcr-portal-pill{display:none!important}
@@ -255,8 +275,9 @@ function calcular() {
   </div>
   ${S.itens.length ? `<div class="card"><h3>Débitos levantados</h3><div class="tbl"><table><thead><tr><th>Órgão</th><th>Descrição</th><th>Situação</th><th>Competência</th><th class="n">Valor</th></tr></thead><tbody>${S.itens.map(i => `<tr><td>${esc((P.ORGAOS[i.orgao] || {}).nome || i.orgao)}</td><td>${esc(i.descricao)}</td><td>${esc(P.SITUACOES[i.situacao] || i.situacao)}</td><td>${esc(i.competencia ? i.competencia.split('-').reverse().join('/') : '')}</td><td class="n">${brl(i.valor)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
   ${S.obs ? `<div class="card"><h3>Observações</h3><p style="white-space:pre-line">${esc(S.obs)}</p></div>` : ''}
+  ${simulacaoHTML(S.regularize && S.regularize.simulacao)}
   ${cp.classe ? `<div class="card"><h3>CAPAG</h3><p>Classe <b>${esc(cp.classe)}</b>${S.capag.valor ? ' · capacidade ' + brl(S.capag.valor) : ''}${cp.prazo ? ` · prazo de revisão até <b>${dbr(cp.prazo)}</b> (${cp.diasRestantes >= 0 ? cp.diasRestantes + ' dia(s)' : 'vencido'})` : ''}</p><p class="help">${esc(cp.situacao)}</p></div>` : ''}
-  <div class="card"><h3>Estratégias administrativas (JCR)</h3>${lista(est.administrativo)}${(S.regularize && (S.regularize.modalidades || []).length) ? `<p style="margin-top:8px"><b>Modalidades disponíveis no Regularize</b> (consulta de ${esc(S.regularize.consultado_em || '')}):</p><ul class="l">${S.regularize.modalidades.map(m => `<li>${esc(m.nome)}${m.entrada ? ' · entrada ' + esc(m.entrada) : ''}${m.prazo ? ' · ' + esc(m.prazo) : ''}${m.desconto ? ' · desconto ' + esc(m.desconto) : ''}</li>`).join('')}</ul>` : ''}</div>
+  <div class="card"><h3>Estratégias administrativas (JCR)</h3>${lista(est.administrativo)}${(S.regularize && !S.regularize.simulacao && (S.regularize.modalidades || []).length) ? `<p style="margin-top:8px"><b>Modalidades disponíveis no Regularize</b> (consulta de ${esc(S.regularize.consultado_em || '')}):</p><ul class="l">${S.regularize.modalidades.map(m => `<li>${esc(m.nome)}${m.entrada ? ' · entrada ' + esc(m.entrada) : ''}${m.prazo ? ' · ' + esc(m.prazo) : ''}${m.desconto ? ' · desconto ' + esc(m.desconto) : ''}</li>`).join('')}</ul>` : ''}</div>
   ${(S.regularize && (S.regularize.rfb || (S.regularize.arquivos || []).length)) ? (() => { const f = S.regularize.rfb || {};
     return `<div class="card"><h3>Receita Federal (Relatório de Situação Fiscal)</h3>
       ${f.certidao ? `<p>Certidão conjunta RFB/PGFN: <b>${esc(f.certidao)}</b>${f.acesso ? ' · consulta por ' + esc(f.acesso) : ''}</p>` : ''}
@@ -273,6 +294,35 @@ function calcular() {
   cabecalho();
 }
 
+// Simulação estruturada: regularize.simulacao = { consultado_em, observacao, debitos:[{numero, natureza, valor, situacao, adesao_ate,
+//   opcoes:[{modalidade, entrada, parcelas, desconto, total, recomendada, obs}]}], acordos:[{conta, modalidade, parcela, pagas, total_parcelas, saldo, alerta}] }
+function simulacaoHTML(sim) {
+  if (!sim || !((sim.debitos || []).length || (sim.acordos || []).length)) return '';
+  const pct = (o, d) => o > 0 && d > 0 ? ' (' + (d / o * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%)' : '';
+  let orig = 0, melhor = 0;
+  const blocos = (sim.debitos || []).map(d => {
+    const ops = d.opcoes || [];
+    const rec = ops.find(o => o.recomendada) || ops.slice().sort((a, b) => (a.total || 1e15) - (b.total || 1e15))[0];
+    orig += +d.valor || 0; melhor += rec && rec.total ? +rec.total : (+d.valor || 0);
+    const linhas = ops.map(o => `<tr class="${o === rec ? 'rec' : ''}">
+      <td>${esc(o.modalidade)}${o === rec ? '<span class="tag">Recomendada</span>' : ''}${o.obs ? `<div class="help">${esc(o.obs)}</div>` : ''}</td>
+      <td>${esc(o.entrada || '—')}</td><td>${esc(o.parcelas || '—')}</td>
+      <td class="n">${o.desconto ? `<span class="eco">${brl(o.desconto)}</span>${pct(d.valor, o.desconto)}` : 'sem desconto'}</td>
+      <td class="n"><b>${o.total ? brl(o.total) : '—'}</b></td></tr>`).join('');
+    return `<div class="sim-deb"><div class="cab"><div><b>${esc(d.natureza ? d.natureza + ' · ' : '')}${esc(d.numero)}</b><br><span>${esc(d.situacao || '')}</span></div>
+      <div style="text-align:right"><b>${brl(d.valor)}</b><br><span>${d.adesao_ate ? 'adesão até ' + esc(d.adesao_ate) : ''}</span></div></div>
+      <div class="tbl"><table><thead><tr><th>Modalidade</th><th>Entrada</th><th>Parcelas</th><th class="n">Desconto</th><th class="n">Total a pagar</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`;
+  }).join('');
+  const acordos = (sim.acordos || []).map(a => `<div class="sim-acordo${a.alerta ? '' : ' ok'}"><b class="t">${a.alerta ? '⚠ ' : ''}Acordo em andamento · ${esc(a.conta)} · ${esc(a.modalidade || '')}</b>
+    ${esc(a.total_parcelas ? a.total_parcelas + ' parcelas' : '')}${a.parcela ? ' de ' + brl(a.parcela) : ''}${a.pagas != null ? ' · ' + a.pagas + ' pagas' : ''}${a.saldo ? ' · saldo ' + brl(a.saldo) : ''}
+    ${a.alerta ? `<div style="margin-top:4px"><b>${esc(a.alerta)}</b></div>` : ''}</div>`).join('');
+  const kp = (sim.debitos || []).length ? `<div class="kpis" style="grid-template-columns:repeat(3,1fr)">
+      <div class="kpi"><b>${brl(orig)}</b><span>Débitos simulados (valor atual)</span></div>
+      <div class="kpi"><b>${brl(melhor)}</b><span>A pagar nas opções recomendadas</span></div>
+      <div class="kpi"><b class="eco-k">${brl(orig - melhor)}</b><span>Economia potencial${pct(orig, orig - melhor)}</span></div></div>` : '';
+  return `<div class="card"><h3>Simulação de negociação · PGFN${sim.consultado_em ? ' · ' + esc(sim.consultado_em) : ''}</h3>${kp}${blocos}${acordos}
+    <p class="help" style="margin-top:10px">${esc(sim.observacao || 'Simulação no Regularize/SISPAR, sem adesão. Os valores das parcelas são atualizados na data do pagamento; confira as condições do edital antes de aderir.')}</p></div>`;
+}
 function cabecalho() {
   const f = (CFG.escritorio && CFG.escritorio.ficha) || {}, nome = (CFG.escritorio && CFG.escritorio.nome) || 'JCR Consultoria e Serviços Tributários';
   document.documentElement.style.setProperty('--cor', f.cor || '#212839');

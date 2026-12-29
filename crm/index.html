@@ -6,6 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>CRM · Portal JCR</title>
+<link rel="manifest" href="app.webmanifest">
+<meta name="theme-color" content="#212839">
 <link rel="icon" type="image/png" href="../assets/favicon-jcr.png">
 <link rel="stylesheet" href="../assets/jcr-ui.css">
 <script src="../assets/jcr-tema.js"></script>
@@ -328,6 +330,7 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
         <button class="btn primary" data-act="novo-negocio">+ Novo negócio</button>
       </div>
     </div>
+    <div class="banner" id="app-aviso" hidden><span>Use o CRM como aplicativo, com ícone na barra de tarefas.</span> <button class="btn sm primary" id="app-instalar">Instalar aplicativo</button></div>
     <div id="painel-vazio"></div>
     <div class="kpis" id="painel-kpis"></div>
     <div class="grid2">
@@ -348,6 +351,7 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
         <input type="search" id="cv-busca" placeholder="Nome, telefone ou mensagem" aria-label="Buscar conversas">
         <select id="cv-canal" aria-label="Canal"></select>
         <select id="cv-status" aria-label="Situação"><option value="aberta">Abertas</option><option value="nao_lidas">Não lidas</option><option value="resolvida">Resolvidas</option><option value="">Todas</option></select>
+        <select id="cv-classe-f" aria-label="Classificação"></select>
         <select id="cv-resp" aria-label="Responsável"></select>
         <a class="btn" href="jcr-crm-whatsapp.zip" download title="Baixar a extensão do CRM para o WhatsApp Web. O passo a passo está em Como usar.">⬇ Extensão WhatsApp</a>
         <button class="btn" id="cv-canais-btn">Canais</button>
@@ -718,6 +722,15 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
 <dialog id="det" class="side"><div class="dlg" id="det-in"></div></dialog>
 <div class="toast" id="toast" hidden role="status"></div>
 
+<script>
+/* Instalar o CRM como aplicativo: o botão só aparece quando o navegador permite */
+(() => {
+  let pedido = null; const av = document.getElementById("app-aviso");
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedido = e; av.hidden = false; });
+  addEventListener("appinstalled", () => { pedido = null; av.hidden = true; });
+  document.getElementById("app-instalar").addEventListener("click", async () => { if (!pedido) return; const p = pedido; pedido = null; av.hidden = true; await p.prompt(); });
+})();
+</script>
 <script src="../extensao-crm/painel.js"></script>
 <script>
 (() => {
@@ -1601,11 +1614,15 @@ async function carregarMsgs(id){
   CV.msgs.set(id, (data || []).reverse());
   if (CV.atual === id) renderThread(true);
 }
+const CLASSES = {cliente:"Cliente", lead:"Lead", parceiro:"Parceiro", fornecedor:"Fornecedor", equipe:"Equipe", pessoal:"Pessoal", outro:"Outro"};
 function conversasFiltradas(){
+  const cl = $("#cv-classe-f").value;
   const q = $("#cv-busca").value.trim().toLowerCase(), qd = digitos(q), canal = $("#cv-canal").value, st = $("#cv-status").value, fr = $("#cv-resp").value;
   return [...CV.conversas.values()].filter(cv => {
     if (canal && cv.canal_id !== canal) return false;
     if (st === "nao_lidas" ? !cv.nao_lidas : st && cv.status !== st) return false;
+    // As pessoais ficam fora da lista até alguém escolher o filtro "Pessoal"
+    if (cl === "sem" ? cv.classificacao : cl ? cv.classificacao !== cl : cv.classificacao === "pessoal") return false;
     if (!filtraResp(cv.responsavel, fr)) return false;
     if (q) { const hay = [nomeConv(cv), cv.nome, cv.usuario_tg, cv.ultima_msg].join(" ").toLowerCase(); if (!hay.includes(q) && !(qd.length >= 3 && digitos(cv.telefone || cv.externo).includes(qd))) return false; }
     return true;
@@ -1615,6 +1632,8 @@ function renderConversas(){
   const sc = $("#cv-canal");
   if (document.activeElement !== sc) { const v = sc.value; sc.innerHTML = `<option value="">Todos os canais</option>` + CV.canais.map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join(""); sc.value = [...sc.options].some(o => o.value === v) ? v : ""; }
   opcoesResp($("#cv-resp"));
+  const sf = $("#cv-classe-f");
+  if (document.activeElement !== sf) { const v = sf.value, n = [...CV.conversas.values()].filter(x => !x.classificacao).length; sf.innerHTML = `<option value="">Todas, menos pessoais</option><option value="sem">Sem classificação (${n})</option>` + Object.entries(CLASSES).map(([k,t]) => `<option value="${k}">${t}</option>`).join(""); sf.value = v; }
   const sm = $("#cv-modelo");
   if (!sm.options.length) sm.innerHTML = `<option value="">Usar modelo…</option>` + modelos().map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join("");
   const aviso = $("#cv-aviso");
@@ -1629,7 +1648,7 @@ function renderConversas(){
       <span class="ic" style="background:${canalCor(cv.canal_id)}">${esc(ini)}</span>
       <span class="main"><span class="l1"><span class="nm">${esc(nm)}</span><span class="hr">${esc(horaCurta(cv.ultima_em))}</span></span>
       <span class="l2"><span class="pv">${esc(cv.ultima_msg || "")}</span>${cv.nao_lidas ? `<span class="nl">${cv.nao_lidas}</span>` : ""}</span>
-      <span class="tags"><span class="chip" style="color:${canalCor(cv.canal_id)}">${esc(canalNome(cv.canal_id))}</span>${c ? `<span class="chip acc">${esc(STATUS_CLI[c.status] || "Cliente")}</span>` : ""}${cv.status === "resolvida" ? `<span class="chip">Resolvida</span>` : ""}${cv.responsavel ? avatar(cv.responsavel) : ""}</span></span>
+      <span class="tags"><span class="chip" style="color:${canalCor(cv.canal_id)}">${esc(canalNome(cv.canal_id))}</span>${c ? `<span class="chip acc">${esc(STATUS_CLI[c.status] || "Cliente")}</span>` : ""}${cv.classificacao ? `<span class="chip">${esc(CLASSES[cv.classificacao] || "")}</span>` : ""}${cv.status === "resolvida" ? `<span class="chip">Resolvida</span>` : ""}${cv.responsavel ? avatar(cv.responsavel) : ""}</span></span>
     </button>`;
   }).join("") : `<p class="hint" style="padding:16px">${CV.conversas.size ? "Nenhuma conversa com esses filtros." : "As conversas aparecem aqui quando alguém mandar mensagem para um dos canais conectados."}</p>`;
   renderThread(false);
@@ -1646,6 +1665,7 @@ function renderThread(rolar){
     const contato = [cv.telefone ? fmtTel(cv.telefone.replace(/^55/, "")) : "", cv.usuario_tg || "", canalNome(cv.canal_id)].filter(Boolean).join(" · ");
     head.innerHTML = `<button class="btn sm voltar-cv" data-cv-voltar>‹ Voltar</button>
       <div class="quem"><b>${esc(nomeConv(cv))}</b><div>${esc(contato)}${c && cv.nome && cv.nome !== nomeCli(c) ? " · " + esc(cv.nome) : ""}</div></div>
+      <select id="cv-classe" aria-label="Classificar conversa">${[["","Classificar…"], ...Object.entries(CLASSES)].map(([v,n]) => `<option value="${v}"${(cv.classificacao || "") === v ? " selected" : ""}>${n}</option>`).join("")}</select>
       <select id="cv-resp-conv" aria-label="Responsável pela conversa">${[["","Sem responsável"], ...S.equipe.map(m => [m.id, m.nome])].map(([v,n]) => `<option value="${esc(v)}"${(cv.responsavel || "") === v ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
       ${c ? `<button class="btn sm" data-cli="${esc(c.id)}">Ficha do cliente</button>` : `<button class="btn sm" data-cv-lead>Criar lead</button><button class="btn sm" data-cv-vincular>Vincular a cliente</button>`}
       <button class="btn sm" data-cv-status>${cv.status === "resolvida" ? "Reabrir" : "Resolver"}</button>`;
@@ -1700,8 +1720,9 @@ $("#cv-modelo").addEventListener("change", e => {
   const t = textoModelo(e.target.value, c ? c.id : "", null, cv.nome || "");
   if (t !== null) { $("#cv-texto").value = t; $("#cv-texto").focus(); }
 });
-["#cv-busca","#cv-canal","#cv-status","#cv-resp"].forEach(s => $(s).addEventListener("input", renderConversas));
-document.addEventListener("change", e => { if (e.target.id === "cv-resp-conv" && CV.atual) atualizarConversa(CV.atual, {responsavel: e.target.value || null}).then(ok => ok && toast("Responsável definido")); });
+["#cv-busca","#cv-canal","#cv-status","#cv-classe-f","#cv-resp"].forEach(s => $(s).addEventListener("input", renderConversas));
+document.addEventListener("change", e => { if (e.target.id === "cv-classe" && CV.atual) { const v = e.target.value; e.target.blur(); atualizarConversa(CV.atual, {classificacao: v || null}).then(ok => ok && toast(v ? "Classificada como " + CLASSES[v] : "Classificação removida")); }
+  if (e.target.id === "cv-resp-conv" && CV.atual) atualizarConversa(CV.atual, {responsavel: e.target.value || null}).then(ok => ok && toast("Responsável definido")); });
 document.addEventListener("click", async e => {
   const t = e.target;
   const ac = t.closest("[data-abrir-conv]"); if (ac) { if ($("#det").open) $("#det").close(); return abrirConversa(ac.dataset.abrirConv); }

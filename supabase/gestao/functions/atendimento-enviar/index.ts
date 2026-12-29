@@ -2,8 +2,7 @@
 // Usada pela aba "Conversas" do CRM (usuário logado no Portal).
 //
 // Secrets necessários (Supabase → Edge Functions → Secrets):
-//   EVOLUTION_URL        endereço da Evolution API na VPS (ex.: https://whats.jcrconsultoriatributaria.com.br)
-//   EVOLUTION_APIKEY     chave global da Evolution API (AUTHENTICATION_API_KEY do docker-compose)
+//   (EVOLUTION_URL e EVOLUTION_APIKEY não são mais usados: o envio passa pelo n8n)
 //   TELEGRAM_BOT_TOKEN   token do bot de atendimento (@BotFather) — NÃO use o bot da Maju
 //   ATD_WEBHOOK_SEGREDO  texto aleatório longo; protege a função atendimento-webhook
 //
@@ -22,8 +21,6 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-const EVO = (Deno.env.get("EVOLUTION_URL") || "").replace(/\/+$/, "");
-const EVO_KEY = Deno.env.get("EVOLUTION_APIKEY") || "";
 const TG = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
 const SEGREDO = Deno.env.get("ATD_WEBHOOK_SEGREDO") || "";
 const PROTEGIDAS = ["jcr-wpp", "jcr-novo"]; // conexões da Maju na Evolution: o Portal nunca troca o webhook delas
@@ -31,15 +28,24 @@ const WEBHOOK = `${(Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "")}/fun
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
+// 29/12/2026: o Portal não fala direto com a Evolution (a chave dela fica só no n8n).
+// Os pedidos vão para o fluxo "Portal JCR — Enviar WhatsApp (Central de Conversas)" no n8n, protegido pelo ATD_WEBHOOK_SEGREDO,
+// que só aceita enviar texto e consultar o estado da conexão dos números jcr-wpp e jcr-novo.
+const N8N_WHATS = "https://n8n.jcrconsultoriatributaria.com.br/webhook/portal-whatsapp";
 async function evo(caminho: string, metodo = "GET", corpo?: unknown): Promise<Any> {
-  if (!EVO || !EVO_KEY) throw new Error("A Evolution API ainda não foi configurada (secrets EVOLUTION_URL e EVOLUTION_APIKEY).");
-  const r = await fetch(`${EVO}${caminho}`, {
-    method: metodo, headers: { apikey: EVO_KEY, "Content-Type": "application/json" },
-    body: corpo === undefined ? undefined : JSON.stringify(corpo), signal: AbortSignal.timeout(30_000),
+  if (!SEGREDO) throw new Error("Falta o secret ATD_WEBHOOK_SEGREDO no Supabase.");
+  const r = await fetch(N8N_WHATS, {
+    method: "POST", headers: { "x-atd-segredo": SEGREDO, "Content-Type": "application/json" },
+    body: JSON.stringify({ caminho, metodo, corpo }), signal: AbortSignal.timeout(30_000),
   });
-  const t = await r.text(); let j: Any = null; try { j = JSON.parse(t); } catch { j = { texto: t }; }
-  if (!r.ok) throw new Error(`Evolution API respondeu ${r.status}: ${JSON.stringify(j?.response?.message || j?.message || j).slice(0, 300)}`);
-  return j;
+  const t = await r.text(); let j: Any = null; try { j = JSON.parse(t); } catch { j = { status: r.status, dados: { texto: t } }; }
+  const st = Number(j?.status || r.status);
+  const d = j?.dados;
+  if (!r.ok || st >= 300) {
+    if (r.status === 403 && !d) throw new Error("O n8n recusou o pedido: confira se o segredo no n8n é igual ao ATD_WEBHOOK_SEGREDO do Supabase.");
+    throw new Error(`WhatsApp (via n8n) respondeu ${st}: ${JSON.stringify(d?.response?.message || d?.message || d).slice(0, 300)}`);
+  }
+  return d;
 }
 async function tg(metodo: string, corpo: unknown): Promise<Any> {
   if (!TG) throw new Error("O bot do Telegram ainda não foi configurado (secret TELEGRAM_BOT_TOKEN).");
@@ -96,7 +102,7 @@ Deno.serve(async (req) => {
         for (const c of canais || []) {
           let estado = c.estado;
           try {
-            if (c.tipo === "whatsapp" && EVO) {
+            if (c.tipo === "whatsapp" && SEGREDO) {
               const r = await evo(`/instance/connectionState/${encodeURIComponent(c.instancia)}`);
               estado = r?.instance?.state || r?.state || estado;
             } else if (c.tipo === "telegram" && TG) {
@@ -107,7 +113,7 @@ Deno.serve(async (req) => {
           if (estado !== c.estado) await sb.from("atd_canais").update({ estado }).eq("id", c.id);
           out.push({ ...c, estado });
         }
-        return json({ canais: out, admin, evolution: !!(EVO && EVO_KEY), telegram: !!TG, segredo: !!SEGREDO });
+        return json({ canais: out, admin, evolution: !!SEGREDO, telegram: !!TG, segredo: !!SEGREDO });
       }
 
       case "criar_whatsapp": {

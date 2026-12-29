@@ -1,0 +1,285 @@
+{
+  "name": "Portal JCR — Importar histórico do WhatsApp para o CRM",
+  "nodes": [
+    {
+      "name": "Executar uma vez",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {},
+      "id": "imp-0"
+    },
+    {
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0",
+              "name": "evolution_url",
+              "value": "COLE_O_ENDERECO_DA_EVOLUTION",
+              "type": "string"
+            },
+            {
+              "id": "1",
+              "name": "evolution_apikey",
+              "value": "COLE_A_CHAVE_DA_EVOLUTION",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "segredo",
+              "value": "COLE_O_ATD_WEBHOOK_SEGREDO",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "dias",
+              "value": 90,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "imp-1"
+    },
+    {
+      "name": "Canais",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { canal: 'profissional', instancia: 'jcr-wpp' } }, { json: { canal: 'jcr', instancia: 'jcr-novo' } }];"
+      },
+      "id": "imp-2"
+    },
+    {
+      "name": "Contar mensagens",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.evolution_url.replace(/\\/+$/, '') }}/chat/findMessages/{{ $json.instancia }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $('Configuração').first().json.evolution_apikey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ where: {}, page: 1, offset: 50 }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 300
+            }
+          },
+          "timeout": 140000
+        }
+      },
+      "id": "imp-3"
+    },
+    {
+      "name": "Páginas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Uma linha por página, da mais antiga para a mais nova (as mensagens entram em ordem)\nconst out = [];\n$input.all().forEach((it, i) => {\n  const canal = $('Canais').all()[i].json;\n  const total = Array.isArray(it.json.messages) ? 1 : Number(it.json.messages?.pages || 0);\n  for (let p = total; p >= 1; p--) out.push({ json: { ...canal, pagina: p } });\n});\nif (!out.length) throw new Error('A Evolution não devolveu mensagens. Confira o endereço, a chave e se ela guarda o histórico.');\nreturn out;"
+      },
+      "id": "imp-4"
+    },
+    {
+      "name": "Ler página",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.evolution_url.replace(/\\/+$/, '') }}/chat/findMessages/{{ $json.instancia }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $('Configuração').first().json.evolution_apikey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ where: {}, page: $json.pagina, offset: 50 }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 300
+            }
+          },
+          "timeout": 140000
+        }
+      },
+      "id": "imp-5"
+    },
+    {
+      "name": "Montar lote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const limite = Date.now() / 1000 - Number($('Configuração').first().json.dias) * 86400;\nconst out = [];\n$input.all().forEach((it, i) => {\n  const { canal } = $('Páginas').all()[i].json;\n  const l = it.json.messages?.records || [];\n  const data = l.filter(m => m?.key?.remoteJid && !/@g\\.us|@broadcast|@newsletter/.test(m.key.remoteJid) && Number(m.messageTimestamp) >= limite)\n    .sort((a, b) => a.messageTimestamp - b.messageTimestamp)\n    .map(m => ({ key: m.key, pushName: m.pushName, messageTimestamp: Number(m.messageTimestamp),\n      message: JSON.parse(JSON.stringify(m.message || {}, (k, v) => /thumbnail|contextInfo|mediaKey|sha256|waveform/i.test(k) ? undefined : v)) }));\n  if (data.length) out.push({ json: { canal, corpo: { event: 'messages.upsert', data } } });\n});\nreturn out;"
+      },
+      "id": "imp-6"
+    },
+    {
+      "name": "Gravar no CRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "parameters": {
+        "method": "POST",
+        "url": "=https://onecnoicxqjhgolqncjj.supabase.co/functions/v1/atendimento-webhook?canal={{ $json.canal }}&segredo={{ encodeURIComponent($('Configuração').first().json.segredo) }}",
+        "sendHeaders": false,
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.corpo) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 300
+            }
+          },
+          "timeout": 140000
+        }
+      },
+      "id": "imp-7"
+    }
+  ],
+  "connections": {
+    "Executar uma vez": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Canais",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Canais": {
+      "main": [
+        [
+          {
+            "node": "Contar mensagens",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contar mensagens": {
+      "main": [
+        [
+          {
+            "node": "Páginas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Páginas": {
+      "main": [
+        [
+          {
+            "node": "Ler página",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler página": {
+      "main": [
+        [
+          {
+            "node": "Montar lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar lote": {
+      "main": [
+        [
+          {
+            "node": "Gravar no CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

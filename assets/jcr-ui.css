@@ -1,0 +1,61 @@
+/*
+ * JCR — identidade visual comum do Portal.
+ * Usado pela página inicial (index.html) e pelo CRM (crm/index.html).
+ * Para adotar numa ferramenta: <link rel="stylesheet" href="../assets/jcr-ui.css">
+ * e usar as variáveis abaixo (var(--jcr-...)) e as classes .jcr-*.
+ *
+ * Conceito: papel timbrado à noite — fundo azul-tinta, azul de certidão como cor de ação
+ * e ouro de selo para a marca e os destaques.
+ */
+@import url("https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap");
+
+:root{
+  --jcr-bg:#0A0F17; --jcr-surface:#101722; --jcr-surface-2:#162030; --jcr-surface-3:#1D2A3D;
+  --jcr-line:#22304A; --jcr-line-2:#2E3F5C;
+  --jcr-fg:#E8EDF5; --jcr-muted:#97A3B8; --jcr-faint:#66738A;
+  --jcr-accent:#7DB3E8; --jcr-accent-strong:#3E7CC0; --jcr-accent-soft:rgba(125,179,232,.13);
+  --jcr-seal:#E0AE55; --jcr-seal-soft:rgba(224,174,85,.13);
+  --jcr-ok:#52C892; --jcr-warn:#EBC05A; --jcr-bad:#F08080;
+  --jcr-f-display:"Archivo","Segoe UI",system-ui,sans-serif;
+  --jcr-f-body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --jcr-f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --jcr-r:12px;
+  color-scheme:dark;
+}
+
+/* Selo da marca */
+.jcr-seal{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;position:relative;
+  border:1.5px solid var(--jcr-seal);color:var(--jcr-seal);font:800 11px/1 var(--jcr-f-display);letter-spacing:.04em}
+.jcr-seal::after{content:"";position:absolute;inset:3px;border-radius:50%;border:1px dashed color-mix(in srgb,var(--jcr-seal) 55%,transparent)}
+.jcr-seal.lg{width:64px;height:64px;font-size:17px;border-width:2px}
+.jcr-seal.lg::after{inset:5px}
+
+/* Barra superior comum */
+.jcr-top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--jcr-bg) 86%,transparent);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--jcr-line)}
+.jcr-top::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,var(--jcr-seal),transparent 40%)}
+.jcr-top-in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:14px;min-height:58px;
+  padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.jcr-brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:var(--jcr-fg)}
+.jcr-brand-name{font:800 17px/1 var(--jcr-f-display);letter-spacing:-.01em}
+.jcr-brand-sub{font-size:11px;color:var(--jcr-muted);margin-top:3px;letter-spacing:.02em}
+.jcr-nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;min-width:0}
+.jcr-nav::-webkit-scrollbar{display:none}
+.jcr-nav a{padding:7px 12px;border-radius:8px;color:var(--jcr-muted);text-decoration:none;font-weight:500;font-size:13.5px;white-space:nowrap}
+.jcr-nav a:hover{color:var(--jcr-fg);background:var(--jcr-surface-2)}
+.jcr-nav a[aria-current="page"]{color:var(--jcr-fg);background:var(--jcr-surface-2);box-shadow:inset 0 -2px 0 var(--jcr-seal)}
+
+/* Botões */
+.jcr-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:9px;padding:9px 15px;
+  font:600 13.5px/1.1 var(--jcr-f-body);cursor:pointer;text-decoration:none;white-space:nowrap;
+  border:1px solid var(--jcr-accent-strong);background:var(--jcr-accent-strong);color:#fff;transition:filter .15s,border-color .15s,background .15s}
+.jcr-btn:hover{filter:brightness(1.12)}
+.jcr-btn.ghost{background:transparent;border-color:var(--jcr-line-2);color:var(--jcr-muted)}
+.jcr-btn.ghost:hover{color:var(--jcr-fg);border-color:var(--jcr-faint);filter:none}
+.jcr-btn[disabled]{opacity:.6;cursor:wait}
+
+.jcr-avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none;
+  background:var(--jcr-seal-soft);border:1px solid color-mix(in srgb,var(--jcr-seal) 45%,transparent);color:var(--jcr-seal);font:700 13px var(--jcr-f-display)}
+
+:focus-visible{outline:2px solid var(--jcr-accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

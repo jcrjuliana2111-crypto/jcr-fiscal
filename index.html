@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Portal JCR</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/jcr-ui.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
 <script>
   // Catálogo e procedimentos mudam com frequência: busca sempre a versão mais nova (sem cache).
@@ -15,135 +14,150 @@
   });
 </script>
 <style>
-:root{
-  --bg:#0d0f14; --surface:#13161e; --surface2:#1a1e2a; --surface3:#222739;
-  --border:#2a2f42; --border2:#363d55;
-  --text:#e8eaf2; --text2:#9aa1b8; --text3:#626a85;
-  --accent:#4f8ef7; --accent2:#a78bfa; --ok:#34d399; --warn:#fbbf24; --danger:#f87171;
-}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;min-height:100vh}
-body{
-  background:
-    radial-gradient(900px 500px at 10% -10%, rgba(79,142,247,.12), transparent 60%),
-    radial-gradient(700px 500px at 100% 0%, rgba(167,139,250,.09), transparent 60%),
-    var(--bg);
-  background-attachment:fixed;
-}
+html,body{background:var(--jcr-bg);color:var(--jcr-fg);font-family:var(--jcr-f-body);min-height:100vh;font-size:14px;line-height:1.45}
 button,input{font:inherit;color:inherit}
 a{color:inherit}
 .hidden{display:none!important}
+h1,h2,h3{font-family:var(--jcr-f-display);text-wrap:balance;letter-spacing:-.01em}
 
 /* ───────── LOGIN ───────── */
-#login{min-height:100vh;display:grid;place-items:center;padding:24px 16px}
-.login-card{width:100%;max-width:400px;background:rgba(19,22,30,.85);border:1px solid var(--border);
-  border-radius:22px;padding:36px 30px;box-shadow:0 30px 80px rgba(0,0,0,.45);backdrop-filter:blur(10px)}
-.brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}
-.brand-mark{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;flex:none;
-  background:linear-gradient(135deg,var(--accent),var(--accent2));font:800 12px Syne,sans-serif;letter-spacing:-.03em;color:#fff;
-  box-shadow:0 8px 24px rgba(79,142,247,.35)}
-.brand-name{font:800 22px Syne,sans-serif;letter-spacing:-.01em}
-.brand-sub{font-size:12.5px;color:var(--text2);margin-top:2px}
-.login-card h1{font:700 19px Syne,sans-serif;margin-bottom:6px}
-.login-card p.lead{font-size:13.5px;color:var(--text2);margin-bottom:22px;line-height:1.5}
-label{display:block;font-size:12px;font-weight:600;color:var(--text2);margin:0 0 6px}
+#login{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.login-side{position:relative;overflow:hidden;padding:56px 56px 40px;display:flex;flex-direction:column;justify-content:space-between;gap:40px;
+  background:var(--jcr-surface);border-right:1px solid var(--jcr-line)}
+.login-side::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background-image:repeating-linear-gradient(0deg,transparent 0 31px,var(--jcr-line) 31px 32px);
+  mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent)}
+.login-side>*{position:relative}
+.login-side .marca{display:flex;align-items:center;gap:16px}
+.login-side .marca b{display:block;font:800 26px/1 var(--jcr-f-display)}
+.login-side .marca span{display:block;color:var(--jcr-muted);font-size:13px;margin-top:5px}
+.login-side h2{font-size:clamp(26px,3vw,38px);line-height:1.12;max-width:15ch;font-weight:800}
+.login-side h2 em{font-style:normal;color:var(--jcr-seal)}
+.login-side ul{list-style:none;display:grid;gap:12px;max-width:420px}
+.login-side li{display:flex;gap:12px;align-items:flex-start;color:var(--jcr-muted);font-size:14px}
+.login-side li i{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--jcr-seal);color:var(--jcr-seal);
+  display:grid;place-items:center;font:700 11px var(--jcr-f-mono);font-style:normal;margin-top:1px}
+.login-side li b{color:var(--jcr-fg);font-weight:600}
+.login-side .rodape{font-size:12px;color:var(--jcr-faint)}
+.login-main{display:grid;place-items:center;padding:40px 24px}
+.login-card{width:100%;max-width:380px}
+.login-card .so-mobile{display:none;align-items:center;gap:12px;margin-bottom:28px}
+.login-card .so-mobile b{font:800 20px var(--jcr-f-display)}
+.login-card h1{font-size:24px;font-weight:800;margin-bottom:6px}
+.login-card p.lead{font-size:14px;color:var(--jcr-muted);margin-bottom:26px}
+label{display:block;font-size:12px;font-weight:600;color:var(--jcr-muted);margin:0 0 6px;letter-spacing:.02em}
 .field{margin-bottom:16px}
-input[type=email],input[type=password],input[type=search]{width:100%;background:var(--surface2);
-  border:1px solid var(--border2);border-radius:11px;padding:11px 14px;font-size:14px;outline:none;transition:border-color .15s}
-input:focus{border-color:var(--accent)}
-.btn{width:100%;border:0;border-radius:11px;padding:12px 16px;font-weight:700;font-size:14px;cursor:pointer;
-  background:linear-gradient(135deg,var(--accent),#6b7ff7);color:#fff;transition:filter .15s,transform .1s}
-.btn:hover{filter:brightness(1.08)}
-.btn:active{transform:translateY(1px)}
-.btn[disabled]{opacity:.6;cursor:wait}
-.link-btn{background:none;border:0;color:var(--accent);font-size:12.5px;cursor:pointer;padding:0;margin-top:14px}
-.msg{font-size:12.5px;margin:-4px 0 14px;line-height:1.45}
-.msg.err{color:var(--danger)} .msg.ok{color:var(--ok)}
-.login-foot{margin-top:22px;font-size:11.5px;color:var(--text3);text-align:center}
+input[type=email],input[type=password],input[type=search]{width:100%;background:var(--jcr-surface-2);
+  border:1px solid var(--jcr-line-2);border-radius:10px;padding:12px 14px;font-size:14px;outline:none;transition:border-color .15s,background .15s}
+input:focus{border-color:var(--jcr-accent);background:var(--jcr-surface-3)}
+.login-card .jcr-btn{width:100%;padding:13px 16px;font-size:14.5px}
+.link-btn{background:none;border:0;color:var(--jcr-accent);font-size:13px;cursor:pointer;padding:0;margin-top:16px}
+.link-btn:hover{text-decoration:underline}
+.msg{font-size:13px;margin:-4px 0 14px;line-height:1.45}
+.msg.err{color:var(--jcr-bad)} .msg.ok{color:var(--jcr-ok)}
+.login-foot{margin-top:28px;font-size:12px;color:var(--jcr-faint);display:flex;align-items:center;gap:6px}
+@media (max-width:860px){
+  #login{grid-template-columns:1fr}
+  .login-side{display:none}
+  .login-card .so-mobile{display:flex}
+}
 
 /* ───────── TOPO ───────── */
-.top{position:sticky;top:0;z-index:10;background:rgba(13,15,20,.8);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
-.top-in{max-width:1180px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:14px}
-.top .brand{margin:0;text-decoration:none;cursor:pointer}
-.top .brand-mark{width:34px;height:34px;border-radius:10px;font-size:10px}
-.top .brand-name{font-size:17px}
+.top-user{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--jcr-muted);margin-left:auto}
 .spacer{flex:1}
-.user{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text2)}
-.avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 12px Syne,sans-serif;
-  background:var(--surface3);border:1px solid var(--border2);color:var(--text)}
-.ghost{background:transparent;border:1px solid var(--border2);border-radius:9px;padding:6px 12px;font-size:12.5px;
-  font-weight:600;cursor:pointer;color:var(--text2);text-decoration:none;display:inline-flex;align-items:center;gap:6px}
-.ghost:hover{color:var(--text);border-color:var(--text3)}
+main{max-width:1240px;margin:0 auto;padding:30px max(20px,env(safe-area-inset-right,0px)) 80px max(20px,env(safe-area-inset-left,0px))}
 
-main{max-width:1180px;margin:0 auto;padding:26px 20px 70px}
+/* ───────── INÍCIO ───────── */
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 24px;margin-bottom:26px}
+.head .data{font:500 12px var(--jcr-f-mono);color:var(--jcr-seal);letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
+.head h1{font-size:clamp(24px,3vw,32px);font-weight:800;line-height:1.1}
+.head p{color:var(--jcr-muted);font-size:14px;margin-top:6px}
+.search{flex:1 1 280px;max-width:380px;margin-left:auto;position:relative}
+.search input{padding-left:40px}
+.search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);opacity:.55}
 
-/* ───────── CABEÇALHO DA HOME ───────── */
-.head{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin-bottom:22px}
-.head h1{font:800 24px/1.15 Syne,sans-serif;letter-spacing:-.015em}
-.head p{color:var(--text2);font-size:13.5px;margin-top:3px}
-.search{flex:1 1 260px;max-width:360px;margin-left:auto;position:relative}
-.search input{padding-left:38px}
-.search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);opacity:.55}
+.sec-h{display:flex;align-items:baseline;gap:12px;margin:0 0 12px}
+.sec-h h2{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--jcr-muted)}
+.sec-h .n{font-size:12px;color:var(--jcr-faint)}
+.sec-h a{margin-left:auto;font-size:13px;color:var(--jcr-accent);text-decoration:none}
+.sec-h a:hover{text-decoration:underline}
+.bloco{margin-bottom:30px}
 
-.quick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
-.chip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;text-decoration:none;
-  background:var(--surface);border:1px solid var(--border2);font-size:13px;font-weight:600;transition:border-color .15s,background .15s}
-.chip:hover{border-color:var(--accent);background:var(--surface2)}
-.chip-label{font-size:11.5px;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:.06em;align-self:center;margin-right:4px}
+/* Hoje no CRM */
+.hoje{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--jcr-line);border:1px solid var(--jcr-line);border-radius:var(--jcr-r);overflow:hidden}
+.hoje a{background:var(--jcr-surface);padding:16px 18px;text-decoration:none;display:flex;flex-direction:column;gap:4px;transition:background .15s}
+.hoje a:hover{background:var(--jcr-surface-2)}
+.hoje .k{font-size:12px;color:var(--jcr-muted);font-weight:500}
+.hoje .v{font:700 26px/1.1 var(--jcr-f-display);font-variant-numeric:tabular-nums}
+.hoje .s{font-size:12px;color:var(--jcr-faint)}
+.hoje a.alerta .v{color:var(--jcr-bad)}
+.hoje a.atencao .v{color:var(--jcr-warn)}
+@media (max-width:760px){.hoje{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-.stats{display:flex;flex-wrap:wrap;gap:22px;font-size:12.5px;color:var(--text2);margin-bottom:14px}
-.stats b{color:var(--text);font-weight:700}
+/* Acesso rápido */
+.quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.chip{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:10px;text-decoration:none;
+  background:var(--jcr-surface);border:1px solid var(--jcr-line);font-size:13.5px;font-weight:600;transition:border-color .15s,background .15s}
+.chip:hover{border-color:var(--jcr-accent);background:var(--jcr-surface-2)}
+.chip .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--jcr-surface-2);font-size:14px;flex:none}
+.chip.novo{border-color:color-mix(in srgb,var(--jcr-seal) 50%,var(--jcr-line))}
+.chip.novo .ic{background:var(--jcr-seal-soft)}
 
-/* ───────── DEPARTAMENTOS (compacto) ───────── */
-.deps{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
-.dep{display:flex;gap:12px;align-items:center;padding:13px 14px;border-radius:14px;text-decoration:none;
-  background:var(--surface);border:1px solid var(--border);position:relative;overflow:hidden;
-  transition:border-color .15s,background .15s,transform .15s}
-.dep::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c)}
-.dep:hover{border-color:var(--border2);background:var(--surface2);transform:translateY(-1px)}
-.dep .ic{flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;
-  background:color-mix(in srgb,var(--c) 14%,transparent)}
+.stats{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:12.5px;color:var(--jcr-muted);margin:-4px 0 12px}
+.stats b{color:var(--jcr-fg);font-weight:700;font-variant-numeric:tabular-nums}
+
+/* Departamentos */
+.deps{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+.dep{display:flex;gap:14px;align-items:center;padding:15px 16px;border-radius:var(--jcr-r);text-decoration:none;
+  background:var(--jcr-surface);border:1px solid var(--jcr-line);transition:border-color .15s,background .15s,transform .15s}
+.dep:hover{border-color:color-mix(in srgb,var(--c) 55%,var(--jcr-line));background:var(--jcr-surface-2);transform:translateY(-1px)}
+.dep .ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;font-size:19px;
+  background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 28%,transparent)}
 .dep .tx{min-width:0;flex:1}
-.dep h3{font-size:14px;font-weight:700;line-height:1.25}
-.dep .meta{font-size:11.5px;color:var(--text3);margin-top:3px}
-.bar{height:3px;border-radius:3px;background:var(--surface3);margin-top:7px;overflow:hidden}
+.dep h3{font-size:14.5px;font-weight:700;line-height:1.25}
+.dep .meta{font-size:12px;color:var(--jcr-faint);margin-top:3px}
+.bar{height:3px;border-radius:3px;background:var(--jcr-surface-3);margin-top:8px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--c)}
-.dep .arrow{color:var(--text3);font-size:14px}
+.dep .arrow{color:var(--jcr-faint);font-size:16px;transition:transform .15s}
+.dep:hover .arrow{transform:translateX(2px);color:var(--jcr-fg)}
 
-/* ───────── VISÃO DO DEPARTAMENTO ───────── */
-.dep-head{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-bottom:22px}
-.dep-head .ic{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;font-size:24px;
+/* ───────── DEPARTAMENTO ───────── */
+.voltar{display:inline-flex;margin-bottom:18px}
+.dep-head{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-bottom:24px}
+.dep-head .ic{width:54px;height:54px;border-radius:14px;display:grid;place-items:center;font-size:25px;
   background:color-mix(in srgb,var(--c) 16%,transparent);border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
-.dep-head h1{font:800 24px/1.15 Syne,sans-serif}
-.dep-head p{color:var(--text2);font-size:13.5px;margin-top:3px}
+.dep-head h1{font-size:clamp(22px,3vw,28px);font-weight:800;line-height:1.15}
+.dep-head p{color:var(--jcr-muted);font-size:14px;margin-top:4px}
 .cols{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;align-items:start}
-.panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden}
-.panel-h{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--border)}
-.panel-h h2{font:700 12px Syne,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--text2)}
-.panel-h .n{font-size:11.5px;color:var(--text3);margin-left:auto}
-.row{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--border);text-decoration:none;transition:background .12s}
+.panel{background:var(--jcr-surface);border:1px solid var(--jcr-line);border-radius:var(--jcr-r);overflow:hidden}
+.panel-h{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--jcr-line)}
+.panel-h h2{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--jcr-muted)}
+.panel-h .n{font-size:12px;color:var(--jcr-faint);margin-left:auto}
+.row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--jcr-line);text-decoration:none;transition:background .12s}
 .row:last-child{border-bottom:0}
-a.row:hover{background:var(--surface2)}
+a.row:hover{background:var(--jcr-surface-2)}
 .row .nm{flex:1;min-width:0;font-size:13.5px;font-weight:600}
-.row .ds{display:block;font-size:12px;color:var(--text2);font-weight:400;margin-top:2px}
-.freq{font-size:11px;color:var(--text3);white-space:nowrap}
-.badge{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px;white-space:nowrap}
-.b-pend{background:rgba(251,191,36,.12);color:var(--warn)}
-.b-ok{background:rgba(52,211,153,.13);color:var(--ok)}
-.b-ativa{background:rgba(79,142,247,.14);color:var(--accent)}
-.b-ideia{background:rgba(167,139,250,.14);color:var(--accent2)}
+.row .ds{display:block;font-size:12.5px;color:var(--jcr-muted);font-weight:400;margin-top:2px}
+.freq{font-size:11.5px;color:var(--jcr-faint);white-space:nowrap}
+.badge{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.b-pend{background:rgba(235,192,90,.12);color:var(--jcr-warn)}
+.b-ok{background:rgba(82,200,146,.13);color:var(--jcr-ok)}
+.b-ativa{background:var(--jcr-accent-soft);color:var(--jcr-accent)}
+.b-ideia{background:var(--jcr-seal-soft);color:var(--jcr-seal)}
 .row.ideia{opacity:.85}
 .row.ideia .nm{font-weight:500}
-.tool-ic{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:13px;background:var(--surface3)}
-.dep-tag{font-size:11px;color:var(--text3);white-space:nowrap}
-.empty{color:var(--text3);font-size:14px;padding:30px 0;text-align:center}
-footer{max-width:1180px;margin:0 auto;padding:0 20px 40px;color:var(--text3);font-size:12px}
+.tool-ic{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:13px;background:var(--jcr-surface-3)}
+.dep-tag{font-size:11.5px;color:var(--jcr-faint);white-space:nowrap}
+.empty{color:var(--jcr-faint);font-size:14px;padding:30px 0;text-align:center}
+footer{max-width:1240px;margin:0 auto;padding:0 20px 40px;color:var(--jcr-faint);font-size:12px}
 
 @media (max-width:860px){ .cols{grid-template-columns:1fr} }
 @media (max-width:640px){
-  .user .nome{display:none}
+  .top-user .nome{display:none}
   .search{max-width:none;margin-left:0}
   .freq{display:none}
+  .jcr-nav{display:none}
 }
 </style>
 </head>
@@ -151,41 +165,57 @@ footer{max-width:1180px;margin:0 auto;padding:0 20px 40px;color:var(--text3);fon
 
 <!-- ═════════ LOGIN ═════════ -->
 <section id="login" class="hidden">
-  <div class="login-card">
-    <div class="brand">
-      <div class="brand-mark">JCR</div>
-      <div><div class="brand-name">Portal JCR</div><div class="brand-sub">Consultoria e serviços tributários</div></div>
+  <aside class="login-side">
+    <div class="marca"><div class="jcr-seal lg">JCR</div><div><b>Portal JCR</b><span>Consultoria e serviços tributários</span></div></div>
+    <div style="display:grid;gap:28px">
+      <h2>O escritório inteiro <em>em um só lugar.</em></h2>
+      <ul>
+        <li><i>1</i><span><b>Clientes e vendas</b> no CRM: funil, tarefas, renovações e WhatsApp.</span></li>
+        <li><i>2</i><span><b>Rotina fiscal</b> com entregas, prazos, notificações e conciliação.</span></li>
+        <li><i>3</i><span><b>Processos documentados</b> para cada departamento.</span></li>
+      </ul>
     </div>
+    <div class="rodape">Acesso restrito à equipe do escritório.</div>
+  </aside>
+  <div class="login-main">
+    <div class="login-card">
+      <div class="so-mobile"><div class="jcr-seal">JCR</div><b>Portal JCR</b></div>
+      <form id="form-login" autocomplete="on">
+        <h1>Entrar</h1>
+        <p class="lead">Use o mesmo e-mail e senha do Gestão Fiscal.</p>
+        <div class="field"><label for="email">E-mail</label><input type="email" id="email" required autocomplete="username"></div>
+        <div class="field"><label for="senha">Senha</label><input type="password" id="senha" required autocomplete="current-password"></div>
+        <div id="msg-login" class="msg hidden"></div>
+        <button class="jcr-btn" type="submit" id="btn-login">Entrar</button>
+        <button class="link-btn" type="button" id="btn-esqueci">Esqueci minha senha</button>
+      </form>
 
-    <form id="form-login" autocomplete="on">
-      <h1>Entrar</h1>
-      <p class="lead">Acesso restrito à equipe. Use o mesmo e-mail e senha do Gestão Fiscal.</p>
-      <div class="field"><label for="email">E-mail</label><input type="email" id="email" required autocomplete="username"></div>
-      <div class="field"><label for="senha">Senha</label><input type="password" id="senha" required autocomplete="current-password"></div>
-      <div id="msg-login" class="msg hidden"></div>
-      <button class="btn" type="submit" id="btn-login">Entrar</button>
-      <button class="link-btn" type="button" id="btn-esqueci">Esqueci minha senha</button>
-    </form>
+      <form id="form-nova" class="hidden">
+        <h1>Nova senha</h1>
+        <p class="lead">Escolha uma nova senha para a sua conta.</p>
+        <div class="field"><label for="nova">Nova senha</label><input type="password" id="nova" minlength="8" required autocomplete="new-password"></div>
+        <div id="msg-nova" class="msg hidden"></div>
+        <button class="jcr-btn" type="submit">Salvar senha</button>
+      </form>
 
-    <form id="form-nova" class="hidden">
-      <h1>Nova senha</h1>
-      <p class="lead">Escolha uma nova senha para a sua conta.</p>
-      <div class="field"><label for="nova">Nova senha</label><input type="password" id="nova" minlength="8" required autocomplete="new-password"></div>
-      <div id="msg-nova" class="msg hidden"></div>
-      <button class="btn" type="submit">Salvar senha</button>
-    </form>
-
-    <div class="login-foot">🔒 Conexão protegida · Supabase Auth</div>
+      <div class="login-foot"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Conexão protegida · Supabase Auth</div>
+    </div>
   </div>
 </section>
 
 <!-- ═════════ PORTAL ═════════ -->
 <div id="portal" class="hidden">
-  <header class="top"><div class="top-in">
-    <a class="brand" href="#"><div class="brand-mark">JCR</div><div class="brand-name">Portal</div></a>
-    <div class="spacer"></div>
-    <div class="user"><span class="nome" id="u-nome"></span><div class="avatar" id="u-av"></div></div>
-    <button class="ghost" id="btn-sair">Sair</button>
+  <header class="jcr-top"><div class="jcr-top-in">
+    <a class="jcr-brand" href="#"><div class="jcr-seal">JCR</div><div><div class="jcr-brand-name">Portal JCR</div><div class="jcr-brand-sub">Consultoria tributária</div></div></a>
+    <nav class="jcr-nav" aria-label="Atalhos">
+      <a href="#" aria-current="page">Início</a>
+      <a href="crm/">CRM</a>
+      <a href="painel/">Painel</a>
+      <a href="entregas/">Entregas</a>
+      <a href="maju/">Maju</a>
+    </nav>
+    <div class="top-user"><span class="nome" id="u-nome"></span><div class="jcr-avatar" id="u-av"></div>
+      <button class="jcr-btn ghost" id="btn-sair">Sair</button></div>
   </div></header>
 
   <main id="view"></main>
@@ -210,6 +240,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const semAcento = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 let saudacao = 'Olá';
 let busca = '';
+let crm = null; // resumo do CRM para o quadro "Hoje"
 
 // ── Linhas reutilizáveis ──
 const POPS = window.JCR_PROCEDIMENTOS || {};
@@ -234,39 +265,81 @@ function rowFerramenta(d, f, mostrarDep) {
   return ativa ? `<a class="row" href="${esc(f.url)}">${inner}</a>` : `<div class="row ideia">${inner}</div>`;
 }
 
-// ── Home: departamentos compactos ──
+// ── Quadro "Hoje no CRM" ──
+function blocoHoje() {
+  if (!crm) return '';
+  const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+  const t = [
+    { k: 'Tarefas atrasadas', v: crm.atrasadas, s: crm.hoje + ' para hoje', href: 'crm/#tarefas', cls: crm.atrasadas ? 'alerta' : '' },
+    { k: 'Leads novos', v: crm.leads, s: 'aguardando primeiro contato', href: 'crm/#funil', cls: crm.leads ? 'atencao' : '' },
+    { k: 'Vencimentos em 30 dias', v: crm.venc, s: 'certificados, ANTT e contratos', href: 'crm/#vencimentos', cls: crm.venc ? 'atencao' : '' },
+    { k: 'Em negociação', v: brl(crm.valor), s: crm.abertos + ' negócios abertos', href: 'crm/#funil', cls: '' },
+  ];
+  return `<section class="bloco"><div class="sec-h"><h2>Hoje no CRM</h2><a href="crm/">Abrir o CRM ›</a></div>
+    <div class="hoje">${t.map(x => `<a class="${x.cls}" href="${x.href}"><span class="k">${x.k}</span><span class="v">${esc(x.v)}</span><span class="s">${esc(x.s)}</span></a>`).join('')}</div></section>`;
+}
+async function carregarCRM() {
+  try {
+    const iso = d => d.toISOString().slice(0, 10);
+    const hoje = iso(new Date()), em30 = iso(new Date(Date.now() + 30 * 864e5));
+    const [t, n, v] = await Promise.all([
+      sb.from('crm_tarefas').select('dados').limit(5000),
+      sb.from('crm_negocios').select('dados').limit(5000),
+      sb.from('crm_vencimentos').select('dados').limit(5000),
+    ]);
+    if (t.error || n.error || v.error) return; // CRM ainda não instalado: o quadro não aparece
+    const tar = t.data.map(r => r.dados).filter(x => !x.feita && x.vencimento);
+    const neg = n.data.map(r => r.dados);
+    const ABERTAS = ['novo', 'qualificacao', 'diagnostico', 'proposta', 'negociacao'];
+    const abertos = neg.filter(x => ABERTAS.includes(x.etapa));
+    const valor = abertos.filter(x => x.cobranca !== 'mensal').reduce((a, x) => a + (Number(x.valor) || ((Number(x.creditoEstimado) || 0) * (Number(x.percentualExito) || 0) / 100)), 0);
+    crm = {
+      atrasadas: tar.filter(x => x.vencimento < hoje).length,
+      hoje: tar.filter(x => x.vencimento === hoje).length,
+      leads: neg.filter(x => x.etapa === 'novo').length,
+      venc: v.data.map(r => r.dados).filter(x => (x.status || 'pendente') === 'pendente' && x.data && x.data <= em30).length,
+      abertos: abertos.length, valor,
+    };
+    if (!busca.trim() && !location.hash.replace(/^#\/?/, '')) render();
+  } catch (e) { /* sem CRM, segue sem o quadro */ }
+}
+
+// ── Início ──
 function viewHome() {
   const nProc = DEPS.reduce((a, d) => a + d.processos.length, 0);
   const nDoc = DEPS.reduce((a, d) => a + d.processos.filter(p => documentado(d, p)).length, 0);
   const nAtivas = DEPS.reduce((a, d) => a + d.ferramentas.filter(f => f.status === 'ativa').length, 0);
   const nIdeias = DEPS.reduce((a, d) => a + d.ferramentas.filter(f => f.status !== 'ativa').length, 0);
+  const data = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return `
     <div class="head">
-      <div><h1>${esc(saudacao)}</h1><p>Escolha um departamento para ver processos, procedimentos e ferramentas.</p></div>
+      <div><div class="data">${esc(data)}</div><h1>${esc(saudacao)}</h1><p>O que vamos resolver hoje?</p></div>
       ${campoBusca()}
     </div>
-    <div class="quick"><span class="chip-label">Acesso rápido</span>
-      ${RAPIDO.map(r => `<a class="chip" href="${esc(r.url)}">${r.ic} ${esc(r.nome)}</a>`).join('')}
-    </div>
-    <div class="stats">
-      <span><b>${DEPS.length}</b> departamentos</span>
-      <span><b>${nProc}</b> processos · <b>${nDoc}</b> documentados</span>
-      <span><b>${nAtivas}</b> ferramentas ativas · <b>${nIdeias}</b> ideias de automação</span>
-    </div>
-    <div class="deps">
-      ${DEPS.map(d => {
-        const doc = d.processos.filter(p => documentado(d, p)).length;
-        const pct = d.processos.length ? Math.round(doc / d.processos.length * 100) : 0;
-        const ativas = d.ferramentas.filter(f => f.status === 'ativa').length;
-        return `<a class="dep" href="#/${d.id}" style="--c:${d.cor}">
-          <div class="ic">${d.ic}</div>
-          <div class="tx"><h3>${esc(d.nome)}</h3>
-            <div class="meta">${d.processos.length} processos · ${ativas} ferramenta${ativas === 1 ? '' : 's'}</div>
-            <div class="bar" title="${doc} de ${d.processos.length} procedimentos documentados"><i style="width:${pct}%"></i></div>
-          </div><span class="arrow">›</span></a>`;
-      }).join('')}
-    </div>`;
+    ${blocoHoje()}
+    <section class="bloco"><div class="sec-h"><h2>Acesso rápido</h2></div>
+      <div class="quick">${RAPIDO.map(r => `<a class="chip${r.novo ? ' novo' : ''}" href="${esc(r.url)}"><span class="ic">${r.ic}</span>${esc(r.nome)}</a>`).join('')}</div>
+    </section>
+    <section class="bloco"><div class="sec-h"><h2>Departamentos</h2><span class="n">${DEPS.length}</span></div>
+      <div class="stats">
+        <span><b>${nProc}</b> processos · <b>${nDoc}</b> documentados</span>
+        <span><b>${nAtivas}</b> ferramentas ativas · <b>${nIdeias}</b> ideias de automação</span>
+      </div>
+      <div class="deps">
+        ${DEPS.map(d => {
+          const doc = d.processos.filter(p => documentado(d, p)).length;
+          const pct = d.processos.length ? Math.round(doc / d.processos.length * 100) : 0;
+          const ativas = d.ferramentas.filter(f => f.status === 'ativa').length;
+          return `<a class="dep" href="#/${d.id}" style="--c:${d.cor}">
+            <div class="ic">${d.ic}</div>
+            <div class="tx"><h3>${esc(d.nome)}</h3>
+              <div class="meta">${d.processos.length} processos · ${ativas} ferramenta${ativas === 1 ? '' : 's'}</div>
+              <div class="bar" title="${doc} de ${d.processos.length} procedimentos documentados"><i style="width:${pct}%"></i></div>
+            </div><span class="arrow">›</span></a>`;
+        }).join('')}
+      </div>
+    </section>`;
 }
 
 // ── Departamento ──
@@ -275,7 +348,7 @@ function viewDep(d) {
   const ativas = d.ferramentas.filter(f => f.status === 'ativa');
   const ideias = d.ferramentas.filter(f => f.status !== 'ativa');
   return `
-    <div style="margin-bottom:16px"><a class="ghost" href="#">‹ Departamentos</a></div>
+    <a class="jcr-btn ghost voltar" href="#">‹ Departamentos</a>
     <div class="dep-head" style="--c:${d.cor}">
       <div class="ic">${d.ic}</div>
       <div><h1>${esc(d.nome)}</h1><p>${esc(d.desc)}</p></div>
@@ -367,6 +440,7 @@ function mostrarPortal(user) {
   render();
   $('login').classList.add('hidden');
   $('portal').classList.remove('hidden');
+  carregarCRM();
 }
 
 function aviso(el, texto, tipo) { el.textContent = texto; el.className = 'msg ' + tipo; }

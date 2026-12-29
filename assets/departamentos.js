@@ -211,6 +211,7 @@ window.JCR_DEPARTAMENTOS = [
       { id: 'pesquisa-satisfacao', nome: 'Pesquisa de satisfação', freq: 'Semestral' },
     ],
     ferramentas: [
+      { nome: 'CRM', url: 'crm/', desc: 'Leads e funil de vendas da equipe (contabilidade, gestão de passivo, recuperação tributária, certificado digital, ANTT), histórico de contatos, tarefas, vencimentos de certificado/RNTRC e mensagens prontas de WhatsApp. Negócio fechado segue para a Entrada de clientes.', status: 'ativa' },
       { nome: 'Comercial', url: 'hub/comercial.html', desc: 'Funil, scripts de WhatsApp e precificação.', status: 'ativa' },
       { nome: 'Clientes', url: 'hub/clientes.html', desc: 'Ficha por cliente com oportunidades e passivo fiscal.', status: 'ativa' },
       { nome: 'Entrada de clientes', url: 'comercial/', desc: 'Funil do orçamento ao cliente ativo: orçamento pela tabela de preços, proposta e contrato em Word, cadastro automático no Gestão Fiscal, JCR Entregas e Painel Societário, e-mail de boas-vindas e lista de implantação.', status: 'ativa' },
@@ -275,6 +276,7 @@ window.JCR_DEPARTAMENTOS = [
 ];
 
 window.JCR_ACESSO_RAPIDO = [
+  { nome: 'CRM', url: 'crm/', ic: '🎯', novo: true },
   { nome: 'Painel', url: 'painel/', ic: '🧭' },
   { nome: 'Maju', url: 'maju/', ic: '✦' },
   { nome: 'Entregas', url: 'entregas/', ic: '✅' },

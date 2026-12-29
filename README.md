@@ -11,6 +11,7 @@ Site único do escritório, com login, reunindo todas as ferramentas.
 | `assets/departamentos.js` | **Catálogo**: departamentos, processos e ferramentas (ativas e ideias) |
 | `assets/procedimentos.js` | **Procedimentos** escritos, por `departamento/processo` |
 | `entregas/` | **JCR Entregas** (estilo Acessórias): obrigações por cliente e departamento, geração da competência, prazos em dia útil, metas internas, processos, protocolos e portal do cliente — ver `docs/entregas.md` |
+| `crm/` | **CRM da equipe**: leads e funil de vendas (contabilidade, gestão de passivo, recuperação tributária, certificado digital, ANTT) com pontuação BANT, histórico de contatos, tarefas (follow-ups automáticos D+2/D+5/D+9 ao enviar proposta), vencimentos de certificado/RNTRC com aviso por WhatsApp, modelos de mensagem, manual "Como usar" e botão que leva o negócio para a Entrada de clientes. Diferente das outras ferramentas, os dados são **compartilhados por todos os usuários logados** |
 | `gclik.html` | Gestão Fiscal: clientes, tarefas, obrigações, agenda, honorários, IRPF, fechamento |
 | `notificacoes/` | Controle de Notificações Fiscais (antigo repositório `controle-fiscal`) |
 | `conciliacao/` | Robô de conciliação bancária com o Conta Azul (BPO Financeiro) — ver `docs/conciliacao-conta-azul.md` |
@@ -24,6 +25,7 @@ Site único do escritório, com login, reunindo todas as ferramentas.
 | `automacoes/` | Fluxos do **n8n** (ex.: alerta diário de prazos por e-mail) — ver `automacoes/README.md` |
 | `tests/` | Testes do motor de conciliação (`node --test tests/*.test.js`) |
 | `hub/` | Ferramentas, conhecimento e documentos do antigo repositório `hub-jcr` |
+| `assets/jcr-ui.css` | **Identidade visual comum** (cores, letras, selo JCR, barra superior e botões). Usada pela página inicial e pelo CRM; as demais ferramentas podem adotar aos poucos |
 | `assets/jcr-guard.js` | Proteção comum: sem login, manda para o portal; mostra o botão "Portal" |
 
 As páginas de `hub/` ficaram juntas na mesma pasta de propósito: os links entre
@@ -49,6 +51,7 @@ que já existem e as automações a criar.
 | Gestão Fiscal | Supabase `onecnoicxqjhgolqncjj` (tabelas `gclik_*`, `irpf_clientes`) |
 | JCR Entregas | Supabase `onecnoicxqjhgolqncjj` (tabelas `ent_*`, bucket `entregas`, Edge Function `entregas-portal`) — SQL em `supabase/gestao/` |
 | Financeiro JCR | Supabase `onecnoicxqjhgolqncjj` (tabelas `fin_categorias`, `fin_contas_bancarias`, `fin_lancamentos`, `fin_extrato_movs`, `fin_regras`) — SQL em `supabase/gestao/2026102*_financeiro_*.sql` |
+| CRM | Supabase `onecnoicxqjhgolqncjj` (tabelas `crm_clientes`, `crm_negocios`, `crm_atividades`, `crm_tarefas`, `crm_vencimentos`, `crm_config`; conteúdo em `dados` jsonb; leitura e gravação para todo usuário logado) — SQL em `supabase/gestao/20261229090000_crm.sql` |
 | Painel Societário | Supabase `onecnoicxqjhgolqncjj` (tabela `soc_processos`) — SQL em `supabase/gestao/20261112120000_societario.sql` |
 | Notificações | Supabase `qftusjwnlyjokilcjuzb` (Edge Function `smart-handler`) |
 | Conciliação Conta Azul | Supabase `qftusjwnlyjokilcjuzb` (Edge Function `conta-azul`, tabelas `conta_azul_conexoes` e `conciliacao_log`) — protegida pela `ROBO_KEY` |

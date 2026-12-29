@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script src="../assets/jcr-guard.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>CRM · Portal JCR</title>
+<link rel="stylesheet" href="../assets/jcr-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+<style>
+/* CRM do Portal JCR. Cores e letras vêm da identidade comum (assets/jcr-ui.css). */
+:root{
+  --bg:var(--jcr-bg); --surface:var(--jcr-surface); --surface-2:var(--jcr-surface-2); --line:var(--jcr-line);
+  --fg:var(--jcr-fg); --muted:var(--jcr-muted); --accent:var(--jcr-accent); --accent-fg:#0A0F17; --accent-soft:var(--jcr-accent-soft);
+  --seal:var(--jcr-seal); --seal-soft:var(--jcr-seal-soft);
+  --ok:var(--jcr-ok); --ok-soft:rgba(82,200,146,.14); --warn:var(--jcr-warn); --warn-soft:rgba(235,192,90,.14);
+  --bad:var(--jcr-bad); --bad-soft:rgba(240,128,128,.14); --wa:#2FB36A;
+  --f-display:var(--jcr-f-display); --f-body:var(--jcr-f-body); --f-mono:var(--jcr-f-mono);
+  --r:10px; --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.22);
+}
+html{background:var(--bg)}
+body{margin:0}
+[hidden]{display:none!important}
+img{max-width:100%}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.45}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:20px} h3{font-size:14px;font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Barra superior */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topbar::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,var(--seal),transparent 40%)}
+.topbar-in{display:flex;align-items:center;gap:12px;min-height:52px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.brand{display:flex;align-items:center;gap:10px;flex:0 0 auto;text-decoration:none;color:var(--fg)}
+.brand-mark{width:30px;height:30px;border-radius:50%;border:2px solid var(--seal);display:grid;place-items:center;font-family:var(--f-display);font-weight:800;font-size:11px;color:var(--seal);letter-spacing:.02em}
+.brand h1{font-size:16px;font-weight:800}
+.tabs{display:flex;gap:2px;overflow-x:auto;flex:1 1 auto;min-width:0;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{border:0;background:none;padding:8px 11px;border-radius:6px;cursor:pointer;color:var(--muted);font-weight:500;white-space:nowrap;text-decoration:none}
+.tab:hover{background:var(--surface-2);color:var(--fg)}
+.tab[aria-current="page"]{color:var(--accent);background:var(--accent-soft);font-weight:600}
+.tab .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;text-align:center;line-height:18px}
+.plat{display:flex;gap:10px;align-items:center;flex:0 0 auto}
+.sync{font-size:12px;color:var(--muted);white-space:nowrap}
+.sync.err{color:var(--bad)}
+@media (max-width:760px){.brand h1{display:none}.topbar-in{flex-wrap:wrap;padding-block:6px}.tabs{order:3;flex-basis:100%}}
+
+main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px;max-width:1440px;margin:0 auto}
+.view{display:flex;flex-direction:column;gap:16px}
+.view-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.view-head p{margin:2px 0 0;color:var(--muted)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.toolbar input[type=search]{min-width:200px;flex:1 1 220px}
+
+/* Controles */
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);padding:7px 12px;border-radius:6px;cursor:pointer;font-weight:500;text-decoration:none;color:var(--fg);white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.wa{background:var(--wa);border-color:var(--wa);color:#fff}
+.btn.danger{color:var(--bad);border-color:var(--bad-soft)}
+.btn.danger.armed{background:var(--bad);color:#fff;border-color:var(--bad)}
+.btn.sm{padding:4px 9px;font-size:13px}
+.btn.ghost{border-color:transparent;background:none}
+.btn.ghost:hover{background:var(--surface-2)}
+input[type=text],input[type=search],input[type=email],input[type=tel],input[type=date],input[type=number],select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;min-width:0}
+select{width:auto}
+.toolbar select{max-width:100%}
+textarea{resize:vertical;min-height:70px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--muted);min-width:0}
+label.f.span2{grid-column:1/-1}
+label.f select{width:100%}
+.checks{display:flex;flex-wrap:wrap;gap:6px 14px;font-weight:400;color:var(--fg);font-size:13px}
+.checks label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:560px){.form-grid{grid-template-columns:minmax(0,1fr)}}
+.form-sec{grid-column:1/-1;font-family:var(--f-display);font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--seal);padding-top:6px;border-top:1px solid var(--line)}
+
+/* Chips */
+.chip{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:500;background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.chip.acc{background:var(--accent-soft);color:var(--accent)}
+.chip.seal{background:var(--seal-soft);color:var(--seal)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:0 0 auto}
+.avatar{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;font-size:10px;font-weight:700;color:#fff;flex:0 0 auto}
+
+/* Painel */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.kpi .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.kpi .v{font-family:var(--f-display);font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12px;color:var(--muted)}
+.kpi.alert .v{color:var(--bad)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar-row{display:grid;grid-template-columns:130px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13px}
+.bar-track{height:10px;background:var(--surface-2);border-radius:5px;overflow:hidden}
+.bar-fill{height:100%;background:var(--accent);border-radius:5px}
+.bar-row .val{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+@media (max-width:480px){.bar-row{grid-template-columns:90px minmax(0,1fr) auto}}
+.list{display:flex;flex-direction:column}
+.li{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);min-width:0}
+.li:last-child{border-bottom:0}
+.li .main{flex:1 1 auto;min-width:0}
+.li .t{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .sub{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.linklike{background:none;border:0;padding:0;color:inherit;cursor:pointer;text-align:left;font:inherit}
+.linklike:hover .t{color:var(--accent);text-decoration:underline}
+.empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:var(--r);display:flex;flex-direction:column;gap:10px;align-items:center}
+.empty strong{color:var(--fg);font-family:var(--f-display)}
+
+/* Kanban */
+.kanban-wrap{overflow-x:auto;padding-bottom:8px}
+.kanban{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);gap:12px;min-width:min-content}
+.col{background:var(--surface-2);border-radius:var(--r);display:flex;flex-direction:column;min-height:300px}
+.col.drop{outline:2px dashed var(--accent);outline-offset:-2px}
+.col-head{padding:10px 12px 8px;display:flex;flex-direction:column;gap:2px;border-bottom:1px solid var(--line)}
+.col-head .row{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.col-head h3{font-size:13px}
+.col-head .meta{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.col-head .crit{font-size:11px;color:var(--muted);line-height:1.35}
+.col-body{padding:8px;display:flex;flex-direction:column;gap:8px;flex:1}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:10px;display:flex;flex-direction:column;gap:6px;cursor:grab;box-shadow:var(--shadow);border-left:3px solid var(--line)}
+.card.stale{border-left-color:var(--warn)}
+.card.hot{border-left-color:var(--ok)}
+.card:active{cursor:grabbing}
+.card .cl{font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
+.card .ti{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.card .foot{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.card .val{font-family:var(--f-mono);font-size:12.5px;font-weight:500}
+.card-actions{display:flex;gap:4px;align-items:center}
+.icon-btn{border:1px solid var(--line);background:var(--surface);border-radius:5px;width:26px;height:26px;display:inline-grid;place-items:center;cursor:pointer;color:var(--muted);text-decoration:none;font-size:12px}
+.icon-btn:hover{color:var(--accent);border-color:var(--accent)}
+.icon-btn.wa{color:var(--wa)}
+.icon-btn svg{width:14px;height:14px}
+
+/* Tabelas */
+.table-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;background:var(--surface-2);position:sticky;top:0}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--surface-2)}
+tbody tr:last-child td{border-bottom:0}
+
+/* Tarefas */
+.task{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:7px}
+.task input[type=checkbox]{width:18px;height:18px;margin-top:2px;accent-color:var(--accent);flex:0 0 auto}
+.task.done .t{text-decoration:line-through;color:var(--muted)}
+.task .main{flex:1;min-width:0}
+.task .t{font-weight:500;overflow-wrap:anywhere}
+.task .sub{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:2px}
+.stack{display:flex;flex-direction:column;gap:8px}
+.group-title{font-family:var(--f-display);font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-top:6px}
+
+/* Mensagens */
+.msg-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.msg-layout{grid-template-columns:minmax(0,1fr)}}
+.preview-bubble{background:var(--ok-soft);border-radius:10px 10px 10px 2px;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;color:var(--fg)}
+.tpl{border:1px solid var(--line);border-radius:7px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}
+.tpl-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--muted)}
+.hint code{font-family:var(--f-mono);background:var(--surface-2);padding:0 4px;border-radius:3px}
+
+/* Guia */
+.stage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:6px}
+.stage .n{font-family:var(--f-mono);font-size:12px;color:var(--seal)}
+.prose{max-width:72ch;display:flex;flex-direction:column;gap:8px}
+.prose p,.prose ul{margin:0}
+.prose li{margin:3px 0}
+
+/* Dialogos */
+dialog{border:0;padding:0;background:var(--surface);color:var(--fg);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.3);width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+dialog::backdrop{background:rgba(10,16,26,.5)}
+dialog.side{margin:0 0 0 auto;height:100dvh;max-height:100dvh;border-radius:0;width:min(760px,100vw)}
+.dlg{display:flex;flex-direction:column;max-height:inherit;height:100%}
+.dlg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);padding-top:max(16px,env(safe-area-inset-top,0px))}
+.dlg-body{padding:16px 20px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:16px}
+.dlg-foot{display:flex;justify-content:space-between;gap:8px;padding:12px 20px;border-top:1px solid var(--line);flex-wrap:wrap;padding-bottom:max(12px,env(safe-area-inset-bottom,0px))}
+.dlg-foot .r{display:flex;gap:8px;margin-left:auto}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 16px}
+.facts div{display:flex;flex-direction:column;min-width:0}
+.facts .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.facts .v{overflow-wrap:anywhere}
+.timeline{display:flex;flex-direction:column;gap:0}
+.tl{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.tl:last-child{border-bottom:0}
+.tl .ic{width:26px;height:26px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--muted)}
+.tl .tx{white-space:pre-wrap;overflow-wrap:anywhere}
+.tl .when{font-size:12px;color:var(--muted)}
+.add-row{display:flex;gap:8px;flex-wrap:wrap}
+.add-row select{flex:0 0 auto}
+.add-row textarea{flex:1 1 260px;min-height:44px}
+
+.banner{background:var(--warn-soft);color:var(--fg);border:1px solid var(--warn);border-radius:var(--r);padding:10px 14px;font-size:13px}
+/* Como usar */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;counter-reset:passo}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:6px}
+.step .n{width:28px;height:28px;border-radius:50%;border:2px solid var(--seal);color:var(--seal);display:grid;place-items:center;font-family:var(--f-display);font-weight:800;font-size:13px}
+.step p{margin:0;color:var(--muted)}
+.step .tempo{font-size:12px;color:var(--seal);font-weight:600}
+.howto{display:flex;flex-direction:column;gap:8px}
+.howto details{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.howto summary{cursor:pointer;padding:12px 14px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.howto summary::-webkit-details-marker{display:none}
+.howto summary::after{content:"+";font-family:var(--f-mono);color:var(--muted);font-size:16px}
+.howto details[open] summary::after{content:"−"}
+.howto details[open] summary{border-bottom:1px solid var(--line)}
+.howto .body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;max-width:78ch}
+.howto ol,.howto ul{margin:0;padding-left:20px}
+.howto li{margin:4px 0}
+.howto p{margin:0}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
+.rule{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.rule .ok{color:var(--ok);font-weight:800;flex:0 0 auto}
+.rule p{margin:0}
+.sec-title{font-family:var(--f-display);font-size:16px;font-weight:700;margin-top:8px}
+kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:500;z-index:50;box-shadow:var(--shadow);max-width:calc(100vw - 32px)}
+@media (prefers-reduced-motion:no-preference){.card,.btn,.tab{transition:border-color .12s,background .12s}}
+</style>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="../index.html" title="Voltar ao Portal JCR"><div class="jcr-seal">JCR</div><h1>CRM</h1></a>
+    <nav class="tabs" id="tabs" aria-label="Seções">
+      <a class="tab" href="#painel" data-v="painel">Painel</a>
+      <a class="tab" href="#funil" data-v="funil">Funil</a>
+      <a class="tab" href="#clientes" data-v="clientes">Clientes</a>
+      <a class="tab" href="#tarefas" data-v="tarefas">Tarefas<span class="badge" id="b-tarefas" hidden></span></a>
+      <a class="tab" href="#vencimentos" data-v="vencimentos">Vencimentos<span class="badge" id="b-venc" hidden></span></a>
+      <a class="tab" href="#whatsapp" data-v="whatsapp">WhatsApp</a>
+      <a class="tab" href="#guia" data-v="guia">Guia do funil</a>
+      <a class="tab" href="#como-usar" data-v="como-usar">Como usar</a>
+      <a class="tab" href="#equipe" data-v="equipe">Equipe</a>
+    </nav>
+    <div class="plat"><span class="sync" id="sync">Conectando…</span><span class="jcr-avatar" id="u-av" aria-hidden="true"></span></div>
+  </div>
+</header>
+
+<main>
+  <div class="banner" id="banner-local" hidden><span id="banner-txt">Não foi possível conectar ao banco de dados do Portal. Verifique a internet e recarregue a página.</span></div>
+
+  <!-- PAINEL -->
+  <section class="view" id="v-painel">
+    <div class="view-head">
+      <div><h2>Painel</h2><p id="painel-data"></p></div>
+      <div class="toolbar">
+        <select id="p-resp" aria-label="Responsável"></select>
+        <button class="btn primary" data-act="novo-negocio">+ Novo negócio</button>
+      </div>
+    </div>
+    <div id="painel-vazio"></div>
+    <div class="kpis" id="painel-kpis"></div>
+    <div class="grid2">
+      <div class="panel"><div class="panel-head"><h3>Funil por etapa</h3><span class="hint">valor em aberto</span></div><div class="bars" id="painel-funil"></div></div>
+      <div class="panel"><div class="panel-head"><h3>Oportunidades por serviço</h3><span class="hint">negócios abertos</span></div><div class="bars" id="painel-serv"></div></div>
+      <div class="panel"><div class="panel-head"><h3>Tarefas de hoje e atrasadas</h3><a class="btn sm ghost" href="#tarefas">Ver todas</a></div><div class="list" id="painel-tarefas"></div></div>
+      <div class="panel"><div class="panel-head"><h3>Vencimentos nos próximos 30 dias</h3><a class="btn sm ghost" href="#vencimentos">Ver todos</a></div><div class="list" id="painel-venc"></div></div>
+      <div class="panel"><div class="panel-head"><h3>Negócios parados há mais de 7 dias</h3><a class="btn sm ghost" href="#funil">Abrir funil</a></div><div class="list" id="painel-parados"></div></div>
+      <div class="panel"><div class="panel-head"><h3>Resultado por responsável</h3><span class="hint">mês atual</span></div><div class="list" id="painel-equipe"></div></div>
+    </div>
+  </section>
+
+  <!-- FUNIL -->
+  <section class="view" id="v-funil" hidden>
+    <div class="view-head">
+      <div><h2>Funil de vendas</h2><p>Arraste o card para mudar de etapa ou abra o card para editar.</p></div>
+      <div class="toolbar">
+        <input type="search" id="f-busca" placeholder="Buscar cliente ou negócio" aria-label="Buscar no funil">
+        <select id="f-resp" aria-label="Responsável"></select>
+        <select id="f-serv" aria-label="Serviço"></select>
+        <button class="btn primary" data-act="novo-negocio">+ Novo negócio</button>
+      </div>
+    </div>
+    <div class="kanban-wrap"><div class="kanban" id="kanban"></div></div>
+  </section>
+
+  <!-- CLIENTES -->
+  <section class="view" id="v-clientes" hidden>
+    <div class="view-head">
+      <div><h2>Clientes e leads</h2><p id="c-resumo"></p></div>
+      <div class="toolbar">
+        <input type="search" id="c-busca" placeholder="Nome, CNPJ/CPF, contato ou cidade" aria-label="Buscar clientes">
+        <select id="c-status" aria-label="Situação"></select>
+        <select id="c-serv" aria-label="Serviço"></select>
+        <select id="c-resp" aria-label="Responsável"></select>
+        <button class="btn" id="c-export">Exportar CSV</button>
+        <button class="btn primary" data-act="novo-cliente">+ Novo cliente</button>
+      </div>
+    </div>
+    <div id="c-lista"></div>
+  </section>
+
+  <!-- TAREFAS -->
+  <section class="view" id="v-tarefas" hidden>
+    <div class="view-head">
+      <div><h2>Tarefas</h2><p>Follow-ups, pedidos de documentos e retornos combinados.</p></div>
+      <div class="toolbar">
+        <select id="t-resp" aria-label="Responsável"></select>
+        <select id="t-filtro" aria-label="Filtro">
+          <option value="abertas">Abertas</option><option value="hoje">Hoje e atrasadas</option><option value="feitas">Concluídas</option><option value="todas">Todas</option>
+        </select>
+        <button class="btn primary" data-act="nova-tarefa">+ Nova tarefa</button>
+      </div>
+    </div>
+    <div class="stack" id="t-lista"></div>
+  </section>
+
+  <!-- VENCIMENTOS -->
+  <section class="view" id="v-vencimentos" hidden>
+    <div class="view-head">
+      <div><h2>Vencimentos e renovações</h2><p>Certificados digitais, RNTRC/ANTT, contratos, procurações e alvarás. Comece a renovação 30 dias antes.</p></div>
+      <div class="toolbar">
+        <select id="vc-tipo" aria-label="Tipo"></select>
+        <select id="vc-janela" aria-label="Período">
+          <option value="30">Próximos 30 dias e vencidos</option><option value="60">Próximos 60 dias e vencidos</option><option value="90">Próximos 90 dias e vencidos</option><option value="todos">Todos pendentes</option><option value="resolvidos">Renovados ou encerrados</option>
+        </select>
+        <button class="btn primary" data-act="novo-venc">+ Novo vencimento</button>
+      </div>
+    </div>
+    <div class="stack" id="vc-lista"></div>
+  </section>
+
+  <!-- WHATSAPP -->
+  <section class="view" id="v-whatsapp" hidden>
+    <div class="view-head">
+      <div><h2>Mensagens de WhatsApp</h2><p>Escolha o cliente e o modelo, revise o texto e abra direto no WhatsApp.</p></div>
+    </div>
+    <div class="msg-layout">
+      <div class="panel">
+        <h3>Enviar mensagem</h3>
+        <label class="f">Cliente<select id="m-cli"></select></label>
+        <label class="f">Modelo<select id="m-mod"></select></label>
+        <label class="f">Texto (pode editar antes de enviar)<textarea id="m-texto" rows="9"></textarea></label>
+        <div class="toolbar">
+          <a class="btn wa" id="m-abrir" href="#" target="_blank" rel="noopener">Abrir no WhatsApp</a>
+          <button class="btn" id="m-copiar">Copiar texto</button>
+          <button class="btn" id="m-registrar">Registrar no histórico</button>
+        </div>
+        <p class="hint" id="m-info">O WhatsApp abre em outra aba com o texto pronto. Depois de enviar, clique em "Registrar no histórico" para a equipe saber que o contato foi feito.</p>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Modelos de mensagem</h3></div>
+        <p class="hint">Campos trocados automaticamente: <code>{contato}</code> <code>{empresa}</code> <code>{servico}</code> <code>{vencimento}</code> <code>{valor}</code> <code>{responsavel}</code></p>
+        <div class="stack" id="m-modelos"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GUIA -->
+  <section class="view" id="v-guia" hidden>
+    <div class="view-head"><div><h2>Guia do funil</h2><p>Quando mover cada negócio de etapa e como priorizar.</p></div></div>
+    <div class="stage-grid" id="g-etapas"></div>
+    <div class="grid2">
+      <div class="panel prose">
+        <h3>Pontuação do lead (BANT)</h3>
+        <p>Cada critério confirmado soma 25 pontos. Marque no negócio:</p>
+        <ul>
+          <li><b>Orçamento:</b> pode pagar o serviço (mensalidade, honorário de êxito ou taxa do certificado/ANTT).</li>
+          <li><b>Autoridade:</b> você está falando com quem decide (sócio, dono, financeiro).</li>
+          <li><b>Necessidade:</b> há uma dor clara (dívida na PGFN, imposto pago a mais, certificado vencendo, RNTRC pendente, contador atual insatisfatório).</li>
+          <li><b>Prazo:</b> quer resolver nos próximos 30 dias.</li>
+        </ul>
+        <p><span class="chip ok">Quente 75–100</span> responda no mesmo dia. <span class="chip warn">Morno 50</span> follow-up em 2 dias. <span class="chip">Frio 0–25</span> nutrir com conteúdo.</p>
+      </div>
+      <div class="panel prose">
+        <h3>Rotina da equipe</h3>
+        <ul>
+          <li><b>Todo dia (10 min):</b> abrir o Painel, zerar tarefas atrasadas e responder leads novos em até 1 hora.</li>
+          <li><b>Toda segunda:</b> revisar negócios parados há mais de 7 dias e decidir: avançar, agendar follow-up ou marcar como perdido.</li>
+          <li><b>Todo dia 1º:</b> conferir vencimentos dos próximos 60 dias e disparar avisos de renovação de certificado e ANTT.</li>
+          <li><b>Proposta enviada:</b> criar tarefa de follow-up para D+2, D+5 e D+9.</li>
+          <li><b>Negócio perdido:</b> sempre registrar o motivo. É o que mostra onde ajustar preço e abordagem.</li>
+          <li><b>Cliente de certificado ou ANTT:</b> ofereça contabilidade e revisão tributária. São as vendas mais fáceis da carteira.</li>
+        </ul>
+      </div>
+      <div class="panel prose">
+        <h3>Documentos para pedir no diagnóstico</h3>
+        <ul>
+          <li><b>Contabilidade:</b> cartão CNPJ, contrato social, últimas 3 DAS ou guias, folha de pagamento, acesso ao e-CAC.</li>
+          <li><b>Gestão de passivo:</b> relatório de situação fiscal (e-CAC), extrato da PGFN/Regularize, débitos estaduais e municipais.</li>
+          <li><b>Recuperação tributária:</b> SPED fiscal e contribuições ou PGDAS dos últimos 5 anos, notas de entrada e saída.</li>
+          <li><b>Certificado digital:</b> documento com foto, CNPJ, e-mail e telefone do titular.</li>
+          <li><b>Registro ANTT:</b> CNH ou contrato social, CRLV dos veículos, comprovante de endereço, responsável técnico (para ETC).</li>
+        </ul>
+      </div>
+      <div class="panel prose">
+        <h3>Como cobrar cada serviço no CRM</h3>
+        <ul>
+          <li><b>Mensal:</b> contabilidade. O valor é a mensalidade e soma na receita recorrente.</li>
+          <li><b>Êxito:</b> recuperação tributária. Informe o crédito estimado e o percentual; o CRM calcula o honorário.</li>
+          <li><b>Valor único:</b> certificado, ANTT, gestão de passivo (ou honorário fixo).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMO USAR -->
+  <section class="view" id="v-como-usar" hidden>
+    <div class="view-head"><div><h2>Como usar o CRM</h2><p>Manual da equipe: como começar, a rotina de cada dia e o passo a passo de cada situação.</p></div></div>
+
+    <div class="sec-title">1. Primeiros passos</div>
+    <p class="muted" style="margin:0">Faça uma vez, na ordem abaixo. Leva cerca de uma hora para uma carteira pequena.</p>
+    <div class="steps">
+      <div class="step"><span class="n">1</span><b>Cadastre a equipe</b><p>Na aba <a href="#equipe">Equipe</a>, adicione as 3 pessoas. Elas viram os responsáveis por clientes, negócios e tarefas.</p><span class="tempo">2 minutos</span></div>
+      <div class="step"><span class="n">2</span><b>Dê acesso às pessoas</b><p>Cada pessoa precisa de login no Portal JCR. Crie o usuário dela no Supabase (Authentication → Users → Add user) e, aqui na aba Equipe, informe o e-mail ao cadastrar o nome.</p><span class="tempo">3 minutos</span></div>
+      <div class="step"><span class="n">3</span><b>Cadastre os clientes ativos</b><p>Em <a href="#clientes">Clientes</a>, cadastre quem já paga: situação "Cliente ativo", serviços contratados e mensalidade. Assim o Painel mostra sua receita mensal.</p><span class="tempo">2 a 3 minutos por cliente</span></div>
+      <div class="step"><span class="n">4</span><b>Lance os vencimentos</b><p>Em <a href="#vencimentos">Vencimentos</a>, registre a validade dos certificados digitais e do RNTRC de cada cliente. É daí que saem as renovações.</p><span class="tempo">1 minuto por item</span></div>
+      <div class="step"><span class="n">5</span><b>Coloque as negociações no funil</b><p>Em <a href="#funil">Funil</a>, crie um negócio para cada proposta ou conversa em andamento, na etapa em que ela está hoje.</p><span class="tempo">1 minuto por negócio</span></div>
+      <div class="step"><span class="n">6</span><b>Ajuste as mensagens</b><p>Em <a href="#whatsapp">WhatsApp</a>, revise os modelos com o jeito de falar do escritório e clique em Salvar em cada um.</p><span class="tempo">10 minutos</span></div>
+    </div>
+
+    <div class="sec-title">2. Rotina de cada pessoa</div>
+    <div class="grid2">
+      <div class="panel prose">
+        <h3>Todo dia, ao começar (10 minutos)</h3>
+        <ol>
+          <li>Abra o <b>Painel</b> e escolha o seu nome no filtro do topo.</li>
+          <li>Resolva as <b>tarefas atrasadas e de hoje</b>. Marque a caixinha quando terminar.</li>
+          <li>Veja os <b>Novos leads</b> no Funil e responda cada um em até 1 hora.</li>
+          <li>Confira os <b>vencimentos dos próximos 15 dias</b> (número vermelho na aba) e clique em <b>Avisar</b>.</li>
+        </ol>
+      </div>
+      <div class="panel prose">
+        <h3>Durante o dia, a cada contato</h3>
+        <ol>
+          <li>Abra a ficha do cliente (clique no nome).</li>
+          <li>Em <b>Histórico de contatos</b>, escreva em uma ou duas linhas o que foi falado e o próximo passo.</li>
+          <li>Crie a <b>tarefa</b> do próximo passo, com data.</li>
+          <li>Se o negócio avançou, <b>arraste o card</b> para a nova etapa no mesmo dia.</li>
+        </ol>
+      </div>
+      <div class="panel prose">
+        <h3>Toda segunda-feira (20 minutos, em equipe)</h3>
+        <ul>
+          <li>Abram o Painel sem filtro e olhem <b>Negócios parados há mais de 7 dias</b>.</li>
+          <li>Para cada um, decidam: avançar, agendar retorno ou marcar como perdido.</li>
+          <li>Comparem o <b>Resultado por responsável</b> e redistribuam leads se alguém estiver sobrecarregado.</li>
+        </ul>
+      </div>
+      <div class="panel prose">
+        <h3>Todo começo de mês</h3>
+        <ul>
+          <li>Em Vencimentos, escolha <b>Próximos 60 dias</b> e envie os avisos de renovação.</li>
+          <li>No Funil, veja a coluna <b>Perdido</b>: o motivo que mais aparece mostra onde ajustar preço ou abordagem.</li>
+          <li>Exporte a lista de clientes em CSV como cópia de segurança.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="sec-title">3. Passo a passo de cada situação</div>
+    <div class="howto">
+      <details open><summary>Chegou um lead novo pelo WhatsApp, Instagram ou indicação</summary><div class="body">
+        <ol>
+          <li>Clique em <b>+ Novo negócio</b>. Em Cliente, escolha <b>+ Cadastrar novo cliente</b> e informe nome e WhatsApp.</li>
+          <li>Escolha o serviço, a etapa <b>Novo lead</b>, a origem e o responsável.</li>
+          <li>Vá em <a href="#whatsapp">WhatsApp</a>, escolha o cliente e o modelo <b>Primeiro contato</b>, clique em <b>Abrir no WhatsApp</b> e envie.</li>
+          <li>Volte e clique em <b>Registrar no histórico</b>.</li>
+        </ol>
+        <p class="hint">Dica: responder em até 1 hora aumenta muito a chance de fechar. Lead que espera um dia já procurou outro escritório.</p>
+      </div></details>
+      <details><summary>Qualificar o lead (descobrir se vale a pena)</summary><div class="body">
+        <ol>
+          <li>Envie o modelo <b>Qualificação</b> ou ligue fazendo as 4 perguntas: CNPJ, regime, quem decide e prazo.</li>
+          <li>Complete a ficha do cliente com CNPJ, regime tributário e segmento.</li>
+          <li>No negócio, marque os critérios confirmados (orçamento, quem decide, necessidade, prazo). A pontuação aparece no card.</li>
+          <li>Arraste para <b>Qualificação</b>. Lead com 75 pontos ou mais é prioridade. Lead com 25 ou menos pode esperar.</li>
+        </ol>
+      </div></details>
+      <details><summary>Fazer o diagnóstico e pedir documentos</summary><div class="body">
+        <ol>
+          <li>Use o modelo <b>Pedido de documentos</b> e complete a lista. A lista certa de cada serviço está no <a href="#guia">Guia do funil</a>.</li>
+          <li>Crie uma tarefa "Cobrar documentos" para 2 dias depois.</li>
+          <li>Quando receber os documentos ou fizer a reunião, arraste para <b>Diagnóstico</b>.</li>
+          <li>Recuperação tributária: preencha o <b>crédito estimado</b> e o <b>percentual de êxito</b>. Gestão de passivo: preencha o <b>valor do passivo</b> e o <b>órgão credor</b>.</li>
+        </ol>
+      </div></details>
+      <details><summary>Enviar a proposta</summary><div class="body">
+        <ol>
+          <li>Confira o valor no negócio e use o modelo <b>Envio de proposta</b> (o valor entra sozinho).</li>
+          <li>Arraste o card para <b>Proposta enviada</b>. O CRM cria sozinho 3 tarefas de follow-up: daqui a 2, 5 e 9 dias.</li>
+          <li>Em cada follow-up, use o modelo <b>Follow-up de proposta</b>. No último, use <b>Último follow-up</b>.</li>
+          <li>Se o cliente começar a pedir desconto ou prazo, arraste para <b>Negociação</b>.</li>
+        </ol>
+      </div></details>
+      <details><summary>Fechou a venda</summary><div class="body">
+        <ol>
+          <li>Arraste o card para <b>Fechado</b>.</li>
+          <li>O CRM faz sozinho: marca o cliente como ativo, inclui o serviço na ficha, atualiza a mensalidade (contabilidade) e cria a tarefa de boas-vindas.</li>
+          <li>Certificado digital: o CRM cria o vencimento para daqui a 12 meses. Abra e ajuste a data real e o tipo (A1 ou A3).</li>
+          <li>ANTT: o CRM cria uma tarefa para você lançar a validade do RNTRC em Vencimentos.</li>
+          <li>Envie o modelo <b>Boas-vindas</b>.</li>
+        </ol>
+      </div></details>
+      <details><summary>Perdeu a venda</summary><div class="body">
+        <ol>
+          <li>Arraste o card para <b>Perdido</b>. O formulário abre pedindo o motivo.</li>
+          <li>Escolha o motivo verdadeiro. "Sem retorno" é diferente de "Preço".</li>
+          <li>Se fizer sentido, crie uma tarefa para retomar o contato daqui a 3 ou 6 meses.</li>
+        </ol>
+      </div></details>
+      <details><summary>Renovar certificado digital ou registro ANTT</summary><div class="body">
+        <ol>
+          <li>Na aba <a href="#vencimentos">Vencimentos</a>, clique em <b>Avisar</b> ao lado do item. A mensagem de renovação já vem com a data.</li>
+          <li>Abra no WhatsApp, envie e registre no histórico.</li>
+          <li>Crie um negócio de Certificado ou ANTT na etapa Proposta enviada, para a renovação aparecer no funil.</li>
+          <li>Depois de renovar, abra o vencimento e clique em <b>Renovado (+12 meses)</b>. O próximo vencimento é criado sozinho.</li>
+        </ol>
+        <p class="hint">Comece 30 dias antes. Certificado vencido impede o cliente de emitir nota, e RNTRC vencido gera multa na fiscalização.</p>
+      </div></details>
+      <details><summary>Cobrar honorário em atraso</summary><div class="body">
+        <ol>
+          <li>Abra a ficha do cliente e clique em <b>Usar modelo de mensagem</b>.</li>
+          <li>Escolha <b>Lembrete de honorário</b>, confira o valor e envie.</li>
+          <li>Registre no histórico e crie uma tarefa de retorno para 3 dias depois.</li>
+        </ol>
+      </div></details>
+      <details><summary>Vender mais para quem já é cliente</summary><div class="body">
+        <ul>
+          <li>Em Clientes, filtre por <b>Certificado digital</b> ou <b>Registro ANTT</b>: são clientes que ainda não têm contabilidade com vocês.</li>
+          <li>Para clientes de contabilidade no Lucro Presumido ou Real, envie <b>Oferta de revisão tributária</b>.</li>
+          <li>Para clientes satisfeitos (3 meses ou mais), envie <b>Pedido de indicação</b>.</li>
+          <li>Cada oferta vira um novo negócio no funil, com o mesmo cliente.</li>
+        </ul>
+      </div></details>
+    </div>
+
+    <div class="sec-title">4. Regras de ouro</div>
+    <div class="rules">
+      <div class="rule"><span class="ok">✓</span><p><b>Todo negócio aberto tem uma tarefa com data.</b> Negócio sem próximo passo é negócio esquecido.</p></div>
+      <div class="rule"><span class="ok">✓</span><p><b>Todo contato vai para o histórico.</b> Se a pessoa faltar, outra pessoa da equipe continua de onde parou.</p></div>
+      <div class="rule"><span class="ok">✓</span><p><b>Um negócio por serviço.</b> Cliente que quer contabilidade e certificado tem 2 cards, com valores separados.</p></div>
+      <div class="rule"><span class="ok">✓</span><p><b>Etapa atualizada no mesmo dia.</b> Os números do Painel só valem se o funil estiver em dia.</p></div>
+      <div class="rule"><span class="ok">✓</span><p><b>Sempre um responsável.</b> Negócio "de todo mundo" é negócio de ninguém.</p></div>
+      <div class="rule"><span class="ok">✓</span><p><b>Perdido tem motivo.</b> É o que mostra se o problema é preço, demora ou perfil de cliente.</p></div>
+      <div class="rule"><span class="ok">✓</span><p><b>CNPJ e WhatsApp sempre preenchidos.</b> Sem eles, a busca e as mensagens prontas não funcionam.</p></div>
+      <div class="rule"><span class="ok">✓</span><p><b>Card amarelo é alerta.</b> Faixa amarela no card significa mais de 7 dias parado na mesma etapa.</p></div>
+    </div>
+
+    <div class="sec-title">5. Dicas rápidas</div>
+    <div class="grid2">
+      <div class="panel prose">
+        <ul>
+          <li><b>Mover card no celular:</b> abra o card e troque o campo Etapa (arrastar funciona melhor no computador).</li>
+          <li><b>Ícone verde no card:</b> abre o WhatsApp do cliente direto.</li>
+          <li><b>Ícone ☰ no card:</b> abre a ficha completa do cliente.</li>
+          <li><b>Busca:</b> aceita nome, nome fantasia, contato, cidade, CNPJ ou telefone (só os números também funcionam).</li>
+          <li><b>Cores no card:</b> faixa verde é lead quente (75+ pontos), faixa amarela é negócio parado.</li>
+          <li><b>Números vermelhos nas abas:</b> tarefas atrasadas e vencimentos nos próximos 15 dias.</li>
+        </ul>
+      </div>
+      <div class="panel prose">
+        <h3>Perguntas frequentes</h3>
+        <p><b>Posso usar no celular?</b> Sim. Entre no Portal pelo navegador do celular, com o mesmo e-mail e senha.</p>
+        <p><b>Quem vê os dados?</b> Todas as pessoas com login no Portal JCR veem e editam o CRM. Os dados ficam no banco de dados do Portal (Supabase).</p>
+        <p><b>Apareceu "Sua sessão expirou".</b> Volte ao Portal, entre de novo e abra o CRM.</p>
+        <p><b>A mensagem é enviada sozinha?</b> Não. O CRM abre o WhatsApp com o texto pronto e você clica em enviar.</p>
+        <p><b>Excluí um cliente sem querer.</b> Os negócios e o histórico dele continuam salvos, mas a ficha precisa ser cadastrada de novo. Por isso, todo botão Excluir pede um segundo clique.</p>
+        <p><b>Como faço cópia de segurança?</b> Em Clientes, clique em Exportar CSV. O arquivo abre no Excel.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- EQUIPE -->
+  <section class="view" id="v-equipe" hidden>
+    <div class="view-head"><div><h2>Equipe e configurações</h2><p>Cadastre as pessoas que atendem os clientes. Elas aparecem como responsáveis em negócios e tarefas.</p></div></div>
+    <div class="grid2">
+      <div class="panel">
+        <h3>Pessoas da equipe</h3>
+        <div class="list" id="e-lista"></div>
+        <form class="add-row" id="e-form">
+          <input type="text" id="e-nome" placeholder="Nome (ex.: Juliana)" aria-label="Nome do membro" required style="flex:1 1 160px">
+          <input type="email" id="e-email" placeholder="E-mail de login no Portal" aria-label="E-mail de login" style="flex:1 1 200px">
+          <button class="btn primary" type="submit">Adicionar</button>
+        </form>
+      </div>
+      <div class="panel prose">
+        <h3>Como dar acesso às outras 2 pessoas</h3>
+        <ul>
+          <li>O CRM usa o mesmo login do Portal. Quem tem login no Portal vê e edita o CRM.</li>
+          <li>Para criar o login: no Supabase, abra o projeto do Portal, vá em <b>Authentication → Users → Add user</b> e informe e-mail e senha provisória. A pessoa troca a senha em "Esqueci minha senha", na tela de entrada.</li>
+          <li>Cadastre a pessoa aqui com o <b>mesmo e-mail</b>. Assim o CRM sabe quem está usando e já coloca essa pessoa como responsável no que ela criar.</li>
+          <li>Todos veem as mesmas informações ao vivo, no computador ou no celular.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Dados de exemplo</h3>
+        <p class="hint">Carregue alguns clientes e negócios fictícios para conhecer o CRM. Todos ficam marcados como exemplo e podem ser apagados de uma vez.</p>
+        <div class="toolbar">
+          <button class="btn" id="ex-carregar">Carregar exemplos</button>
+          <button class="btn danger" id="ex-apagar">Apagar exemplos</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg"><form class="dlg" id="dlg-form" method="dialog"></form></dialog>
+<dialog id="det" class="side"><div class="dlg" id="det-in"></div></dialog>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+(() => {
+"use strict";
+/* ========== Domínio ========== */
+const SERVICOS = [
+  {id:"contabil", nome:"Contabilidade mensal", cobranca:"mensal", cor:"#7DB3E8"},
+  {id:"passivo", nome:"Gestão de passivo", cobranca:"unico", cor:"#B48CE0"},
+  {id:"rectrib", nome:"Recuperação tributária", cobranca:"exito", cor:"#52C892"},
+  {id:"certificado", nome:"Certificado digital", cobranca:"unico", cor:"#E0AE55"},
+  {id:"antt", nome:"Registro ANTT", cobranca:"unico", cor:"#F08080"},
+  {id:"outro", nome:"Outro serviço", cobranca:"unico", cor:"#97A3B8"},
+];
+const ETAPAS = [
+  {id:"novo", nome:"Novo lead", prob:10, criterio:"Contato recebido com nome, telefone e serviço de interesse."},
+  {id:"qualificacao", nome:"Qualificação", prob:20, criterio:"Confirmou CNPJ/CPF, regime, dor principal e quem decide."},
+  {id:"diagnostico", nome:"Diagnóstico", prob:40, criterio:"Reunião feita ou documentos recebidos para análise."},
+  {id:"proposta", nome:"Proposta enviada", prob:60, criterio:"Proposta com escopo e valor entregue ao decisor."},
+  {id:"negociacao", nome:"Negociação", prob:80, criterio:"Cliente discutindo condições; objeções mapeadas."},
+  {id:"ganho", nome:"Fechado", prob:100, criterio:"Contrato assinado ou primeiro pagamento recebido."},
+  {id:"perdido", nome:"Perdido", prob:0, criterio:"Registrar o motivo da perda."},
+];
+const ABERTAS = ["novo","qualificacao","diagnostico","proposta","negociacao"];
+const COBRANCA = {mensal:"Mensal (recorrente)", unico:"Valor único", exito:"Êxito (% do crédito)"};
+const REGIMES = ["MEI","Simples Nacional","Lucro Presumido","Lucro Real","Pessoa física","Não informado"];
+const SEGMENTOS = ["Transporte","Comércio","Serviços","Indústria","Saúde","Construção","Agronegócio","Outro"];
+const ORIGENS = ["Indicação","Instagram","Google","WhatsApp","Site","Parceiro","Prospecção ativa","Cliente da carteira","Outro"];
+const STATUS_CLI = {lead:"Lead", cliente:"Cliente ativo", inativo:"Inativo"};
+const MOTIVOS = ["Preço","Escolheu concorrente","Sem retorno","Sem orçamento agora","Não era o perfil","Resolveu sozinho","Outro"];
+const ORGAOS = ["PGFN","Receita Federal","Estado (SEFAZ)","Município","INSS/Previdência","Vários"];
+const TIPOS_ATV = {whatsapp:"WhatsApp", ligacao:"Ligação", email:"E-mail", reuniao:"Reunião", nota:"Anotação"};
+const ATV_IC = {whatsapp:"WA", ligacao:"TEL", email:"@", reuniao:"RN", nota:"NT"};
+const TIPOS_VENC = {
+  cert_a1:"Certificado digital A1", cert_a3:"Certificado digital A3", rntrc:"RNTRC / ANTT",
+  contrato:"Contrato de serviço", procuracao:"Procuração e-CAC", alvara:"Alvará / licença", parcelamento:"Parcela de parcelamento", outro:"Outro"
+};
+const MODELOS_PADRAO = [
+  {id:"primeiro", nome:"Primeiro contato", texto:"Olá, {contato}! Tudo bem? Aqui é {responsavel}, do escritório. Recebemos seu contato sobre {servico}. Para eu te ajudar da melhor forma, me conta rapidinho: qual é a sua necessidade hoje?"},
+  {id:"qualif", nome:"Qualificação", texto:"{contato}, para eu preparar uma análise certinha, pode me confirmar:\n1. CNPJ da empresa\n2. Regime tributário atual (Simples, Presumido ou Real)\n3. Quem decide sobre a contratação\n4. Para quando você precisa resolver?"},
+  {id:"docs", nome:"Pedido de documentos", texto:"{contato}, para fazermos o diagnóstico de {servico} da {empresa}, preciso destes documentos:\n- \n- \n- \nPode me enviar por aqui mesmo. Assim que receber, te dou um retorno em até 2 dias úteis."},
+  {id:"proposta", nome:"Envio de proposta", texto:"{contato}, conforme conversamos, segue a proposta de {servico} para a {empresa}, no valor de {valor}. Fico à disposição para tirar qualquer dúvida. Podemos conversar amanhã para alinhar os próximos passos?"},
+  {id:"followup", nome:"Follow-up de proposta", texto:"Oi, {contato}! Passando para saber se conseguiu avaliar a proposta de {servico}. Ficou alguma dúvida que eu possa esclarecer?"},
+  {id:"ultimo", nome:"Último follow-up", texto:"{contato}, como não tive retorno, imagino que o momento não seja agora. Vou encerrar a proposta por aqui, tudo bem? Se quiser retomar, é só me chamar."},
+  {id:"boasvindas", nome:"Boas-vindas", texto:"Seja bem-vindo(a), {contato}! 🎉 A {empresa} agora é cliente do escritório. Eu, {responsavel}, vou acompanhar você de perto. Nos próximos dias vou te pedir alguns documentos para começarmos. Qualquer dúvida, me chame por aqui."},
+  {id:"renov_cert", nome:"Renovação de certificado", texto:"Olá, {contato}! O certificado digital da {empresa} vence em {vencimento}. Para não ficar sem emitir notas e acessar os sistemas, já podemos agendar a renovação. Qual o melhor dia e horário para você?"},
+  {id:"renov_antt", nome:"Renovação ANTT/RNTRC", texto:"Olá, {contato}! O registro na ANTT (RNTRC) da {empresa} precisa ser renovado até {vencimento}. Sem ele, o veículo pode ser autuado na fiscalização. Posso cuidar disso para você? Me envie o CRLV atualizado e a CNH."},
+  {id:"cobranca", nome:"Lembrete de honorário", texto:"Oi, {contato}, tudo bem? Passando para lembrar do honorário de {valor} da {empresa}, que está em aberto. Se já pagou, desconsidere. Precisa que eu reenvie o boleto ou a chave PIX?"},
+  {id:"cross", nome:"Oferta de revisão tributária", texto:"{contato}, analisando a {empresa}, vimos que pode haver imposto pago a mais nos últimos 5 anos. Fazemos uma revisão sem custo inicial: só cobramos se houver crédito recuperado. Quer que eu faça essa análise?"},
+  {id:"indicacao", nome:"Pedido de indicação", texto:"{contato}, que bom ter a {empresa} com a gente! Se conhecer algum empresário que precise de contabilidade, certificado digital ou regularização de dívidas, pode me indicar? Vou cuidar dele com o mesmo cuidado."},
+];
+const PALETA = ["#1F4E79","#A8651A","#1E7A4C","#7A3E9D","#B23A3A","#2D7D8A","#6B5B2E","#4B5563"];
+
+/* ========== Estado ========== */
+const S = {clientes:new Map(), negocios:new Map(), atividades:new Map(), tarefas:new Map(), vencimentos:new Map(), equipe:[], modelos:{}};
+let sb = null, usuario = null, view = "painel", detalheId = null;
+
+/* ========== Utilidades ========== */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const brl = new Intl.NumberFormat("pt-BR", {style:"currency", currency:"BRL", maximumFractionDigits:0});
+const brl2 = new Intl.NumberFormat("pt-BR", {style:"currency", currency:"BRL"});
+const money = v => brl.format(Number(v) || 0);
+const hoje = () => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const addDias = (iso, n) => { const d = new Date(iso+"T12:00:00"); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
+const addMeses = (iso, n) => { const d = new Date(iso+"T12:00:00"); d.setMonth(d.getMonth()+n); return d.toISOString().slice(0,10); };
+const diasAte = iso => iso ? Math.round((new Date(iso+"T12:00:00") - new Date(hoje()+"T12:00:00"))/864e5) : null;
+const diasDesde = ts => ts ? Math.floor((Date.now() - ts)/864e5) : 0;
+const fmtData = iso => iso ? new Date(iso+"T12:00:00").toLocaleDateString("pt-BR") : "—";
+const fmtDataHora = ts => ts ? new Date(ts).toLocaleString("pt-BR", {day:"2-digit", month:"2-digit", year:"2-digit", hour:"2-digit", minute:"2-digit"}) : "";
+const servico = id => SERVICOS.find(s => s.id === id) || SERVICOS[SERVICOS.length-1];
+const etapa = id => ETAPAS.find(e => e.id === id) || ETAPAS[0];
+const membro = id => S.equipe.find(m => m.id === id);
+const nomeMembro = id => membro(id)?.nome || "";
+const cliente = id => S.clientes.get(id);
+const nomeCli = c => c ? (c.fantasia || c.nome || "Sem nome") : "Cliente removido";
+const digitos = s => String(s || "").replace(/\D/g, "");
+function fmtDoc(s){ const d = digitos(s);
+  if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
+  if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+  return s || ""; }
+function fmtTel(s){ const d = digitos(s);
+  if (d.length === 11) return d.replace(/(\d{2})(\d{5})(\d{4})/, "($1) $2-$3");
+  if (d.length === 10) return d.replace(/(\d{2})(\d{4})(\d{4})/, "($1) $2-$3");
+  return s || ""; }
+function waNumero(s){ let d = digitos(s); if (!d) return ""; if (d.length <= 11) d = "55" + d; return d; }
+function waLink(tel, texto){ const n = waNumero(tel); return n ? "https://wa.me/" + n + (texto ? "?text=" + encodeURIComponent(texto) : "") : ""; }
+function valorNeg(n){
+  if (n.cobranca === "exito") { const calc = (Number(n.creditoEstimado)||0) * (Number(n.percentualExito)||0) / 100; return Number(n.valor) || calc; }
+  return Number(n.valor) || 0;
+}
+const score = n => { const b = n.bant || {}; return ["b","a","n","t"].filter(k => b[k]).length * 25; };
+const scoreChip = s => s >= 75 ? `<span class="chip ok" title="Pontuação BANT">${s}</span>` : s >= 50 ? `<span class="chip warn" title="Pontuação BANT">${s}</span>` : `<span class="chip" title="Pontuação BANT">${s}</span>`;
+function avatar(id){ const m = membro(id); if (!m) return ""; const ini = m.nome.split(/\s+/).map(p => p[0]).slice(0,2).join("").toUpperCase();
+  return `<span class="avatar" style="background:${esc(m.cor || PALETA[0])}" title="${esc(m.nome)}">${esc(ini)}</span>`; }
+const WA_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.6.3-.2.2-.8.8-.8 2s.8 2.3.9 2.5c.1.2 1.6 2.5 4 3.5 1.5.6 2.1.7 2.8.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.2-.1-.4-.2z"/></svg>';
+
+let toastT;
+function toast(msg){ const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3200); }
+function errMsg(e){
+  const c = e && e.code;
+  const m = String((e && e.message) || "");
+  if (c === "PGRST301" || /JWT|expired/i.test(m)) return "Sua sessão expirou. Volte ao Portal, entre de novo e abra o CRM.";
+  if (c === "42P01" || /does not exist|schema cache/i.test(m)) return "As tabelas do CRM ainda não foram criadas no banco de dados.";
+  if (c === "42501" || /row-level security/i.test(m)) return "Seu usuário não tem permissão para salvar no CRM.";
+  return "Não foi possível salvar agora. Verifique a conexão e tente de novo.";
+}
+
+/* ========== Persistência ========== */
+// Banco do Portal (Supabase): uma tabela por coleção, conteúdo em `dados` (ver supabase/gestao/20261229090000_crm.sql)
+const TAB = {clientes:"crm_clientes", negocios:"crm_negocios", atividades:"crm_atividades", tarefas:"crm_tarefas", vencimentos:"crm_vencimentos"};
+async function salvar(col, id, data){
+  if (!sb) { toast("Sem conexão com o banco de dados do Portal."); return false; }
+  const {error} = await sb.from(TAB[col]).upsert({id, dados:data, atualizado_em:new Date().toISOString()});
+  if (error) { toast(errMsg(error)); return false; }
+  S[col].set(id, data); agendarRender(); return true;
+}
+async function apagar(col, id){
+  if (!sb) { toast("Sem conexão com o banco de dados do Portal."); return false; }
+  const {error} = await sb.from(TAB[col]).delete().eq("id", id);
+  if (error) { toast(errMsg(error)); return false; }
+  S[col].delete(id); agendarRender(); return true;
+}
+function aplicarConfig(nome, dados){
+  if (nome === "equipe") S.equipe = (dados && dados.membros) || [];
+  if (nome === "modelos") { S.modelos = (dados && dados.itens) || {}; const m = $("#m-mod"); if (m && document.activeElement !== m) m.innerHTML = ""; }
+}
+async function salvarConfig(nome, data){
+  if (!sb) { toast("Sem conexão com o banco de dados do Portal."); return false; }
+  const {error} = await sb.from("crm_config").upsert({id:nome, dados:data, atualizado_em:new Date().toISOString()});
+  if (error) { toast(errMsg(error)); return false; }
+  aplicarConfig(nome, data); agendarRender(); return true;
+}
+// Pessoa da equipe que está usando o CRM (pelo e-mail do login no Portal)
+function meuId(){
+  const e = (usuario && usuario.email || "").toLowerCase();
+  const m = e && S.equipe.find(x => (x.email || "").toLowerCase() === e);
+  return m ? m.id : (S.equipe.length === 1 ? S.equipe[0].id : "");
+}
+async function registrarAtividade(clienteId, tipo, texto, extra){
+  const id = uid();
+  return salvar("atividades", id, Object.assign({clienteId, tipo, texto, data: Date.now(), responsavel: meuId()}, extra || {}));
+}
+// Leva o negócio para a Entrada de clientes (proposta, contrato, cadastro no Gestão Fiscal e implantação)
+async function enviarEntrada(nid){
+  const n = S.negocios.get(nid), c = n && cliente(n.clienteId);
+  if (!n || !c) { toast("Este negócio não tem cliente cadastrado."); return; }
+  if (n.comOportunidadeId) { location.href = "../comercial/?op=" + encodeURIComponent(n.comOportunidadeId); return; }
+  const REG = ["MEI","Simples Nacional","Lucro Presumido","Lucro Real","Imune/Isento"];
+  const dados = {nome:c.nome || nomeCli(c), fantasia:c.fantasia || "", documento:c.documento || "", regime:REG.includes(c.regime) ? c.regime : "",
+    contato:c.contato || "", email:c.email || "", whatsapp:c.whatsapp || "", telefone:c.whatsapp || "", cidade:c.cidade || "", uf:c.uf || "SP",
+    atividade: c.segmento === "Comércio" || c.segmento === "Indústria" ? "comercio" : "servicos",
+    origem_contabil:"outro_contador", societario:"nao", servicos:[], dia_vencimento:10, responsavel:nomeMembro(n.responsavel) || ""};
+  const {data, error} = await sb.from("com_oportunidades").insert({nome:dados.nome, etapa:"lead", dados,
+    historico:[{de:null, para:"lead", em:new Date().toISOString(), nota:"Enviado pelo CRM"}]}).select("id").single();
+  if (error) { toast("Não foi possível enviar: " + error.message); return; }
+  await salvar("negocios", nid, Object.assign({}, n, {comOportunidadeId:data.id, atualizadoEm:Date.now()}));
+  await registrarAtividade(c.id, "nota", "Enviado para a Entrada de clientes (orçamento, proposta, contrato e implantação).", {negocioId:nid});
+  $("#dlg").open && $("#dlg").close();
+  toast("Enviado para a Entrada de clientes. Abrindo…");
+  setTimeout(() => { location.href = "../comercial/?op=" + encodeURIComponent(data.id); }, 900);
+}
+
+/* ========== Renderização ========== */
+let rafPend = false;
+function agendarRender(){ if (rafPend) return; rafPend = true; requestAnimationFrame(() => { rafPend = false; render(); }); }
+function render(){
+  preencherFiltros();
+  atualizarBadges();
+  if (view === "painel") renderPainel();
+  else if (view === "funil") renderFunil();
+  else if (view === "clientes") renderClientes();
+  else if (view === "tarefas") renderTarefas();
+  else if (view === "vencimentos") renderVenc();
+  else if (view === "whatsapp") renderWhats();
+  else if (view === "guia") renderGuia();
+  else if (view === "equipe") renderEquipe();
+  if (detalheId && $("#det").open) renderDetalhe();
+}
+
+function opcoesResp(sel, todosLabel){
+  if (document.activeElement === sel) return;
+  const v = sel.value;
+  sel.innerHTML = `<option value="">${esc(todosLabel || "Toda a equipe")}</option>` + S.equipe.map(m => `<option value="${esc(m.id)}">${esc(m.nome)}</option>`).join("") + `<option value="__sem">Sem responsável</option>`;
+  sel.value = [...sel.options].some(o => o.value === v) ? v : "";
+}
+function opcoesServ(sel){
+  if (sel.options.length) return;
+  sel.innerHTML = `<option value="">Todos os serviços</option>` + SERVICOS.map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join("");
+}
+function preencherFiltros(){
+  ["#p-resp","#f-resp","#t-resp","#c-resp"].forEach(s => opcoesResp($(s)));
+  ["#f-serv","#c-serv"].forEach(s => opcoesServ($(s)));
+  const cs = $("#c-status"); if (!cs.options.length) cs.innerHTML = `<option value="">Todas as situações</option>` + Object.entries(STATUS_CLI).map(([k,v]) => `<option value="${k}">${v}</option>`).join("");
+  const vt = $("#vc-tipo"); if (!vt.options.length) vt.innerHTML = `<option value="">Todos os tipos</option>` + Object.entries(TIPOS_VENC).map(([k,v]) => `<option value="${k}">${v}</option>`).join("");
+}
+const filtraResp = (r, f) => !f || (f === "__sem" ? !r : r === f);
+
+function atualizarBadges(){
+  const h = hoje();
+  const atr = [...S.tarefas.values()].filter(t => !t.feita && t.vencimento && t.vencimento <= h).length;
+  const bt = $("#b-tarefas"); bt.hidden = !atr; bt.textContent = atr;
+  const vc = [...S.vencimentos.values()].filter(v => (v.status || "pendente") === "pendente" && diasAte(v.data) !== null && diasAte(v.data) <= 15).length;
+  const bv = $("#b-venc"); bv.hidden = !vc; bv.textContent = vc;
+}
+
+/* ----- Painel ----- */
+function renderPainel(){
+  $("#painel-data").textContent = new Date().toLocaleDateString("pt-BR", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+  const fr = $("#p-resp").value;
+  const negs = [...S.negocios.values()].filter(n => filtraResp(n.responsavel, fr));
+  const abertos = negs.filter(n => ABERTAS.includes(n.etapa));
+  const vazio = !S.clientes.size && !S.negocios.size;
+  $("#painel-vazio").innerHTML = vazio ? `<div class="empty"><strong>O CRM ainda está vazio</strong><span>Cadastre a equipe, depois o primeiro cliente ou negócio. Se quiser conhecer antes, carregue os dados de exemplo.</span><div class="toolbar"><a class="btn" href="#como-usar">Ler o passo a passo</a><a class="btn" href="#equipe">Cadastrar equipe</a><button class="btn primary" data-act="novo-negocio">+ Primeiro negócio</button></div></div>` : "";
+
+  const pondUnico = abertos.filter(n => n.cobranca !== "mensal").reduce((a,n) => a + valorNeg(n) * etapa(n.etapa).prob/100, 0);
+  const totUnico = abertos.filter(n => n.cobranca !== "mensal").reduce((a,n) => a + valorNeg(n), 0);
+  const pondMensal = abertos.filter(n => n.cobranca === "mensal").reduce((a,n) => a + valorNeg(n) * etapa(n.etapa).prob/100, 0);
+  const mes = hoje().slice(0,7);
+  const ganhosMes = negs.filter(n => n.etapa === "ganho" && n.fechadoEm && new Date(n.fechadoEm).toISOString().slice(0,7) === mes);
+  const perdMes = negs.filter(n => n.etapa === "perdido" && n.fechadoEm && new Date(n.fechadoEm).toISOString().slice(0,7) === mes);
+  const ganhosTot = negs.filter(n => n.etapa === "ganho").length, perdTot = negs.filter(n => n.etapa === "perdido").length;
+  const conv = ganhosTot + perdTot ? Math.round(ganhosTot / (ganhosTot + perdTot) * 100) : null;
+  const carteira = [...S.clientes.values()].filter(c => c.status === "cliente");
+  const mrr = carteira.reduce((a,c) => a + (Number(c.mensalidade) || 0), 0);
+  const h = hoje();
+  const tarAtr = [...S.tarefas.values()].filter(t => !t.feita && t.vencimento && t.vencimento < h && filtraResp(t.responsavel, fr)).length;
+
+  $("#painel-kpis").innerHTML = [
+    {k:"Em negociação", v:money(totUnico), s:`${abertos.length} negócios abertos · ponderado ${money(pondUnico)}`},
+    {k:"Mensalidades no funil", v:money(pondMensal), s:"receita mensal ponderada pela etapa"},
+    {k:"Fechados no mês", v:String(ganhosMes.length), s:`${money(ganhosMes.reduce((a,n)=>a+valorNeg(n),0))} · ${perdMes.length} perdidos`},
+    {k:"Taxa de conversão", v:conv === null ? "—" : conv + "%", s:`${ganhosTot} ganhos de ${ganhosTot+perdTot} encerrados`},
+    {k:"Carteira ativa", v:String(carteira.length), s:`${money(mrr)} por mês em honorários`},
+    {k:"Tarefas atrasadas", v:String(tarAtr), s:tarAtr ? "resolva antes de novos contatos" : "tudo em dia", alert: tarAtr > 0},
+  ].map(x => `<div class="kpi${x.alert ? " alert" : ""}"><span class="k">${x.k}</span><span class="v">${esc(x.v)}</span><span class="s">${esc(x.s)}</span></div>`).join("");
+
+  const porEtapa = ABERTAS.map(id => { const l = abertos.filter(n => n.etapa === id); return {nome: etapa(id).nome, qtd: l.length, val: l.reduce((a,n)=>a+valorNeg(n),0)}; });
+  const maxE = Math.max(1, ...porEtapa.map(x => x.qtd));
+  $("#painel-funil").innerHTML = porEtapa.map(x => `<div class="bar-row"><span>${esc(x.nome)}</span><div class="bar-track"><div class="bar-fill" style="width:${x.qtd/maxE*100}%"></div></div><span class="val">${x.qtd} · ${money(x.val)}</span></div>`).join("");
+
+  const porServ = SERVICOS.map(s => { const l = abertos.filter(n => n.servico === s.id); return {s, qtd:l.length, val:l.reduce((a,n)=>a+valorNeg(n),0)}; }).filter(x => x.qtd);
+  const maxS = Math.max(1, ...porServ.map(x => x.qtd));
+  $("#painel-serv").innerHTML = porServ.length ? porServ.map(x => `<div class="bar-row"><span>${esc(x.s.nome)}</span><div class="bar-track"><div class="bar-fill" style="width:${x.qtd/maxS*100}%;background:${x.s.cor}"></div></div><span class="val">${x.qtd} · ${money(x.val)}</span></div>`).join("") : `<p class="muted">Nenhum negócio aberto.</p>`;
+
+  const tars = [...S.tarefas.values()].filter(t => !t.feita && t.vencimento && t.vencimento <= h && filtraResp(t.responsavel, fr)).sort((a,b) => a.vencimento.localeCompare(b.vencimento)).slice(0,8);
+  $("#painel-tarefas").innerHTML = tars.length ? tars.map(t => {
+    const d = diasAte(t.vencimento); const c = cliente(t.clienteId);
+    return `<div class="li"><input type="checkbox" data-tarefa-ok="${esc(t.id)}" aria-label="Concluir tarefa"><div class="main"><div class="t">${esc(t.titulo)}</div><div class="sub">${c ? esc(nomeCli(c)) + " · " : ""}${d < 0 ? `<span style="color:var(--bad)">atrasada ${-d} dia(s)</span>` : "hoje"}</div></div>${avatar(t.responsavel)}</div>`;
+  }).join("") : `<p class="muted">Nenhuma tarefa para hoje. 👍</p>`;
+
+  const vencs = [...S.vencimentos.values()].filter(v => (v.status||"pendente") === "pendente" && diasAte(v.data) !== null && diasAte(v.data) <= 30).sort((a,b) => a.data.localeCompare(b.data)).slice(0,8);
+  $("#painel-venc").innerHTML = vencs.length ? vencs.map(v => liVenc(v, true)).join("") : `<p class="muted">Nenhum vencimento nos próximos 30 dias.</p>`;
+
+  const parados = abertos.filter(n => diasDesde(n.etapaDesde || n.criadoEm) > 7).sort((a,b) => (a.etapaDesde||0) - (b.etapaDesde||0)).slice(0,8);
+  $("#painel-parados").innerHTML = parados.length ? parados.map(n => { const c = cliente(n.clienteId);
+    return `<div class="li"><button class="linklike main" data-neg="${esc(n.id)}"><div class="t">${esc(nomeCli(c))}</div><div class="sub">${esc(servico(n.servico).nome)} · ${esc(etapa(n.etapa).nome)} há ${diasDesde(n.etapaDesde || n.criadoEm)} dias</div></button><span class="val mono">${money(valorNeg(n))}</span>${avatar(n.responsavel)}</div>`;
+  }).join("") : `<p class="muted">Nenhum negócio parado. O funil está andando.</p>`;
+
+  const todos = [...S.negocios.values()];
+  const linhas = [...S.equipe, {id:"", nome:"Sem responsável"}].map(m => {
+    const meus = todos.filter(n => (n.responsavel || "") === m.id);
+    const ab = meus.filter(n => ABERTAS.includes(n.etapa));
+    const gm = meus.filter(n => n.etapa === "ganho" && n.fechadoEm && new Date(n.fechadoEm).toISOString().slice(0,7) === mes);
+    return {m, ab, gm};
+  }).filter(x => x.m.id || x.ab.length || x.gm.length);
+  $("#painel-equipe").innerHTML = linhas.length ? linhas.map(x => `<div class="li">${x.m.id ? avatar(x.m.id) : '<span class="avatar" style="background:var(--muted)">?</span>'}<div class="main"><div class="t">${esc(x.m.nome)}</div><div class="sub">${x.ab.length} abertos · ${x.gm.length} fechados no mês</div></div><span class="val mono">${money(x.gm.reduce((a,n)=>a+valorNeg(n),0))}</span></div>`).join("") : `<p class="muted">Cadastre a equipe na aba Equipe.</p>`;
+}
+
+/* ----- Funil ----- */
+function renderFunil(){
+  const q = $("#f-busca").value.trim().toLowerCase(), fr = $("#f-resp").value, fs = $("#f-serv").value;
+  const negs = [...S.negocios.values()].filter(n => {
+    if (!filtraResp(n.responsavel, fr)) return false;
+    if (fs && n.servico !== fs) return false;
+    if (q) { const c = cliente(n.clienteId); const hay = [n.titulo, c?.nome, c?.fantasia, c?.contato, digitos(c?.documento)].join(" ").toLowerCase(); const qd = digitos(q); if (!hay.includes(q) && !(qd.length >= 3 && hay.includes(qd))) return false; }
+    return true;
+  });
+  const lim = Date.now() - 60*864e5;
+  $("#kanban").innerHTML = ETAPAS.map(e => {
+    let l = negs.filter(n => n.etapa === e.id);
+    if (e.id === "ganho" || e.id === "perdido") l = l.filter(n => (n.fechadoEm || n.atualizadoEm || 0) > lim);
+    l.sort((a,b) => (b.atualizadoEm||0) - (a.atualizadoEm||0));
+    const tot = l.reduce((a,n) => a + valorNeg(n), 0);
+    return `<div class="col" data-etapa="${e.id}">
+      <div class="col-head"><div class="row"><h3>${esc(e.nome)}</h3><span class="meta">${l.length} · ${money(tot)}</span></div>
+      <div class="crit">${esc(e.criterio)}${e.id === "ganho" || e.id === "perdido" ? " (últimos 60 dias)" : ` · ${e.prob}% de chance`}</div></div>
+      <div class="col-body">${l.map(cardNeg).join("") || `<p class="hint" style="text-align:center;padding:12px 0">Arraste um card para cá</p>`}</div></div>`;
+  }).join("");
+}
+function cardNeg(n){
+  const c = cliente(n.clienteId), s = servico(n.servico), sc = score(n);
+  const dias = diasDesde(n.etapaDesde || n.criadoEm);
+  const stale = ABERTAS.includes(n.etapa) && dias > 7;
+  const wa = c?.whatsapp ? waLink(c.whatsapp) : "";
+  return `<div class="card${stale ? " stale" : sc >= 75 && ABERTAS.includes(n.etapa) ? " hot" : ""}" draggable="true" data-neg="${esc(n.id)}" tabindex="0">
+    <div class="cl">${esc(nomeCli(c))}</div>
+    <div class="ti">${esc(n.titulo || s.nome)}</div>
+    <div class="foot"><span class="chip" style="color:${s.cor}"><span class="dot" style="background:${s.cor}"></span>${esc(s.nome)}</span>${ABERTAS.includes(n.etapa) ? scoreChip(sc) : n.etapa === "perdido" && n.motivoPerda ? `<span class="chip bad">${esc(n.motivoPerda)}</span>` : ""}</div>
+    <div class="foot"><span class="val">${money(valorNeg(n))}${n.cobranca === "mensal" ? "/mês" : ""}</span>
+      <span class="card-actions">${stale ? `<span class="chip warn" title="Dias nesta etapa">${dias}d</span>` : ""}${wa ? `<a class="icon-btn wa" href="${esc(wa)}" target="_blank" rel="noopener" title="Abrir WhatsApp" data-stop>${WA_SVG}</a>` : ""}${c ? `<button class="icon-btn" data-cli="${esc(c.id)}" title="Abrir ficha do cliente" data-stop>☰</button>` : ""}${avatar(n.responsavel)}</span></div>
+  </div>`;
+}
+
+/* ----- Clientes ----- */
+function clientesFiltrados(){
+  const q = $("#c-busca").value.trim().toLowerCase(), st = $("#c-status").value, sv = $("#c-serv").value, fr = $("#c-resp").value;
+  const qd = digitos(q);
+  return [...S.clientes.values()].filter(c => {
+    if (st && c.status !== st) return false;
+    if (!filtraResp(c.responsavel, fr)) return false;
+    if (sv) { const ativos = c.servicosAtivos || []; const temNeg = [...S.negocios.values()].some(n => n.clienteId === c.id && n.servico === sv); if (!ativos.includes(sv) && !temNeg) return false; }
+    if (q) { const hay = [c.nome, c.fantasia, c.contato, c.cidade, c.email].join(" ").toLowerCase(); const hd = digitos(c.documento) + " " + digitos(c.whatsapp); if (!hay.includes(q) && !(qd.length >= 3 && hd.includes(qd))) return false; }
+    return true;
+  }).sort((a,b) => nomeCli(a).localeCompare(nomeCli(b), "pt-BR"));
+}
+function renderClientes(){
+  const all = [...S.clientes.values()];
+  $("#c-resumo").textContent = `${all.filter(c=>c.status==="cliente").length} clientes ativos · ${all.filter(c=>c.status==="lead").length} leads · ${all.filter(c=>c.status==="inativo").length} inativos`;
+  const l = clientesFiltrados();
+  if (!all.length) { $("#c-lista").innerHTML = `<div class="empty"><strong>Nenhum cliente cadastrado</strong><span>Cadastre clientes e leads com CNPJ, regime e WhatsApp para acompanhar tudo em um só lugar.</span><button class="btn primary" data-act="novo-cliente">+ Novo cliente</button></div>`; return; }
+  if (!l.length) { $("#c-lista").innerHTML = `<div class="empty">Nenhum cliente encontrado com esses filtros.</div>`; return; }
+  $("#c-lista").innerHTML = `<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>CNPJ/CPF</th><th>Regime</th><th>Serviços</th><th>Situação</th><th>Mensalidade</th><th>Responsável</th><th></th></tr></thead><tbody>${l.map(c => {
+    const st = c.status === "cliente" ? "ok" : c.status === "lead" ? "acc" : "";
+    const servs = (c.servicosAtivos || []).map(id => `<span class="dot" style="background:${servico(id).cor}" title="${esc(servico(id).nome)}"></span>`).join(" ");
+    const wa = c.whatsapp ? waLink(c.whatsapp) : "";
+    return `<tr data-cli="${esc(c.id)}"><td><b>${esc(nomeCli(c))}</b>${c.fantasia && c.nome ? `<div class="hint">${esc(c.nome)}</div>` : ""}${c.contato ? `<div class="hint">${esc(c.contato)}</div>` : ""}</td>
+      <td class="mono">${esc(fmtDoc(c.documento)) || "—"}</td><td>${esc(c.regime || "—")}</td><td>${servs || "—"}</td>
+      <td><span class="chip ${st}">${esc(STATUS_CLI[c.status] || "—")}</span></td><td class="mono">${c.mensalidade ? money(c.mensalidade) : "—"}</td>
+      <td>${avatar(c.responsavel) || "—"}</td><td>${wa ? `<a class="icon-btn wa" href="${esc(wa)}" target="_blank" rel="noopener" title="WhatsApp" data-stop>${WA_SVG}</a>` : ""}</td></tr>`;
+  }).join("")}</tbody></table></div>`;
+}
+
+/* ----- Tarefas ----- */
+function renderTarefas(){
+  const fr = $("#t-resp").value, f = $("#t-filtro").value, h = hoje();
+  let l = [...S.tarefas.values()].filter(t => filtraResp(t.responsavel, fr));
+  if (f === "abertas") l = l.filter(t => !t.feita);
+  if (f === "hoje") l = l.filter(t => !t.feita && t.vencimento && t.vencimento <= h);
+  if (f === "feitas") l = l.filter(t => t.feita);
+  if (!S.tarefas.size) { $("#t-lista").innerHTML = `<div class="empty"><strong>Nenhuma tarefa</strong><span>Crie tarefas de follow-up, pedidos de documento e retornos. Elas aparecem no Painel no dia certo.</span><button class="btn primary" data-act="nova-tarefa">+ Nova tarefa</button></div>`; return; }
+  if (!l.length) { $("#t-lista").innerHTML = `<div class="empty">Nada por aqui com esse filtro.</div>`; return; }
+  l.sort((a,b) => (a.feita - b.feita) || (a.vencimento || "9999").localeCompare(b.vencimento || "9999"));
+  const grupos = {};
+  l.forEach(t => { let g;
+    if (t.feita) g = "Concluídas"; else if (!t.vencimento) g = "Sem data"; else { const d = diasAte(t.vencimento); g = d < 0 ? "Atrasadas" : d === 0 ? "Hoje" : d <= 7 ? "Próximos 7 dias" : "Depois"; }
+    (grupos[g] = grupos[g] || []).push(t); });
+  const ordem = ["Atrasadas","Hoje","Próximos 7 dias","Depois","Sem data","Concluídas"];
+  $("#t-lista").innerHTML = ordem.filter(g => grupos[g]).map(g => `<div class="group-title">${g} · ${grupos[g].length}</div>` + grupos[g].map(t => {
+    const c = cliente(t.clienteId); const d = diasAte(t.vencimento);
+    return `<div class="task${t.feita ? " done" : ""}"><input type="checkbox" ${t.feita ? "checked" : ""} data-tarefa-ok="${esc(t.id)}" aria-label="Concluir tarefa"><div class="main"><div class="t">${esc(t.titulo)}</div><div class="sub">${t.vencimento ? `<span${!t.feita && d < 0 ? ' style="color:var(--bad);font-weight:600"' : ""}>${fmtData(t.vencimento)}</span>` : ""}${c ? `<button class="linklike" data-cli="${esc(c.id)}"><u>${esc(nomeCli(c))}</u></button>` : ""}${t.responsavel ? `<span>${esc(nomeMembro(t.responsavel))}</span>` : ""}</div></div><button class="btn sm ghost" data-tarefa-ed="${esc(t.id)}">Editar</button></div>`;
+  }).join("")).join("");
+}
+
+/* ----- Vencimentos ----- */
+function liVenc(v, compacto){
+  const c = cliente(v.clienteId), d = diasAte(v.data), st = v.status || "pendente";
+  const chip = st !== "pendente" ? `<span class="chip">${st === "renovado" ? "Renovado" : "Não renovar"}</span>` : d < 0 ? `<span class="chip bad">Vencido há ${-d}d</span>` : d <= 15 ? `<span class="chip bad">${d === 0 ? "Vence hoje" : "em " + d + "d"}</span>` : d <= 30 ? `<span class="chip warn">em ${d}d</span>` : `<span class="chip">em ${d}d</span>`;
+  const modelo = v.tipo === "rntrc" ? "renov_antt" : (v.tipo === "cert_a1" || v.tipo === "cert_a3") ? "renov_cert" : "";
+  return `<div class="li"><button class="linklike main" data-venc="${esc(v.id)}"><div class="t">${esc(nomeCli(c))}</div><div class="sub">${esc(TIPOS_VENC[v.tipo] || "Outro")}${v.descricao ? " · " + esc(v.descricao) : ""} · ${fmtData(v.data)}</div></button>${chip}${!compacto && st === "pendente" && c?.whatsapp ? `<button class="btn sm wa" data-msg-cli="${esc(c.id)}" data-msg-mod="${modelo}" data-msg-venc="${esc(v.id)}">Avisar</button>` : ""}</div>`;
+}
+function renderVenc(){
+  const t = $("#vc-tipo").value, j = $("#vc-janela").value;
+  let l = [...S.vencimentos.values()].filter(v => !t || v.tipo === t);
+  if (j === "resolvidos") l = l.filter(v => (v.status || "pendente") !== "pendente");
+  else { l = l.filter(v => (v.status || "pendente") === "pendente"); if (j !== "todos") l = l.filter(v => diasAte(v.data) !== null && diasAte(v.data) <= Number(j)); }
+  l.sort((a,b) => (a.data||"").localeCompare(b.data||""));
+  if (!S.vencimentos.size) { $("#vc-lista").innerHTML = `<div class="empty"><strong>Nenhum vencimento cadastrado</strong><span>Registre a validade dos certificados digitais e do RNTRC dos seus clientes para renovar antes de vencer. Cada renovação é uma venda garantida.</span><button class="btn primary" data-act="novo-venc">+ Novo vencimento</button></div>`; return; }
+  $("#vc-lista").innerHTML = l.length ? `<div class="panel"><div class="list">${l.map(v => liVenc(v, false)).join("")}</div></div>` : `<div class="empty">Nenhum vencimento nesse período.</div>`;
+}
+
+/* ----- WhatsApp ----- */
+function modelos(){ return MODELOS_PADRAO.map(m => ({...m, texto: (S.modelos && typeof S.modelos[m.id] === "string") ? S.modelos[m.id] : m.texto})); }
+let msgCtx = {vencId:null};
+function preencherMsg(){
+  const cId = $("#m-cli").value, mId = $("#m-mod").value, c = cliente(cId), m = modelos().find(x => x.id === mId);
+  if (!m) return;
+  const negs = [...S.negocios.values()].filter(n => n.clienteId === cId).sort((a,b) => (b.atualizadoEm||0)-(a.atualizadoEm||0));
+  const neg = negs.find(n => ABERTAS.includes(n.etapa)) || negs[0];
+  const venc = msgCtx.vencId ? S.vencimentos.get(msgCtx.vencId) : [...S.vencimentos.values()].filter(v => v.clienteId === cId && (v.status||"pendente") === "pendente").sort((a,b)=>(a.data||"").localeCompare(b.data||""))[0];
+  const resp = nomeMembro(neg?.responsavel || c?.responsavel) || nomeMembro(S.equipe[0]?.id) || "nossa equipe";
+  const valor = neg ? brl2.format(valorNeg(neg)) : (c?.mensalidade ? brl2.format(c.mensalidade) : "{valor}");
+  const txt = m.texto
+    .replaceAll("{contato}", (c?.contato || nomeCli(c) || "").split(" ")[0] || "tudo bem")
+    .replaceAll("{empresa}", c ? nomeCli(c) : "sua empresa")
+    .replaceAll("{servico}", neg ? servico(neg.servico).nome.toLowerCase() : "nossos serviços")
+    .replaceAll("{vencimento}", venc ? fmtData(venc.data) : "{vencimento}")
+    .replaceAll("{valor}", valor)
+    .replaceAll("{responsavel}", resp);
+  $("#m-texto").value = txt;
+  atualizarLinkMsg();
+}
+function atualizarLinkMsg(){
+  const c = cliente($("#m-cli").value), a = $("#m-abrir");
+  const link = c?.whatsapp ? waLink(c.whatsapp, $("#m-texto").value) : "";
+  if (link) { a.href = link; a.removeAttribute("aria-disabled"); a.style.opacity = ""; $("#m-info").textContent = `Vai abrir a conversa com ${fmtTel(c.whatsapp)}. Depois de enviar, clique em "Registrar no histórico".`; }
+  else { a.href = "#"; a.setAttribute("aria-disabled","true"); a.style.opacity = ".5"; $("#m-info").textContent = c ? "Este cliente não tem WhatsApp cadastrado. Edite a ficha para incluir o número." : "Escolha um cliente com WhatsApp cadastrado."; }
+}
+function renderWhats(){
+  const sel = $("#m-cli");
+  if (document.activeElement !== sel) {
+    const v = sel.value;
+    const cs = [...S.clientes.values()].sort((a,b) => nomeCli(a).localeCompare(nomeCli(b), "pt-BR"));
+    sel.innerHTML = `<option value="">Escolha o cliente</option>` + cs.map(c => `<option value="${esc(c.id)}">${esc(nomeCli(c))}${c.whatsapp ? "" : " (sem WhatsApp)"}</option>`).join("");
+    sel.value = [...sel.options].some(o => o.value === v) ? v : "";
+  }
+  const sm = $("#m-mod");
+  if (!sm.options.length) { sm.innerHTML = modelos().map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join(""); }
+  if (!$("#m-texto").value) preencherMsg(); else atualizarLinkMsg();
+  const ed = $("#m-modelos");
+  if (!ed.contains(document.activeElement)) {
+    ed.innerHTML = modelos().map(m => `<div class="tpl"><div class="tpl-head"><b>${esc(m.nome)}</b><span class="toolbar"><button class="btn sm ghost" data-tpl-reset="${m.id}">Restaurar padrão</button><button class="btn sm" data-tpl-save="${m.id}">Salvar</button></span></div><textarea id="tpl-${m.id}" rows="4" aria-label="Texto do modelo ${esc(m.nome)}">${esc(m.texto)}</textarea></div>`).join("");
+  }
+}
+
+/* ----- Guia ----- */
+function renderGuia(){
+  if ($("#g-etapas").children.length) return;
+  $("#g-etapas").innerHTML = ETAPAS.map((e,i) => `<div class="stage"><span class="n">ETAPA ${i+1} · ${e.prob}%</span><h3>${esc(e.nome)}</h3><p class="muted" style="margin:0">${esc(e.criterio)}</p></div>`).join("");
+}
+
+/* ----- Equipe ----- */
+function renderEquipe(){
+  $("#e-lista").innerHTML = S.equipe.length ? S.equipe.map(m => `<div class="li">${avatar(m.id)}<div class="main"><div class="t">${esc(m.nome)}</div><div class="sub">${m.email ? esc(m.email) : "sem e-mail de login"}${usuario && m.email && m.email === (usuario.email || "").toLowerCase() ? " · você" : ""}</div></div><button class="btn sm danger" data-membro-del="${esc(m.id)}">Remover</button></div>`).join("") : `<p class="muted">Ninguém cadastrado ainda. Adicione as 3 pessoas que vão usar o CRM.</p>`;
+}
+
+/* ========== Formulários (genérico) ========== */
+let formCtx = null;
+function campoHTML(f, v){
+  const id = "fld-" + f.k, val = v ?? f.def ?? "";
+  const cls = "f" + (f.span ? " span2" : "");
+  const attrs = `id="${id}" name="${f.k}"${f.req ? " required" : ""}${f.ph ? ` placeholder="${esc(f.ph)}"` : ""}`;
+  let input;
+  if (f.type === "sec") return `<div class="form-sec" data-wrap="${f.k}">${esc(f.label)}</div>`;
+  if (f.type === "select") {
+    const ops = (typeof f.options === "function" ? f.options() : f.options);
+    input = `<select ${attrs}>${ops.map(o => `<option value="${esc(o[0])}"${String(o[0]) === String(val) ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select>`;
+  } else if (f.type === "textarea") input = `<textarea ${attrs} rows="3">${esc(val)}</textarea>`;
+  else if (f.type === "checks") {
+    const arr = Array.isArray(val) ? val : Object.keys(val || {}).filter(k => val[k]);
+    input = `<div class="checks" id="${id}">${f.options.map(o => `<label><input type="checkbox" name="${f.k}" value="${esc(o[0])}"${arr.includes(o[0]) ? " checked" : ""}>${esc(o[1])}</label>`).join("")}</div>`;
+  } else input = `<input type="${f.type || "text"}" ${attrs} value="${esc(val)}"${f.type === "number" ? ' step="0.01" min="0"' : ""}>`;
+  return `<label class="${cls}" data-wrap="${f.k}">${esc(f.label)}${input}</label>`;
+}
+function lerForm(form, campos){
+  const o = {};
+  campos.forEach(f => {
+    if (f.type === "sec") return;
+    if (f.type === "checks") o[f.k] = [...form.querySelectorAll(`input[name="${f.k}"]:checked`)].map(i => i.value);
+    else { const el = form.querySelector(`[name="${f.k}"]`); if (!el) return; o[f.k] = f.type === "number" ? (el.value === "" ? null : Number(el.value)) : el.value.trim(); }
+  });
+  return o;
+}
+function aplicarVisibilidade(form, campos){
+  const vals = lerForm(form, campos);
+  campos.forEach(f => { if (!f.show) return; const w = form.querySelector(`[data-wrap="${f.k}"]`); if (w) w.hidden = !f.show(vals); });
+}
+function abrirForm({titulo, campos, valores, onSalvar, onExcluir, extraFoot, onChange}){
+  const form = $("#dlg-form");
+  formCtx = {campos, onSalvar, onExcluir, onChange};
+  form.innerHTML = `<div class="dlg-head"><h2>${esc(titulo)}</h2><button type="button" class="btn ghost sm" data-fechar aria-label="Fechar">✕</button></div>
+    <div class="dlg-body"><div class="form-grid">${campos.map(f => campoHTML(f, valores ? valores[f.k] : undefined)).join("")}</div></div>
+    <div class="dlg-foot">${onExcluir ? `<button type="button" class="btn danger" id="dlg-excluir">Excluir</button>` : ""}${extraFoot || ""}<div class="r"><button type="button" class="btn" data-fechar>Cancelar</button><button type="submit" class="btn primary" value="ok">Salvar</button></div></div>`;
+  aplicarVisibilidade(form, campos);
+  $("#dlg").showModal();
+  const first = form.querySelector("input:not([type=checkbox]),select,textarea"); if (first) first.focus();
+}
+$("#dlg-form").addEventListener("input", e => { if (!formCtx) return; aplicarVisibilidade($("#dlg-form"), formCtx.campos); if (formCtx.onChange) formCtx.onChange(e.target, $("#dlg-form")); });
+$("#dlg-form").addEventListener("change", e => { if (!formCtx) return; aplicarVisibilidade($("#dlg-form"), formCtx.campos); if (formCtx.onChange && e.target.tagName === "SELECT") formCtx.onChange(e.target, $("#dlg-form")); });
+$("#dlg-form").addEventListener("submit", async e => {
+  e.preventDefault(); if (!formCtx) return;
+  const form = $("#dlg-form");
+  if (!form.reportValidity()) return;
+  const btn = form.querySelector("button[type=submit]"); btn.disabled = true; btn.textContent = "Salvando…";
+  const ok = await formCtx.onSalvar(lerForm(form, formCtx.campos));
+  btn.disabled = false; btn.textContent = "Salvar";
+  if (ok !== false) { $("#dlg").close(); formCtx = null; }
+});
+$("#dlg-form").addEventListener("click", async e => {
+  if (e.target.closest("[data-fechar]")) { $("#dlg").close(); formCtx = null; return; }
+  const ex = e.target.closest("#dlg-excluir");
+  if (ex && formCtx?.onExcluir) {
+    if (!ex.classList.contains("armed")) { ex.classList.add("armed"); ex.textContent = "Clique de novo para excluir"; setTimeout(() => { ex.classList.remove("armed"); ex.textContent = "Excluir"; }, 4000); return; }
+    const ok = await formCtx.onExcluir(); if (ok !== false) { $("#dlg").close(); formCtx = null; }
+  }
+});
+
+const optsResp = () => [["", "Sem responsável"], ...S.equipe.map(m => [m.id, m.nome])];
+const optsCli = (comNovo) => [...(comNovo ? [["__novo","+ Cadastrar novo cliente"]] : [["","Nenhum"]]), ...[...S.clientes.values()].sort((a,b) => nomeCli(a).localeCompare(nomeCli(b),"pt-BR")).map(c => [c.id, nomeCli(c)])];
+
+/* ----- Cliente ----- */
+function formCliente(id){
+  const c = id ? cliente(id) : null;
+  const campos = [
+    {k:"tipo", label:"Tipo", type:"select", options:[["PJ","Pessoa jurídica"],["PF","Pessoa física"]], def:"PJ"},
+    {k:"status", label:"Situação", type:"select", options:Object.entries(STATUS_CLI), def:"lead"},
+    {k:"nome", label:"Razão social ou nome completo", req:true, span:true},
+    {k:"fantasia", label:"Nome fantasia", show:v => v.tipo !== "PF"},
+    {k:"documento", label:"CNPJ / CPF", ph:"00.000.000/0000-00"},
+    {k:"regime", label:"Regime tributário", type:"select", options:REGIMES.map(r => [r,r]), def:"Não informado"},
+    {k:"segmento", label:"Segmento", type:"select", options:SEGMENTOS.map(r => [r,r]), def:"Serviços"},
+    {k:"sec1", label:"Contato", type:"sec"},
+    {k:"contato", label:"Nome do contato", ph:"Quem fala com a gente"},
+    {k:"whatsapp", label:"WhatsApp", type:"tel", ph:"(11) 98888-7777"},
+    {k:"email", label:"E-mail", type:"email"},
+    {k:"cidade", label:"Cidade"},
+    {k:"uf", label:"UF", ph:"SP"},
+    {k:"origem", label:"Como chegou", type:"select", options:ORIGENS.map(r => [r,r]), def:"Indicação"},
+    {k:"sec2", label:"Atendimento", type:"sec"},
+    {k:"responsavel", label:"Responsável", type:"select", options:optsResp},
+    {k:"mensalidade", label:"Mensalidade de contabilidade (R$)", type:"number"},
+    {k:"servicosAtivos", label:"Serviços contratados", type:"checks", options:SERVICOS.map(s => [s.id, s.nome]), span:true},
+    {k:"obs", label:"Observações", type:"textarea", span:true},
+  ];
+  abrirForm({titulo: c ? "Editar cliente" : "Novo cliente", campos, valores: c,
+    onSalvar: async v => {
+      const nid = id || uid();
+      v.documento = fmtDoc(v.documento); v.uf = (v.uf || "").toUpperCase().slice(0,2);
+      if (!id && !v.responsavel) v.responsavel = meuId();
+      const data = Object.assign({}, c || {criadoEm: Date.now()}, v, {atualizadoEm: Date.now()});
+      const ok = await salvar("clientes", nid, data);
+      if (ok) { toast(id ? "Cliente atualizado" : "Cliente cadastrado"); if (!id) abrirDetalhe(nid); }
+      return ok;
+    },
+    onExcluir: id ? async () => {
+      const ok = await apagar("clientes", id);
+      if (ok) { if (detalheId === id) $("#det").close(); toast("Cliente excluído. Negócios e histórico dele continuam salvos."); }
+      return ok;
+    } : null,
+  });
+}
+
+/* ----- Negócio ----- */
+function formNegocio(id, preset){
+  const n = id ? S.negocios.get(id) : null;
+  const val = n ? Object.assign({}, n, {bant: Object.keys(n.bant || {}).filter(k => n.bant[k])}) : Object.assign({etapa:"novo", servico:"contabil", cobranca:"mensal", previsao: addDias(hoje(), 30), responsavel: meuId()}, preset || {});
+  if (!n && !val.clienteId) val.clienteId = S.clientes.size ? "" : "__novo";
+  const campos = [
+    {k:"clienteId", label:"Cliente", type:"select", options:() => [["","Escolha o cliente"], ...optsCli(true)], req:true, span:true},
+    {k:"novoNome", label:"Nome do novo cliente", show:v => v.clienteId === "__novo", ph:"Razão social ou nome"},
+    {k:"novoWhats", label:"WhatsApp do novo cliente", type:"tel", show:v => v.clienteId === "__novo", ph:"(11) 98888-7777"},
+    {k:"servico", label:"Serviço", type:"select", options:SERVICOS.map(s => [s.id, s.nome])},
+    {k:"etapa", label:"Etapa", type:"select", options:ETAPAS.map(e => [e.id, e.nome])},
+    {k:"titulo", label:"Descrição curta", ph:"Ex.: Troca de contador, 3 sócios", span:true},
+    {k:"sec1", label:"Valores", type:"sec"},
+    {k:"cobranca", label:"Forma de cobrança", type:"select", options:Object.entries(COBRANCA)},
+    {k:"valor", label:"Valor (R$)", type:"number", show:v => v.cobranca !== "exito"},
+    {k:"creditoEstimado", label:"Crédito estimado a recuperar (R$)", type:"number", show:v => v.cobranca === "exito"},
+    {k:"percentualExito", label:"Honorário de êxito (%)", type:"number", show:v => v.cobranca === "exito", def:20},
+    {k:"passivoValor", label:"Valor total do passivo (R$)", type:"number", show:v => v.servico === "passivo"},
+    {k:"orgao", label:"Órgão credor", type:"select", options:ORGAOS.map(o => [o,o]), show:v => v.servico === "passivo"},
+    {k:"sec2", label:"Qualificação", type:"sec"},
+    {k:"responsavel", label:"Responsável", type:"select", options:optsResp},
+    {k:"previsao", label:"Previsão de fechamento", type:"date"},
+    {k:"origem", label:"Origem", type:"select", options:ORIGENS.map(o => [o,o]), def:"Indicação"},
+    {k:"motivoPerda", label:"Motivo da perda", type:"select", options:[["","Escolha"], ...MOTIVOS.map(m => [m,m])], show:v => v.etapa === "perdido"},
+    {k:"bant", label:"Critérios confirmados (25 pontos cada)", type:"checks", options:[["b","Tem orçamento"],["a","Fala com quem decide"],["n","Necessidade clara"],["t","Quer resolver em 30 dias"]], span:true},
+    {k:"obs", label:"Observações", type:"textarea", span:true},
+  ];
+  abrirForm({titulo: n ? "Editar negócio" : "Novo negócio", campos, valores: val,
+    onChange: (el, form) => {
+      if (el.name === "servico") { const cb = form.querySelector("[name=cobranca]"); cb.value = servico(el.value).cobranca; aplicarVisibilidade(form, campos); }
+    },
+    extraFoot: n && cliente(n.clienteId) ? `<button type="button" class="btn" data-cli="${esc(n.clienteId)}" data-fechar>Ficha do cliente</button><button type="button" class="btn" data-entrada="${esc(n.id)}">${n.comOportunidadeId ? "Abrir na Entrada de clientes" : "Enviar para Entrada de clientes"}</button>` : "",
+    onSalvar: async v => {
+      if (v.etapa === "perdido" && !v.motivoPerda) { toast("Escolha o motivo da perda antes de salvar."); return false; }
+      let clienteId = v.clienteId;
+      if (clienteId === "__novo") {
+        if (!v.novoNome) { toast("Informe o nome do novo cliente."); return false; }
+        clienteId = uid();
+        const okC = await salvar("clientes", clienteId, {tipo:"PJ", status:"lead", nome:v.novoNome, whatsapp:v.novoWhats || "", origem:v.origem, responsavel:v.responsavel, servicosAtivos:[], criadoEm:Date.now(), atualizadoEm:Date.now()});
+        if (!okC) return false;
+      }
+      const bant = {b:v.bant.includes("b"), a:v.bant.includes("a"), n:v.bant.includes("n"), t:v.bant.includes("t")};
+      delete v.novoNome; delete v.novoWhats;
+      const nid = id || uid();
+      const antes = n?.etapa;
+      const data = Object.assign({}, n || {criadoEm: Date.now(), etapaDesde: Date.now()}, v, {clienteId, bant, atualizadoEm: Date.now()});
+      if (antes !== data.etapa) { data.etapaDesde = Date.now(); if (data.etapa === "ganho" || data.etapa === "perdido") data.fechadoEm = Date.now(); }
+      const ok = await salvar("negocios", nid, data);
+      if (!ok) return false;
+      if (!n) await registrarAtividade(clienteId, "nota", `Negócio criado: ${servico(data.servico).nome}${data.titulo ? " — " + data.titulo : ""}`, {negocioId: nid});
+      else if (antes !== data.etapa) await aoMudarEtapa(nid, data, antes);
+      toast(n ? "Negócio atualizado" : "Negócio criado");
+      return true;
+    },
+    onExcluir: n ? async () => { const ok = await apagar("negocios", id); if (ok) toast("Negócio excluído"); return ok; } : null,
+  });
+}
+async function aoMudarEtapa(nid, n, antes){
+  await registrarAtividade(n.clienteId, "nota", `Etapa: ${etapa(antes).nome} → ${etapa(n.etapa).nome}${n.etapa === "perdido" && n.motivoPerda ? " (motivo: " + n.motivoPerda + ")" : ""}`, {negocioId: nid});
+  if (n.etapa === "proposta") {
+    for (const d of [2,5,9]) await salvar("tarefas", uid(), {titulo:`Follow-up D+${d} da proposta: ${nomeCli(cliente(n.clienteId))}`, clienteId:n.clienteId, negocioId:nid, responsavel:n.responsavel || "", vencimento:addDias(hoje(), d), feita:false, criadoEm:Date.now()});
+    toast("Criados 3 follow-ups da proposta (D+2, D+5, D+9)");
+  }
+  if (n.etapa === "ganho") {
+    const c = cliente(n.clienteId);
+    if (c) {
+      const servs = new Set(c.servicosAtivos || []); servs.add(n.servico);
+      const upd = Object.assign({}, c, {status:"cliente", servicosAtivos:[...servs], atualizadoEm:Date.now()});
+      if (n.servico === "contabil" && n.cobranca === "mensal" && valorNeg(n)) upd.mensalidade = valorNeg(n);
+      await salvar("clientes", c.id, upd);
+    }
+    if (n.servico === "certificado") await salvar("vencimentos", uid(), {clienteId:n.clienteId, tipo:"cert_a1", descricao:"Emitido no fechamento — confira a validade", data:addMeses(hoje(), 12), status:"pendente", criadoEm:Date.now()});
+    if (n.servico === "antt") await salvar("tarefas", uid(), {titulo:`Cadastrar a validade do RNTRC de ${nomeCli(c)} em Vencimentos`, clienteId:n.clienteId, responsavel:n.responsavel || "", vencimento:addDias(hoje(), 3), feita:false, criadoEm:Date.now()});
+    await salvar("tarefas", uid(), {titulo:`Enviar boas-vindas para ${nomeCli(c)}`, clienteId:n.clienteId, responsavel:n.responsavel || "", vencimento:hoje(), feita:false, criadoEm:Date.now()});
+    toast("Negócio fechado! Cliente marcado como ativo.");
+  }
+}
+async function moverNegocio(id, novaEtapa){
+  const n = S.negocios.get(id); if (!n || n.etapa === novaEtapa) return;
+  if (novaEtapa === "perdido") { formNegocio(id); setTimeout(() => { const s = $("#fld-etapa"); if (s) { s.value = "perdido"; aplicarVisibilidade($("#dlg-form"), formCtx.campos); $("#fld-motivoPerda")?.focus(); } }, 0); return; }
+  const antes = n.etapa;
+  const data = Object.assign({}, n, {etapa:novaEtapa, etapaDesde:Date.now(), atualizadoEm:Date.now()});
+  if (novaEtapa === "ganho") data.fechadoEm = Date.now();
+  if (await salvar("negocios", id, data)) await aoMudarEtapa(id, data, antes);
+}
+
+/* ----- Tarefa ----- */
+function formTarefa(id, preset){
+  const t = id ? S.tarefas.get(id) : null;
+  const campos = [
+    {k:"titulo", label:"O que fazer", req:true, span:true, ph:"Ex.: Ligar para confirmar envio dos extratos"},
+    {k:"clienteId", label:"Cliente", type:"select", options:() => optsCli(false)},
+    {k:"vencimento", label:"Data", type:"date", def:hoje()},
+    {k:"responsavel", label:"Responsável", type:"select", options:optsResp, def: meuId()},
+  ];
+  abrirForm({titulo: t ? "Editar tarefa" : "Nova tarefa", campos, valores: t || preset,
+    onSalvar: async v => { const ok = await salvar("tarefas", id || uid(), Object.assign({}, t || {feita:false, criadoEm:Date.now()}, v)); if (ok) toast(t ? "Tarefa atualizada" : "Tarefa criada"); return ok; },
+    onExcluir: t ? async () => apagar("tarefas", id) : null,
+  });
+}
+async function concluirTarefa(id, feita){
+  const t = S.tarefas.get(id); if (!t) return;
+  const ok = await salvar("tarefas", id, Object.assign({}, t, {feita, feitaEm: feita ? Date.now() : null}));
+  if (ok && feita) { toast("Tarefa concluída"); if (t.clienteId) await registrarAtividade(t.clienteId, "nota", "Tarefa concluída: " + t.titulo); }
+}
+
+/* ----- Vencimento ----- */
+function formVenc(id, preset){
+  const v0 = id ? S.vencimentos.get(id) : null;
+  const campos = [
+    {k:"clienteId", label:"Cliente", type:"select", options:() => [["","Escolha o cliente"], ...optsCli(false).slice(1)], req:true, span:true},
+    {k:"tipo", label:"Tipo", type:"select", options:Object.entries(TIPOS_VENC), def:"cert_a1"},
+    {k:"data", label:"Data de vencimento", type:"date", req:true},
+    {k:"descricao", label:"Detalhe", ph:"Ex.: e-CNPJ A1, placa ABC1D23", span:true},
+    {k:"status", label:"Situação", type:"select", options:[["pendente","Pendente"],["renovado","Renovado"],["nao_renovar","Não vai renovar"]], def:"pendente"},
+  ];
+  abrirForm({titulo: v0 ? "Editar vencimento" : "Novo vencimento", campos, valores: v0 || preset,
+    extraFoot: v0 && (v0.status||"pendente") === "pendente" ? `<button type="button" class="btn" id="venc-renovar">Renovado (+12 meses)</button>` : "",
+    onSalvar: async v => { const ok = await salvar("vencimentos", id || uid(), Object.assign({}, v0 || {criadoEm:Date.now()}, v)); if (ok) toast("Vencimento salvo"); return ok; },
+    onExcluir: v0 ? async () => apagar("vencimentos", id) : null,
+  });
+  const r = $("#venc-renovar");
+  if (r) r.addEventListener("click", async () => {
+    const ok1 = await salvar("vencimentos", id, Object.assign({}, v0, {status:"renovado", renovadoEm:Date.now()}));
+    if (!ok1) return;
+    await salvar("vencimentos", uid(), Object.assign({}, v0, {status:"pendente", data:addMeses(v0.data || hoje(), 12), criadoEm:Date.now(), renovadoEm:null}));
+    await registrarAtividade(v0.clienteId, "nota", `Renovado: ${TIPOS_VENC[v0.tipo]}. Próximo vencimento em ${fmtData(addMeses(v0.data || hoje(), 12))}.`);
+    $("#dlg").close(); toast("Renovação registrada e próximo vencimento criado");
+  });
+}
+
+/* ========== Ficha do cliente ========== */
+function abrirDetalhe(id){
+  detalheId = id;
+  const c = cliente(id); if (!c) return;
+  $("#det-in").innerHTML = `<div class="dlg-head"><div id="det-cab" style="min-width:0"></div><button type="button" class="btn ghost sm" id="det-fechar" aria-label="Fechar">✕</button></div>
+    <div class="dlg-body">
+      <div class="toolbar" id="det-acoes"></div>
+      <div class="facts" id="det-fatos"></div>
+      <div class="panel"><div class="panel-head"><h3>Negócios</h3><button class="btn sm" data-act="det-neg">+ Negócio</button></div><div class="list" id="det-negs"></div></div>
+      <div class="panel"><div class="panel-head"><h3>Histórico de contatos</h3></div>
+        <form class="add-row" id="det-atv-form"><select id="det-atv-tipo" aria-label="Tipo de contato">${Object.entries(TIPOS_ATV).map(([k,v]) => `<option value="${k}">${v}</option>`).join("")}</select><textarea id="det-atv-txt" placeholder="O que foi conversado? Próximo passo?" aria-label="Anotação" required></textarea><button class="btn primary" type="submit">Registrar</button></form>
+        <div class="timeline" id="det-tl"></div></div>
+      <div class="grid2">
+        <div class="panel"><div class="panel-head"><h3>Tarefas</h3><button class="btn sm" data-act="det-tar">+ Tarefa</button></div><div class="list" id="det-tars"></div></div>
+        <div class="panel"><div class="panel-head"><h3>Vencimentos</h3><button class="btn sm" data-act="det-venc">+ Vencimento</button></div><div class="list" id="det-vencs"></div></div>
+      </div>
+    </div>`;
+  renderDetalhe();
+  if (!$("#det").open) $("#det").showModal();
+}
+function renderDetalhe(){
+  const c = cliente(detalheId);
+  if (!c) { $("#det-cab").innerHTML = `<h2>Cliente removido</h2>`; return; }
+  const st = c.status === "cliente" ? "ok" : c.status === "lead" ? "acc" : "";
+  $("#det-cab").innerHTML = `<h2 style="overflow-wrap:anywhere">${esc(nomeCli(c))}</h2><div class="toolbar" style="margin-top:4px"><span class="chip ${st}">${esc(STATUS_CLI[c.status] || "")}</span>${c.regime ? `<span class="chip">${esc(c.regime)}</span>` : ""}${c.documento ? `<span class="chip mono">${esc(fmtDoc(c.documento))}</span>` : ""}${(c.servicosAtivos||[]).map(s => `<span class="chip" style="color:${servico(s).cor}">${esc(servico(s).nome)}</span>`).join("")}</div>`;
+  const wa = c.whatsapp ? waLink(c.whatsapp) : "";
+  $("#det-acoes").innerHTML = `${wa ? `<a class="btn wa" href="${esc(wa)}" target="_blank" rel="noopener">${WA_SVG.replace('aria-hidden','width="16" height="16" aria-hidden')} Conversar</a><button class="btn" data-msg-cli="${esc(c.id)}">Usar modelo de mensagem</button>` : `<span class="hint">Sem WhatsApp cadastrado.</span>`}<button class="btn" data-cli-ed="${esc(c.id)}">Editar ficha</button>`;
+  const fatos = [
+    ["Razão social", c.nome], ["Contato", c.contato], ["WhatsApp", fmtTel(c.whatsapp)], ["E-mail", c.email],
+    ["Cidade", [c.cidade, c.uf].filter(Boolean).join(" / ")], ["Segmento", c.segmento], ["Origem", c.origem],
+    ["Responsável", nomeMembro(c.responsavel)], ["Mensalidade", c.mensalidade ? brl2.format(c.mensalidade) : ""], ["Cliente desde", c.criadoEm ? new Date(c.criadoEm).toLocaleDateString("pt-BR") : ""],
+  ].filter(x => x[1]);
+  $("#det-fatos").innerHTML = fatos.map(([k,v]) => `<div><span class="k">${k}</span><span class="v">${esc(v)}</span></div>`).join("") + (c.obs ? `<div style="grid-column:1/-1"><span class="k">Observações</span><span class="v" style="white-space:pre-wrap">${esc(c.obs)}</span></div>` : "");
+  const negs = [...S.negocios.values()].filter(n => n.clienteId === c.id).sort((a,b) => (b.atualizadoEm||0)-(a.atualizadoEm||0));
+  $("#det-negs").innerHTML = negs.length ? negs.map(n => `<div class="li"><button class="linklike main" data-neg="${esc(n.id)}"><div class="t">${esc(servico(n.servico).nome)}${n.titulo ? " · " + esc(n.titulo) : ""}</div><div class="sub">${esc(etapa(n.etapa).nome)} · ${money(valorNeg(n))}${n.cobranca === "mensal" ? "/mês" : ""}</div></button>${ABERTAS.includes(n.etapa) ? scoreChip(score(n)) : n.etapa === "ganho" ? '<span class="chip ok">Fechado</span>' : '<span class="chip bad">Perdido</span>'}</div>`).join("") : `<p class="muted">Nenhum negócio ainda.</p>`;
+  const atvs = [...S.atividades.values()].filter(a => a.clienteId === c.id).sort((a,b) => (b.data||0)-(a.data||0)).slice(0,50);
+  $("#det-tl").innerHTML = atvs.length ? atvs.map(a => `<div class="tl"><span class="ic">${ATV_IC[a.tipo] || "NT"}</span><div><div class="when">${esc(TIPOS_ATV[a.tipo] || "Anotação")} · ${fmtDataHora(a.data)}${a.responsavel ? " · " + esc(nomeMembro(a.responsavel)) : ""}</div><div class="tx">${esc(a.texto)}</div></div></div>`).join("") : `<p class="muted">Nenhum contato registrado.</p>`;
+  const tars = [...S.tarefas.values()].filter(t => t.clienteId === c.id && !t.feita).sort((a,b) => (a.vencimento||"9").localeCompare(b.vencimento||"9"));
+  $("#det-tars").innerHTML = tars.length ? tars.map(t => `<div class="li"><input type="checkbox" data-tarefa-ok="${esc(t.id)}" aria-label="Concluir"><div class="main"><div class="t">${esc(t.titulo)}</div><div class="sub">${fmtData(t.vencimento)}${t.responsavel ? " · " + esc(nomeMembro(t.responsavel)) : ""}</div></div></div>`).join("") : `<p class="muted">Nenhuma tarefa aberta.</p>`;
+  const vencs = [...S.vencimentos.values()].filter(v => v.clienteId === c.id).sort((a,b) => (a.data||"").localeCompare(b.data||""));
+  $("#det-vencs").innerHTML = vencs.length ? vencs.map(v => liVenc(v, true)).join("") : `<p class="muted">Nenhum vencimento.</p>`;
+}
+$("#det").addEventListener("close", () => { detalheId = null; });
+$("#det").addEventListener("submit", async e => {
+  if (e.target.id !== "det-atv-form") return;
+  e.preventDefault();
+  const txt = $("#det-atv-txt").value.trim(); if (!txt) return;
+  const ok = await registrarAtividade(detalheId, $("#det-atv-tipo").value, txt);
+  if (ok) { $("#det-atv-txt").value = ""; toast("Contato registrado"); }
+});
+
+/* ========== Eventos globais ========== */
+document.addEventListener("click", async e => {
+  const t = e.target;
+  if (t.closest("#det-fechar")) { $("#det").close(); return; }
+  if (t.closest("a[data-stop]")) return; // link do WhatsApp segue normal
+  const act = t.closest("[data-act]")?.dataset.act;
+  if (act === "novo-negocio") return formNegocio(null);
+  if (act === "novo-cliente") return formCliente(null);
+  if (act === "nova-tarefa") return formTarefa(null);
+  if (act === "novo-venc") return formVenc(null);
+  if (act === "det-neg") return formNegocio(null, {clienteId: detalheId});
+  if (act === "det-tar") return formTarefa(null, {clienteId: detalheId, vencimento: hoje(), responsavel: cliente(detalheId)?.responsavel || ""});
+  if (act === "det-venc") return formVenc(null, {clienteId: detalheId});
+  const ok = t.closest("[data-tarefa-ok]"); if (ok) { concluirTarefa(ok.dataset.tarefaOk, ok.checked); return; }
+  const ted = t.closest("[data-tarefa-ed]"); if (ted) return formTarefa(ted.dataset.tarefaEd);
+  const ced = t.closest("[data-cli-ed]"); if (ced) return formCliente(ced.dataset.cliEd);
+  const msg = t.closest("[data-msg-cli]");
+  if (msg) { $("#det").open && $("#det").close(); $("#dlg").open && $("#dlg").close();
+    location.hash = "whatsapp"; mudarView("whatsapp");
+    $("#m-cli").value = msg.dataset.msgCli; if (msg.dataset.msgMod) $("#m-mod").value = msg.dataset.msgMod;
+    msgCtx.vencId = msg.dataset.msgVenc || null; preencherMsg(); return; }
+  const ent = t.closest("[data-entrada]"); if (ent) return enviarEntrada(ent.dataset.entrada);
+  const cli = t.closest("[data-cli]"); if (cli) { if ($("#dlg").open) $("#dlg").close(); return abrirDetalhe(cli.dataset.cli); }
+  const neg = t.closest("[data-neg]"); if (neg) return formNegocio(neg.dataset.neg);
+  const vc = t.closest("[data-venc]"); if (vc) return formVenc(vc.dataset.venc);
+  const md = t.closest("[data-membro-del]");
+  if (md) { if (!md.classList.contains("armed")) { md.classList.add("armed"); md.textContent = "Confirmar"; setTimeout(() => { md.classList.remove("armed"); md.textContent = "Remover"; }, 4000); return; }
+    await salvarConfig("equipe", {membros: S.equipe.filter(m => m.id !== md.dataset.membroDel)}); toast("Pessoa removida"); return; }
+  const ts = t.closest("[data-tpl-save]");
+  if (ts) { const itens = Object.assign({}, S.modelos); itens[ts.dataset.tplSave] = $("#tpl-" + ts.dataset.tplSave).value; if (await salvarConfig("modelos", {itens})) { toast("Modelo salvo"); ts.blur(); $("#m-mod").innerHTML = ""; renderWhats(); } return; }
+  const tr = t.closest("[data-tpl-reset]");
+  if (tr) { const itens = Object.assign({}, S.modelos); delete itens[tr.dataset.tplReset]; if (await salvarConfig("modelos", {itens})) { toast("Modelo restaurado"); tr.blur(); $("#m-mod").innerHTML = ""; renderWhats(); } return; }
+});
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.classList?.contains("card")) formNegocio(e.target.dataset.neg); });
+
+// Drag and drop no kanban
+let dragId = null;
+$("#kanban").addEventListener("dragstart", e => { const c = e.target.closest(".card"); if (!c) return; dragId = c.dataset.neg; e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", dragId); } catch(_){} });
+$("#kanban").addEventListener("dragover", e => { const col = e.target.closest(".col"); if (!col || !dragId) return; e.preventDefault(); document.querySelectorAll(".col.drop").forEach(x => x !== col && x.classList.remove("drop")); col.classList.add("drop"); });
+$("#kanban").addEventListener("dragleave", e => { const col = e.target.closest(".col"); if (col && !col.contains(e.relatedTarget)) col.classList.remove("drop"); });
+$("#kanban").addEventListener("drop", e => { const col = e.target.closest(".col"); document.querySelectorAll(".col.drop").forEach(x => x.classList.remove("drop")); if (!col || !dragId) return; e.preventDefault(); const id = dragId; dragId = null; moverNegocio(id, col.dataset.etapa); });
+$("#kanban").addEventListener("dragend", () => { dragId = null; document.querySelectorAll(".col.drop").forEach(x => x.classList.remove("drop")); });
+
+// Filtros
+["#f-busca","#f-resp","#f-serv"].forEach(s => $(s).addEventListener("input", renderFunil));
+["#c-busca","#c-status","#c-serv","#c-resp"].forEach(s => $(s).addEventListener("input", renderClientes));
+["#t-resp","#t-filtro"].forEach(s => $(s).addEventListener("input", renderTarefas));
+["#vc-tipo","#vc-janela"].forEach(s => $(s).addEventListener("input", renderVenc));
+$("#p-resp").addEventListener("input", renderPainel);
+
+// WhatsApp
+$("#m-cli").addEventListener("change", () => { msgCtx.vencId = null; preencherMsg(); });
+$("#m-mod").addEventListener("change", preencherMsg);
+$("#m-texto").addEventListener("input", atualizarLinkMsg);
+$("#m-abrir").addEventListener("click", e => { if ($("#m-abrir").getAttribute("aria-disabled")) { e.preventDefault(); toast("Escolha um cliente com WhatsApp cadastrado."); } });
+$("#m-copiar").addEventListener("click", () => {
+  const ta = $("#m-texto");
+  try { navigator.clipboard.writeText(ta.value).then(() => toast("Texto copiado"), () => { ta.select(); toast("Selecionei o texto: use Ctrl+C para copiar"); }); }
+  catch(_) { ta.select(); toast("Selecionei o texto: use Ctrl+C para copiar"); }
+});
+$("#m-registrar").addEventListener("click", async () => {
+  const cId = $("#m-cli").value; if (!cId) { toast("Escolha o cliente primeiro."); return; }
+  const nomeMod = $("#m-mod").selectedOptions[0]?.textContent || "";
+  if (await registrarAtividade(cId, "whatsapp", `[${nomeMod}] ${$("#m-texto").value}`)) toast("Mensagem registrada no histórico do cliente");
+});
+
+// Equipe
+$("#e-form").addEventListener("submit", async e => {
+  e.preventDefault(); const nome = $("#e-nome").value.trim(), email = $("#e-email").value.trim().toLowerCase(); if (!nome) return;
+  const usadas = S.equipe.map(m => m.cor);
+  const cor = PALETA.find(p => !usadas.includes(p)) || PALETA[S.equipe.length % PALETA.length];
+  if (await salvarConfig("equipe", {membros: [...S.equipe, {id: uid(), nome, cor, email}]})) { $("#e-nome").value = ""; $("#e-email").value = ""; toast(nome + " adicionado(a) à equipe"); }
+});
+
+// Exportar CSV
+$("#c-export").addEventListener("click", async () => {
+  const l = clientesFiltrados();
+  if (!l.length) { toast("Nenhum cliente para exportar."); return; }
+  const cols = [["Nome","nome"],["Fantasia","fantasia"],["CNPJ/CPF","documento"],["Regime","regime"],["Segmento","segmento"],["Situação","status"],["Contato","contato"],["WhatsApp","whatsapp"],["E-mail","email"],["Cidade","cidade"],["UF","uf"],["Origem","origem"],["Mensalidade","mensalidade"]];
+  const q = s => `"${String(s ?? "").replace(/"/g,'""')}"`;
+  const csv = "﻿" + cols.map(c => q(c[0])).join(";") + "\n" + l.map(c => cols.map(([,k]) => q(k === "status" ? STATUS_CLI[c[k]] : k === "responsavel" ? nomeMembro(c[k]) : c[k])).join(";") + ";" + q(nomeMembro(c.responsavel))).join("\n");
+  const url = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
+  const a = document.createElement("a"); a.href = url; a.download = `clientes-${hoje()}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast("Arquivo CSV baixado");
+});
+
+// Exemplos
+$("#ex-carregar").addEventListener("click", async () => {
+  if ([...S.clientes.values()].some(c => c.exemplo)) { toast("Os exemplos já estão carregados."); return; }
+  const r = S.equipe[0]?.id || "", now = Date.now(), d = n => now - n*864e5;
+  const cl = [
+    {id:"ex-transp", nome:"Transportes Rota Sul Ltda (exemplo)", fantasia:"Rota Sul (exemplo)", tipo:"PJ", documento:"11.222.333/0001-81", regime:"Simples Nacional", segmento:"Transporte", contato:"Marcos Oliveira", whatsapp:"(11) 90000-0001", cidade:"Campinas", uf:"SP", origem:"Indicação", status:"lead", servicosAtivos:[]},
+    {id:"ex-clinica", nome:"Clínica Vida Plena Ltda (exemplo)", fantasia:"Vida Plena (exemplo)", tipo:"PJ", documento:"22.333.444/0001-90", regime:"Lucro Presumido", segmento:"Saúde", contato:"Dra. Paula Reis", whatsapp:"(11) 90000-0002", cidade:"São Paulo", uf:"SP", origem:"Instagram", status:"cliente", servicosAtivos:["contabil"], mensalidade:1800},
+    {id:"ex-mercado", nome:"Mercado Bom Preço Eireli (exemplo)", fantasia:"Bom Preço (exemplo)", tipo:"PJ", documento:"33.444.555/0001-02", regime:"Simples Nacional", segmento:"Comércio", contato:"Sérgio Lima", whatsapp:"(11) 90000-0003", cidade:"Jundiaí", uf:"SP", origem:"Google", status:"lead", servicosAtivos:[]},
+  ];
+  for (const c of cl) { const {id, ...rest} = c; if (!await salvar("clientes", id, Object.assign(rest, {responsavel:r, exemplo:true, criadoEm:d(20), atualizadoEm:d(1)}))) return; }
+  const ng = [
+    {id:"ex-n1", clienteId:"ex-transp", servico:"antt", etapa:"proposta", cobranca:"unico", valor:650, titulo:"RNTRC para 2 caminhões", bant:{b:true,a:true,n:true,t:false}, etapaDesde:d(9)},
+    {id:"ex-n2", clienteId:"ex-transp", servico:"contabil", etapa:"qualificacao", cobranca:"mensal", valor:950, titulo:"Troca de contador", bant:{b:false,a:true,n:true,t:false}, etapaDesde:d(3)},
+    {id:"ex-n3", clienteId:"ex-clinica", servico:"rectrib", etapa:"diagnostico", cobranca:"exito", creditoEstimado:85000, percentualExito:20, titulo:"PIS/Cofins sobre insumos", bant:{b:true,a:true,n:true,t:true}, etapaDesde:d(2)},
+    {id:"ex-n4", clienteId:"ex-mercado", servico:"passivo", etapa:"novo", cobranca:"unico", valor:4500, passivoValor:180000, orgao:"PGFN", titulo:"Dívida ativa, quer parcelar", bant:{b:false,a:false,n:true,t:true}, etapaDesde:d(1)},
+  ];
+  for (const n of ng) { const {id, ...rest} = n; await salvar("negocios", id, Object.assign(rest, {responsavel:r, previsao:addDias(hoje(), 20), origem:"Indicação", exemplo:true, criadoEm:d(10), atualizadoEm:d(1)})); }
+  await salvar("atividades", "ex-a1", {clienteId:"ex-transp", tipo:"whatsapp", texto:"Pediu orçamento de RNTRC para 2 caminhões. Enviei proposta.", data:d(9), exemplo:true});
+  await salvar("atividades", "ex-a2", {clienteId:"ex-clinica", tipo:"reuniao", texto:"Reunião de diagnóstico. Recebemos os SPEDs de 2021 a 2025.", data:d(2), exemplo:true});
+  await salvar("tarefas", "ex-t1", {titulo:"Follow-up da proposta ANTT (exemplo)", clienteId:"ex-transp", responsavel:r, vencimento:hoje(), feita:false, exemplo:true, criadoEm:d(2)});
+  await salvar("tarefas", "ex-t2", {titulo:"Pedir extrato da PGFN (exemplo)", clienteId:"ex-mercado", responsavel:r, vencimento:addDias(hoje(), -1), feita:false, exemplo:true, criadoEm:d(2)});
+  await salvar("vencimentos", "ex-v1", {clienteId:"ex-clinica", tipo:"cert_a1", descricao:"e-CNPJ A1", data:addDias(hoje(), 12), status:"pendente", exemplo:true, criadoEm:d(30)});
+  toast("Exemplos carregados. Veja o Painel e o Funil.");
+});
+$("#ex-apagar").addEventListener("click", async e => {
+  const b = e.currentTarget;
+  if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Clique de novo para apagar"; setTimeout(() => { b.classList.remove("armed"); b.textContent = "Apagar exemplos"; }, 4000); return; }
+  b.classList.remove("armed"); b.textContent = "Apagar exemplos";
+  let n = 0;
+  for (const col of ["clientes","negocios","atividades","tarefas","vencimentos"]) for (const [id, d] of [...S[col]]) if (d.exemplo || id.startsWith("ex-")) { if (await apagar(col, id)) n++; }
+  toast(n ? `${n} registros de exemplo apagados` : "Não há exemplos para apagar.");
+});
+
+/* ========== Navegação ========== */
+const VIEWS = ["painel","funil","clientes","tarefas","vencimentos","whatsapp","guia","como-usar","equipe"];
+function mudarView(v){
+  view = VIEWS.includes(v) ? v : "painel";
+  VIEWS.forEach(x => { $("#v-" + x).hidden = x !== view; });
+  document.querySelectorAll(".tab").forEach(a => { if (a.dataset.v === view) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+  render();
+}
+window.addEventListener("hashchange", () => mudarView(location.hash.slice(1)));
+mudarView(location.hash.slice(1));
+
+/* ========== Conexão com o banco do Portal (Supabase) ========== */
+const sync = $("#sync");
+function estado(txt, erro){ sync.textContent = txt; sync.classList.toggle("err", !!erro); }
+function semConexao(txt){ $("#banner-local").hidden = false; if (txt) $("#banner-txt").textContent = txt; estado("Sem conexão", true); }
+async function lerTabela(t){
+  const out = [];
+  for (let de = 0; ; de += 1000) {
+    const {data, error} = await sb.from(t).select("id,dados").range(de, de + 999);
+    if (error) throw error;
+    out.push(...data); if (data.length < 1000) break;
+  }
+  return out;
+}
+async function recarregar(){
+  try {
+    const cols = Object.keys(TAB);
+    const res = await Promise.all([...cols.map(c => lerTabela(TAB[c])), lerTabela("crm_config")]);
+    cols.forEach((c, i) => { S[c] = new Map(res[i].map(r => [r.id, r.dados || {}])); });
+    res[cols.length].forEach(r => aplicarConfig(r.id, r.dados));
+    $("#banner-local").hidden = true;
+    agendarRender(); return true;
+  } catch(e) { semConexao(errMsg(e)); return false; }
+}
+function aoVivo(){
+  const ch = sb.channel("crm-equipe");
+  Object.entries(TAB).forEach(([col, t]) => ch.on("postgres_changes", {event:"*", schema:"public", table:t}, p => {
+    if (p.eventType === "DELETE") { if (p.old && p.old.id) S[col].delete(p.old.id); }
+    else if (p.new && p.new.id) S[col].set(p.new.id, p.new.dados || {});
+    agendarRender();
+  }));
+  ch.on("postgres_changes", {event:"*", schema:"public", table:"crm_config"}, p => { if (p.new && p.new.id) { aplicarConfig(p.new.id, p.new.dados); agendarRender(); } });
+  ch.subscribe(st => {
+    if (st === "SUBSCRIBED") estado("Ao vivo");
+    else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") estado("Atualiza ao voltar para a aba");
+  });
+}
+(async () => {
+  if (!window.supabase) { semConexao("Não foi possível carregar a conexão com o banco de dados. Verifique a internet e recarregue a página."); return; }
+  sb = supabase.createClient("https://onecnoicxqjhgolqncjj.supabase.co", "sb_publishable_paOFHdYEcMr7MZdOFx16Lw_sXt0n0-9");
+  const {data:{session}} = await sb.auth.getSession();
+  if (!session) { location.replace("../index.html?next=" + encodeURIComponent(location.href)); return; }
+  usuario = session.user;
+  const av = $("#u-av"); av.textContent = (usuario.email || "?")[0].toUpperCase(); av.title = usuario.email || "";
+  const loadTimer = setTimeout(() => estado("Carregando… conexão lenta", true), 10000);
+  const ok = await recarregar();
+  clearTimeout(loadTimer);
+  if (!ok) return;
+  estado("Sincronizado");
+  aoVivo();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") recarregar(); });
+})();
+})();
+</script>
+</body>
+</html>

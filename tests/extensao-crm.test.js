@@ -60,3 +60,17 @@ test('envio automático: horário, limite, espera e nunca repete', () => {
   assert.equal(P.passoEnvio(c([{ abertoEm: seg - 5000 }]), seg, 0), 'enviar'); assert.equal(P.passoEnvio(c([{ abertoEm: seg - 80000 }]), seg, 0), 'falhou');
   const f = { feito: 'falhou' }; assert.equal(P.passoEnvio(c([f, f, f, {}]), seg, 0), 'pausar'); assert.equal(P.passoEnvio(c([f, f, f, {}], { desde: 3 }), seg, 0), 'abrir');
 });
+
+test('agendada que sai sozinha: só neste computador, na hora e até 1 hora depois', () => {
+  const t = { id: 1, mensagem: 'x', telefone: '55', auto: 'pc', vencimento: '2026-12-28', hora: '09:00' }, em = (h, m) => new Date(2026, 11, 28, h, m).getTime();
+  assert.equal(P.agendadaVez([t], 'pc', em(8, 59)), null); assert.equal(P.agendadaVez([t], 'pc', em(9, 0)).id, 1); assert.equal(P.agendadaVez([t], 'pc', em(10, 1)), null);
+  assert.equal(P.agendadaVez([t], 'outro', em(9, 0)), null); assert.equal(P.agendadaVez([{ ...t, auto: '' }], '', em(9, 0)), null); assert.equal(P.agendadaVez([{ ...t, feita: true }], 'pc', em(9, 0)), null);
+});
+test('arquivo de contatos: Google (csv), celular (vcf) e planilha', () => {
+  const g = P.lerContatos('\ufeffFirst Name,Last Name,Labels,Phone 1 - Label,Phone 1 - Value\r\n"Ana, a",Lima,* myContacts ::: VIP,Mobile,(19) 3333-4444 ::: +55 19 98765-4321\r\nSem,Fone,,,\r\n');
+  assert.deepEqual(g.contatos, [{ tel: '5519987654321', nome: 'Ana, a Lima', salvo: true, etiquetas: ['VIP'] }]); assert.equal(g.semTel, 1);
+  const v = P.lerContatos('BEGIN:VCARD\r\nN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:;=4A=6F=C3=A3o;;;\r\nFN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=4A=6F=\r\n=C3=A3o\r\nTEL;CELL:019987654321\r\nEND:VCARD\r\nBEGIN:VCARD\nFN:Bia\nitem1.TEL;type=CELL:+55 11 97777-6666\nEND:VCARD');
+  assert.equal(v.contatos[0].nome, 'João'); assert.equal(v.contatos[1].tel, '5511977776666');
+  assert.equal(P.lerContatos('Nome;WhatsApp\nX;11977776666').contatos[0].nome, 'X');
+  assert.throws(() => P.lerContatos('a,b\n1,2'), /telefone/);
+});

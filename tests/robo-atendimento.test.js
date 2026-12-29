@@ -22,5 +22,18 @@ test('robô: fica quieto quando há gente atendendo, já passou adiante ou repet
   assert.equal(decidir(cfg, c({ texto: 'boleto', ultimaPessoa: seg - 13 * 3600e3 })).motivo, 'regra');
   assert.equal(decidir(cfg, c({ texto: 'boleto', envios: [{ motivo: 'humano', em: seg - 3600e3 }] })), null);
   assert.equal(decidir(cfg, c({ envios: [{ motivo: 'saudacao', em: seg - 3600e3 }] })), null);
-  assert.equal(decidir(cfg, c({ texto: 'boleto', envios: Array(5).fill({ motivo: 'regra', em: seg - 60e3 }) })), null);
+  assert.equal(decidir(cfg, c({ texto: 'boleto', envios: Array(10).fill({ motivo: 'regra', em: seg - 60e3 }) })), null);
+});
+
+test('robô: menu em etapas, voltar, opção errada e passar para pessoa', async () => {
+  const { decidir } = await import('../supabase/gestao/functions/atendimento-webhook/robo.mjs');
+  const m = { ...cfg, opcoes: [{ id: 'a', titulo: 'Fiscal', resposta: 'Sobre o quê?' }, { id: 'b', titulo: 'Falar com alguém', resposta: 'Já vai', humano: true }, { id: 'c', pai: 'a', titulo: 'Boleto', resposta: 'Segue' }] };
+  const oi = decidir(m, c()); assert.equal(oi.texto, 'Olá\n\n1 - Fiscal\n2 - Falar com alguém');
+  const e = (motivo) => [{ motivo, em: seg - 60e3 }];
+  const f = decidir(m, c({ texto: '1', envios: e('saudacao') })); assert.equal(f.motivo, 'menu:a'); assert.match(f.texto, /1 - Boleto\n0 - Voltar/);
+  assert.equal(decidir(m, c({ texto: '1', envios: e('menu:a') })).texto, 'Segue');
+  assert.equal(decidir(m, c({ texto: '0', envios: e('menu:a') })).motivo, 'menu:');
+  assert.equal(decidir(m, c({ texto: '2', envios: e('saudacao') })).motivo, 'humano');
+  assert.match(decidir(m, c({ texto: '9', envios: e('menu:a') })).texto, /Não encontrei/);
+  assert.equal(decidir(m, c({ texto: '1' })).motivo, 'saudacao'); // número sem menu antes não escolhe nada
 });

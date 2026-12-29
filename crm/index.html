@@ -226,7 +226,7 @@ dialog.side{margin:0 0 0 auto;height:100dvh;max-height:100dvh;border-radius:0;wi
 
 .banner{background:var(--warn-soft);color:var(--fg);border:1px solid var(--warn);border-radius:var(--r);padding:10px 14px;font-size:13px}
 /* Conversas */
-.inbox{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);height:calc(100dvh - 200px);min-height:460px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.inbox{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);height:calc(100dvh - 240px);min-height:460px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 .inbox-list{border-right:1px solid var(--line);overflow-y:auto;min-width:0}
 .cv{display:flex;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer;align-items:flex-start;background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left;font:inherit;color:inherit}
 .cv:hover{background:var(--surface-2)}
@@ -251,6 +251,10 @@ dialog.side{margin:0 0 0 auto;height:100dvh;max-height:100dvh;border-radius:0;wi
 .bolha.saida{align-self:flex-end;background:var(--ok-soft);border-top-right-radius:2px}
 .bolha .meta{display:block;font-size:11px;color:var(--muted);margin-top:4px;text-align:right}
 .bolha .midia{display:block;font-weight:600;color:var(--muted)}
+.bolha .arq{display:block;margin:2px 0 4px}
+.bolha .arq img{display:block;max-width:min(260px,100%);max-height:280px;border-radius:8px;cursor:zoom-in}
+.bolha .arq img.grande{max-width:100%;max-height:none;cursor:zoom-out}
+.bolha .arq audio{width:min(280px,100%)} .bolha .arq video{max-width:min(320px,100%);border-radius:8px}
 .dia{align-self:center;font-size:11.5px;color:var(--muted);background:var(--surface-2);padding:2px 10px;border-radius:999px;margin:6px 0}
 .th-comp{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);align-items:flex-end;flex-wrap:wrap;background:var(--surface)}
 .th-comp textarea{flex:1 1 260px;min-height:44px;max-height:180px}
@@ -258,7 +262,7 @@ dialog.side{margin:0 0 0 auto;height:100dvh;max-height:100dvh;border-radius:0;wi
 .th-vazio{flex:1;display:grid;place-items:center;color:var(--muted);text-align:center;padding:24px}
 .voltar-cv{display:none}
 @media (max-width:760px){
-  .inbox{grid-template-columns:minmax(0,1fr);height:calc(100dvh - 230px)}
+  .inbox{grid-template-columns:minmax(0,1fr);height:calc(100dvh - 270px)}
   .inbox.aberta .inbox-list{display:none}
   .inbox:not(.aberta) .inbox-thread{display:none}
   .voltar-cv{display:inline-flex}
@@ -358,6 +362,7 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
       </div>
     </div>
     <div id="cv-aviso"></div>
+    <div id="cv-abas" role="group" aria-label="Abas de conversas" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
     <div class="inbox" id="cv-inbox">
       <div class="inbox-list" id="cv-lista"></div>
       <div class="inbox-thread">
@@ -397,6 +402,7 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
         <select id="c-serv" aria-label="Serviço"></select>
         <select id="c-resp" aria-label="Responsável"></select>
         <button class="btn" id="c-export">Exportar CSV</button>
+        <button class="btn" data-ferr="importar">Importar contatos</button>
         <button class="btn primary" data-act="novo-cliente">+ Novo cliente</button>
       </div>
     </div>
@@ -1607,6 +1613,48 @@ async function carregarConversas(){
   if (c.error || v.error) { CV.ok = false; return; }
   CV.ok = true; CV.canais = c.data || []; CV.conversas = new Map((v.data || []).map(r => [r.id, r]));
 }
+/* Imagens, áudios, vídeos e documentos: buscados na hora pela função atendimento-midia e mantidos só na memória desta aba */
+const COM_ARQ = {imagem:"Ver imagem", figurinha:"Ver figurinha", audio:"Ouvir áudio", video:"Ver vídeo", documento:"Baixar documento"};
+const MD = {prontas:new Map(), erros:new Map(), fila:[], ativos:0, parado:""};
+let mdObs = null;
+function htmlMidia(m){
+  if (!COM_ARQ[m.tipo]) return "";
+  const a = MD.prontas.get(m.id), erro = MD.erros.get(m.id);
+  if (a) {
+    const u = esc(a.url);
+    if ((m.tipo === "imagem" || m.tipo === "figurinha") && a.tipo.startsWith("image/")) return `<img src="${u}" alt="${esc(MIDIA[m.tipo])}">`;
+    if (m.tipo === "audio") return `<audio controls src="${u}"></audio>`;
+    if (m.tipo === "video") return `<video controls src="${u}"></video>`;
+    return `<a class="btn sm" href="${u}" download="${esc(m.arquivo_nome || "arquivo")}">Salvar ${esc(m.arquivo_nome || "arquivo")}</a>`;
+  }
+  return `${erro ? `<span class="hint">${esc(erro)}</span> ` : ""}<button type="button" class="btn sm" data-midia="${esc(m.id)}">${erro ? "Tentar de novo" : COM_ARQ[m.tipo]}</button>`;
+}
+function pintarMidia(m){ const el = document.querySelector(`[data-arq="${CSS.escape(m.id)}"]`); if (!el) return; const box = $("#cv-msgs"), perto = box.scrollHeight - box.scrollTop - box.clientHeight < 80; el.innerHTML = htmlMidia(m); const i = el.querySelector("img"); if (i && perto) i.onload = () => { box.scrollTop = box.scrollHeight; }; }
+async function baixarMidia(m){
+  try {
+    const {data:{session}} = await sb.auth.getSession();
+    const r = await fetch("https://onecnoicxqjhgolqncjj.supabase.co/functions/v1/atendimento-midia", {method:"POST", headers:{Authorization:"Bearer " + session.access_token, "Content-Type":"application/json"}, body:JSON.stringify({mensagem_id:m.id})});
+    if (!r.ok) { const j = await r.json().catch(() => ({})); if (j.codigo === "sem_fluxo") MD.parado = j.erro; throw new Error(j.erro || "Não consegui abrir o arquivo."); }
+    const b = await r.blob(); MD.parado = ""; MD.erros.delete(m.id); MD.prontas.set(m.id, {url:URL.createObjectURL(b), tipo:b.type});
+    if (MD.prontas.size > 150) { const [k, v] = MD.prontas.entries().next().value; URL.revokeObjectURL(v.url); MD.prontas.delete(k); }
+  } catch(e) { MD.erros.set(m.id, /fetch/i.test(e.message) ? "Sem conexão." : e.message); }
+  pintarMidia(m);
+}
+function andarFila(){ while (MD.ativos < 3 && MD.fila.length) { const m = MD.fila.shift(); if (m.conversa_id !== CV.atual || MD.parado) continue; MD.ativos++; baixarMidia(m).finally(() => { MD.ativos--; andarFila(); }); } }
+// Imagens abrem sozinhas quando aparecem na tela; áudio, vídeo e documento só com clique
+function observarMidias(msgs){
+  if (mdObs) mdObs.disconnect(); MD.fila = [];
+  const porId = new Map(msgs.map(m => [m.id, m]));
+  mdObs = new IntersectionObserver(l => { l.forEach(e => { if (!e.isIntersecting) return; mdObs.unobserve(e.target); const m = porId.get(e.target.dataset.arq); if (m && !MD.prontas.has(m.id) && !MD.erros.has(m.id)) MD.fila.push(m); }); andarFila(); }, {root:$("#cv-msgs")});
+  document.querySelectorAll("#cv-msgs [data-arq]").forEach(el => { const m = porId.get(el.dataset.arq); if (m && (m.tipo === "imagem" || m.tipo === "figurinha")) mdObs.observe(el); });
+}
+document.addEventListener("click", async e => {
+  const im = e.target.closest(".arq img"); if (im) { im.classList.toggle("grande"); return; }
+  const b = e.target.closest("[data-midia]"); if (!b) return;
+  const m = (CV.msgs.get(CV.atual) || []).find(x => x.id === b.dataset.midia); if (!m) return;
+  b.disabled = true; b.textContent = "Abrindo…"; await baixarMidia(m);
+  if (m.tipo === "audio") { const a = document.querySelector(`[data-arq="${CSS.escape(m.id)}"] audio`); if (a) a.play().catch(() => {}); }
+});
 async function carregarMsgs(id){
   CV.carregandoMsgs = id;
   const {data, error} = await sb.from("atd_mensagens").select("*").eq("conversa_id", id).order("enviado_em", {ascending:false}).limit(300);
@@ -1615,6 +1663,15 @@ async function carregarMsgs(id){
   if (CV.atual === id) renderThread(true);
 }
 const CLASSES = {cliente:"Cliente", lead:"Lead", parceiro:"Parceiro", fornecedor:"Fornecedor", equipe:"Equipe", pessoal:"Pessoal", outro:"Outro"};
+// Fixadas: escolha de cada pessoa, guardada neste navegador
+let fixadas = new Set(); try { fixadas = new Set(JSON.parse(localStorage.getItem("jcr_crm_fixadas")) || []); } catch(_) {}
+function fixar(id){ fixadas.has(id) ? fixadas.delete(id) : fixadas.add(id); try { localStorage.setItem("jcr_crm_fixadas", JSON.stringify([...fixadas])); } catch(_) {} }
+const ABAS = [["","Todas"],["nl","Não lidas"],["cliente","Clientes"],["lead","Leads"],["sem","Sem classificação"],["pessoal","Pessoal"]];
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-aba]"), f = e.target.closest("[data-cv-fixar]");
+  if (a) { const v = a.dataset.aba; $("#cv-status").value = v === "nl" ? "nao_lidas" : $("#cv-status").value === "nao_lidas" ? "" : $("#cv-status").value; $("#cv-classe-f").value = v === "nl" ? "" : v; renderConversas(); }
+  if (f && CV.atual) { fixar(CV.atual); f.blur(); renderConversas(); }
+});
 function conversasFiltradas(){
   const cl = $("#cv-classe-f").value;
   const q = $("#cv-busca").value.trim().toLowerCase(), qd = digitos(q), canal = $("#cv-canal").value, st = $("#cv-status").value, fr = $("#cv-resp").value;
@@ -1626,7 +1683,7 @@ function conversasFiltradas(){
     if (!filtraResp(cv.responsavel, fr)) return false;
     if (q) { const hay = [nomeConv(cv), cv.nome, cv.usuario_tg, cv.ultima_msg].join(" ").toLowerCase(); if (!hay.includes(q) && !(qd.length >= 3 && digitos(cv.telefone || cv.externo).includes(qd))) return false; }
     return true;
-  }).sort((a,b) => (b.ultima_em || "").localeCompare(a.ultima_em || ""));
+  }).sort((a,b) => fixadas.has(b.id) - fixadas.has(a.id) || (b.ultima_em || "").localeCompare(a.ultima_em || ""));
 }
 function renderConversas(){
   const sc = $("#cv-canal");
@@ -1640,13 +1697,15 @@ function renderConversas(){
   if (CV.ok === false) aviso.innerHTML = `<div class="banner">A central de conversas ainda não foi instalada no banco de dados do Portal.</div>`;
   else if (CV.ok && !CV.canais.length) aviso.innerHTML = `<div class="empty"><strong>Nenhum canal conectado</strong><span>Conecte os números de WhatsApp e o bot do Telegram para as conversas aparecerem aqui.</span><button class="btn primary" id="cv-canais-btn2">Conectar canais</button></div>`;
   else aviso.innerHTML = CV.canais.filter(c => c.estado && c.estado !== "open").map(c => `<div class="banner" style="margin-bottom:8px">${esc(c.nome)} está desconectado. Abra <b>Canais</b> para conectar de novo.</div>`).join("");
+  const abaAtual = $("#cv-status").value === "nao_lidas" ? "nl" : sf.value;
+  $("#cv-abas").innerHTML = ABAS.map(([k,t]) => `<button type="button" class="btn sm${k === abaAtual ? " primary" : ""}" data-aba="${k}" aria-pressed="${k === abaAtual}">${t}</button>`).join("");
   const l = conversasFiltradas();
   $("#cv-lista").innerHTML = l.length ? l.map(cv => {
     const c = clienteDaConversa(cv), nm = nomeConv(cv);
     const ini = nm.split(/\s+/).map(p => p[0]).filter(Boolean).slice(0,2).join("").toUpperCase() || "?";
     return `<button class="cv${CV.atual === cv.id ? " ativa" : ""}" data-conv="${esc(cv.id)}">
       <span class="ic" style="background:${canalCor(cv.canal_id)}">${esc(ini)}</span>
-      <span class="main"><span class="l1"><span class="nm">${esc(nm)}</span><span class="hr">${esc(horaCurta(cv.ultima_em))}</span></span>
+      <span class="main"><span class="l1"><span class="nm">${fixadas.has(cv.id) ? "📌 " : ""}${esc(nm)}</span><span class="hr">${esc(horaCurta(cv.ultima_em))}</span></span>
       <span class="l2"><span class="pv">${esc(cv.ultima_msg || "")}</span>${cv.nao_lidas ? `<span class="nl">${cv.nao_lidas}</span>` : ""}</span>
       <span class="tags"><span class="chip" style="color:${canalCor(cv.canal_id)}">${esc(canalNome(cv.canal_id))}</span>${c ? `<span class="chip acc">${esc(STATUS_CLI[c.status] || "Cliente")}</span>` : ""}${cv.classificacao ? `<span class="chip">${esc(CLASSES[cv.classificacao] || "")}</span>` : ""}${cv.status === "resolvida" ? `<span class="chip">Resolvida</span>` : ""}${cv.responsavel ? avatar(cv.responsavel) : ""}</span></span>
     </button>`;
@@ -1668,6 +1727,7 @@ function renderThread(rolar){
       <select id="cv-classe" aria-label="Classificar conversa">${[["","Classificar…"], ...Object.entries(CLASSES)].map(([v,n]) => `<option value="${v}"${(cv.classificacao || "") === v ? " selected" : ""}>${n}</option>`).join("")}</select>
       <select id="cv-resp-conv" aria-label="Responsável pela conversa">${[["","Sem responsável"], ...S.equipe.map(m => [m.id, m.nome])].map(([v,n]) => `<option value="${esc(v)}"${(cv.responsavel || "") === v ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
       ${c ? `<button class="btn sm" data-cli="${esc(c.id)}">Ficha do cliente</button>` : `<button class="btn sm" data-cv-lead>Criar lead</button><button class="btn sm" data-cv-vincular>Vincular a cliente</button>`}
+      <button class="btn sm" data-cv-fixar>${fixadas.has(cv.id) ? "Desafixar" : "Fixar"}</button>
       <button class="btn sm" data-cv-status>${cv.status === "resolvida" ? "Reabrir" : "Resolver"}</button>`;
   }
   const box = $("#cv-msgs"), msgs = CV.msgs.get(cv.id);
@@ -1679,9 +1739,10 @@ function renderThread(rolar){
     const sep = dd !== dia ? `<span class="dia">${esc(dd)}</span>` : ""; dia = dd;
     const quem = m.direcao === "saida" ? (m.enviado_por ? (usuario && m.enviado_por === usuario.id ? " · você" : " · pelo portal") : " · pelo celular") : "";
     const midia = m.tipo && m.tipo !== "texto" ? `<span class="midia">${esc(MIDIA[m.tipo] || "Mensagem")}${m.arquivo_nome ? ": " + esc(m.arquivo_nome) : ""}</span>` : "";
-    return `${sep}<div class="bolha ${m.direcao}">${midia}${esc(m.texto || "")}<span class="meta">${d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}${quem}</span></div>`;
+    return `${sep}<div class="bolha ${m.direcao}">${midia}${COM_ARQ[m.tipo] ? `<span class="arq" data-arq="${esc(m.id)}">${htmlMidia(m)}</span>` : ""}${esc(m.texto || "")}<span class="meta">${d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}${quem}</span></div>`;
   }).join("") || `<p class="hint">Nenhuma mensagem ainda.</p>`;
   if (rolar || perto) box.scrollTop = box.scrollHeight;
+  observarMidias(msgs);
 }
 async function abrirConversa(id){
   if (view !== "conversas") { location.hash = "conversas"; mudarView("conversas"); }
@@ -1860,7 +1921,7 @@ function montarFerramentas(){
   const conv = () => view === "conversas" && CV.atual ? CV.conversas.get(CV.atual) : null;
   const p = JCRPainel.montar({
     email: usuario.email, avisa: false,
-    ferramentas: ["rapidas","notas","agendar","campanha","robo","ia","aniversarios","etiquetas","docs","cobranca","cnpj","link","config"],
+    ferramentas: ["rapidas","notas","agendar","followup","campanha","robo","ia","aniversarios","etiquetas","docs","cobranca","cnpj","link","google","importar","config"],
     contato: () => { const cv = conv(); if (!cv) return null; const c = clienteDaConversa(cv); return {nome: cv.nome || cv.telefone || "", tel: cv.telefone || "", clienteId: c ? c.id : ""}; },
     inserir: async (t, trocar) => { if (!conv()) return false; const ta = $("#cv-texto"); ta.value = ta.value.trim() && !trocar ? ta.value.trimEnd() + "\n" + t : t; ta.focus(); return true; },
     ler: async (t, cid) => {
@@ -1886,6 +1947,18 @@ function montarFerramentas(){
       window.open("https://wa.me/" + tel + (texto ? "?text=" + encodeURIComponent(texto) : ""), "_blank", "noopener");
     },
     rascunho: () => conv() ? $("#cv-texto").value.trim() : "",
+    fonteAgenda: "nas conversas do CRM",
+    agenda: async () => {
+      const porTel = new Map();
+      CV.conversas.forEach(cv => { const k = JCRPainel.chaveTel(cv.telefone); if (!k || porTel.has(k) || ["pessoal","equipe","fornecedor"].includes(cv.classificacao)) return; porTel.set(k, {tel:cv.telefone, nome:cv.nome || "", salvo:!!cv.nome, etiquetas:[]}); });
+      return {contatos:[...porTel.values()], etiquetas:[], listas:[], semTel:[...CV.conversas.values()].filter(cv => !JCRPainel.chaveTel(cv.telefone)).length};
+    },
+    salvarLote: async linhas => {
+      const atualizado_em = new Date().toISOString();
+      falha((await sb.from("crm_clientes").upsert(linhas.map(l => ({id:l.id, dados:l.dados, atualizado_em})))).error);
+      linhas.forEach(l => S.clientes.set(l.id, Object.assign({}, l.dados, {id:l.id}))); agendarRender();
+    },
+    semRetorno: async () => { const {data, error} = await sb.rpc("atd_sem_retorno"); falha(error); return data; },
     canais: async () => { const {data, error} = await sb.from("atd_canais").select("id,nome,tipo").order("criado_em"); falha(error); return data; },
     melhorar: async (texto, estilo) => {
       const {data, error} = await sb.functions.invoke("melhorar-texto", {body:{texto, estilo}});
@@ -1907,6 +1980,13 @@ function montarFerramentas(){
   });
   document.documentElement.classList.add("com-ferr");
   p.iniciar();
+  document.addEventListener("click", e => { const b = e.target.closest("[data-ferr]"); if (b) p.abrir(b.dataset.ferr); });
+  // Atalhos: "/pix" + espaço vira o texto pronto
+  $("#cv-texto").addEventListener("keydown", e => {
+    const ta = e.target; if (e.key !== " " || ta.selectionStart !== ta.selectionEnd) return;
+    const m = ta.value.slice(0, ta.selectionStart).match(/(?:^|\s)(\/[\p{L}\d-]+)$/u), t = m && p.atalho(m[1]); if (!t) return;
+    e.preventDefault(); ta.setRangeText(t, ta.selectionStart - m[1].length, ta.selectionStart, "end");
+  });
   let ultima = "";
   setInterval(() => { const k = conv() ? CV.atual : ""; if (k !== ultima) { ultima = k; p.trocouConversa(); } }, 700);
   setInterval(() => { if (document.visibilityState === "visible") p.revisar(); }, 60000);

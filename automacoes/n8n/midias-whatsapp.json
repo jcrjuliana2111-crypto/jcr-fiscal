@@ -1,0 +1,237 @@
+{
+  "name": "Portal JCR — Mídias do WhatsApp (imagens e áudios)",
+  "nodes": [
+    {
+      "id": "0",
+      "name": "Pedido do Portal",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "portal-whatsapp-midia",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "portal-whatsapp-midia"
+    },
+    {
+      "id": "220",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0",
+              "name": "evolution_url",
+              "value": "COLE_O_ENDERECO_DA_EVOLUTION",
+              "type": "string"
+            },
+            {
+              "id": "1",
+              "name": "evolution_apikey",
+              "value": "COLE_A_CHAVE_DA_EVOLUTION",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "segredo",
+              "value": "COLE_O_ATD_WEBHOOK_SEGREDO",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "440",
+      "name": "Conferir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Só aceita pedido do Portal (segredo), dos dois números da JCR, e só para baixar o arquivo de uma mensagem\nconst c = $('Configuração').first().json, r = $('Pedido do Portal').first().json;\nconst ok = c.segredo && c.segredo !== 'COLE_O_ATD_WEBHOOK_SEGREDO' && r.headers['x-atd-segredo'] === c.segredo\n  && ['jcr-wpp', 'jcr-novo'].includes(r.body?.instancia) && /^[A-Za-z0-9_-]{6,80}$/.test(r.body?.id || '');\nreturn [{ json: { ok: !!ok, instancia: ok ? r.body.instancia : '', id: ok ? r.body.id : '' } }];"
+      }
+    },
+    {
+      "id": "660",
+      "name": "Permitido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "900",
+      "name": "Baixar da Evolution",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.evolution_url.replace(/\\/+$/, '') }}/chat/getBase64FromMediaMessage/{{ $json.instancia }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $('Configuração').first().json.evolution_apikey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: { key: { id: $json.id } }, convertToMp4: false }) }}",
+        "options": {
+          "timeout": 50000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "1120",
+      "name": "Devolver arquivo",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ base64: $json.base64 || null, mimetype: $json.mimetype || null }) }}",
+        "options": {
+          "responseCode": "={{ $json.base64 ? 200 : 410 }}"
+        }
+      }
+    },
+    {
+      "id": "900",
+      "name": "Recusar",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"erro\":\"recusado\"}",
+        "options": {
+          "responseCode": 403
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Pedido do Portal": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Conferir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir": {
+      "main": [
+        [
+          {
+            "node": "Permitido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Permitido?": {
+      "main": [
+        [
+          {
+            "node": "Baixar da Evolution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Recusar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baixar da Evolution": {
+      "main": [
+        [
+          {
+            "node": "Devolver arquivo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}

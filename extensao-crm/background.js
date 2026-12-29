@@ -55,6 +55,7 @@ const ACOES = {
     await banco(`${t}?on_conflict=id`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(m.linhas.slice(0, 300).map(l => ({ id: l.id, dados: l.dados, atualizado_em: agora }))) });
     return true;
   },
+  semRetorno: () => banco('rpc/atd_sem_retorno', { method: 'POST', body: '{}' }),
   canais: () => banco('atd_canais?select=id,nome,tipo&order=criado_em'),
   async melhorar(m) { const r = await chamar('functions/v1/melhorar-texto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: m.texto, estilo: m.estilo }) }), j = await r.json().catch(() => ({})); if (!r.ok || !j.texto) throw new Error(j.erro || 'A IA não respondeu. Tente de novo.'); return j.texto; },
   // Arquivos das respostas rápidas: só na pasta crm-midias
@@ -92,7 +93,9 @@ async function conferir() {
   const eq = ((cfg[0] || {}).dados || {}).membros || [], eu = (eq.find(m => (m.email || '').toLowerCase() === s.email.toLowerCase()) || {}).id;
   let av = (await ler1('avisados')) || {}; if (av.dia !== dia) av = { dia, ids: [] };
   for (const { id, dados: t } of l) {
-    if (t.feita || !t.hora || t.hora > hora || av.ids.includes(id + t.hora) || (t.responsavel && eu && t.responsavel !== eu)) continue;
+    // as que saem sozinhas só viram aviso se passarem 10 minutos sem sair
+    const lim = t.auto && t.hora ? new Date(new Date(dia + 'T' + t.hora).getTime() + 6e5) : null;
+    if (t.feita || !t.hora || t.hora > hora || (lim && lim > d) || av.ids.includes(id + t.hora) || (t.responsavel && eu && t.responsavel !== eu)) continue;
     await chrome.notifications.create('t:' + id, { type: 'basic', iconUrl: 'icone128.png', title: t.mensagem ? 'Hora de enviar uma mensagem' : 'Lembrete do CRM', message: t.titulo + (t.mensagem ? '\nClique para abrir a conversa com o texto pronto.' : ''), requireInteraction: true });
     av.ids.push(id + t.hora);
   }

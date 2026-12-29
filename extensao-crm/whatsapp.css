@@ -8,3 +8,10 @@ html.jcr-crm-privado #pane-side [role="listitem"]:hover, html.jcr-crm-privado #p
 /* Aviso do envio automático */
 #jcr-envio { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 99999; display: flex; gap: 12px; align-items: center; background: #1f2937; color: #fff; padding: 8px 14px; border-radius: 8px; font: 14px system-ui, sans-serif; }
 #jcr-envio button { background: #f0cf85; color: #1f2937; border: 0; border-radius: 6px; padding: 6px 12px; font-weight: 700; cursor: pointer; }
+
+/* Privacidade por item (Assinatura e PIX > Privacidade na tela) */
+html.jcr-p-fotos #pane-side img:not(:hover), html.jcr-p-fotos #main header img:not(:hover) { filter: blur(7px); }
+html.jcr-p-nomes #pane-side [role="gridcell"] span[title]:not(:hover), html.jcr-p-nomes #main header span[title]:not(:hover), html.jcr-p-nomes #main header span[dir="auto"]:not(:hover) { filter: blur(7px); }
+html.jcr-p-midia #main [data-id] img:not(:hover), html.jcr-p-midia #main [data-id] video:not(:hover) { filter: blur(7px); }
+html.jcr-p-ultima #pane-side [role="gridcell"] ~ div:not(:hover) { filter: blur(7px); }
+html.jcr-p-msgs #main [data-id]:not(:hover) { filter: blur(7px); }

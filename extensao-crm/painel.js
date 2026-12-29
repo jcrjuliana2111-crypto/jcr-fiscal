@@ -7,7 +7,7 @@
  *   ler(tabela, clienteId?) · salvar(tabela, id, mudancas) · apagar(tabela, id) · honorarios() · cnpj(numero)
  *   contato() → {nome, tel} | null · inserir(texto) → bool · abrir(tel, texto) · pref(k) / setPref(k, v) · email · ferramentas (lista opcional)
  * O texto entra na caixa da conversa e a pessoa clica em enviar. Só o "Envio automático" (ligado pela pessoa) envia sozinho.
- *   Opcionais: envio {comecar, parar, rodando} · guardarMidia(arquivo) / inserirMidia(midia) · melhorar(texto, estilo) · rascunho() · canais()
+ *   Opcionais: envio {comecar, parar, rodando} · guardarMidia(arquivo) / inserirMidia(midia) · melhorar(texto, estilo) · rascunho() · canais() · semRetorno() · dispositivo
  */
 (function (raiz) {
   'use strict';
@@ -42,6 +42,7 @@
     ['funil', 'Funil de vendas', '<path d="M3 4h18l-7 9v7l-4-2v-5z"/>'],
     ['tarefas', 'Lembretes e tarefas', '<path d="M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4"/>'],
     ['agendar', 'Mensagens agendadas', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>'],
+    ['followup', 'Follow up: quem não respondeu', '<path d="M4 5h16v11H9l-5 4zM12 8v3l2 1"/>'],
     ['campanha', 'Envio para lista', '<path d="M3 10v4h4l8 5V5L7 10zM18 9a4 4 0 010 6"/>'],
     ['robo', 'Robô de respostas', '<path d="M5 8h14v11H5zM12 8V4M9 13v1M15 13v1M2 12v3M22 12v3"/>'],
     ['ia', 'Melhorar texto com IA', '<path d="M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16v5M16.5 18.5h5"/>'],
@@ -52,6 +53,7 @@
     ['vencimentos', 'Vencimentos', '<path d="M4 5h16v16H4zM4 10h16M8 2v5M16 2v5"/>'],
     ['cnpj', 'Consultar CNPJ', '<circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>'],
     ['link', 'Iniciar conversa e gerar link', '<path d="M10 14l4-4M8 11l-3 3a4 4 0 006 6l3-3M16 13l3-3a4 4 0 00-6-6l-3 3"/>'],
+    ['google', 'Agenda e Contatos do Google', '<path d="M4 5h16v16H4zM4 9h16M9 15h6M12 12v6"/>'],
     ['importar', 'Importar contatos e etiquetas', '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>'],
     ['privado', 'Modo privado (desfoca a tela)', '<path d="M3 3l18 18M10 6a9 9 0 0111 6 12 12 0 01-3 4M6 8a12 12 0 00-3 4c2 4 5 6 9 6l3-.5"/>'],
     ['config', 'Assinatura e PIX', '<path d="M4 20l4-1L20 7l-3-3L5 16zM14 21h7"/>'],
@@ -108,6 +110,39 @@
     if (rep === 'semana') return isoLocal(new Date(a, m - 1, d + 7));
     return isoLocal(new Date(a, m, Math.min(d, new Date(a, m + 1, 0).getDate())));
   }
+  // Mensagem agendada para sair sozinha agora: só no computador em que foi marcada e até 1 hora de atraso
+  function agendadaVez(tarefas, dispositivo, agora) {
+    const d = new Date(agora), dia = isoLocal(d), min = d.getHours() * 60 + d.getMinutes(), m = h => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+    return tarefas.filter(t => !t.feita && t.mensagem && t.telefone && t.auto && t.auto === dispositivo && t.vencimento === dia && t.hora && min >= m(t.hora) && min - m(t.hora) <= 60).sort((a, b) => a.hora.localeCompare(b.hora))[0] || null;
+  }
+  // Contatos de um arquivo do celular (.vcf) ou do Google/planilha (.csv)
+  function lerContatos(texto) {
+    const porTel = new Map(); let semTel = 0;
+    const por = (nome, tels, ets) => {
+      const t = tels.map(x => dig(x).replace(/^0+/, '')).filter(chaveTel); nome = String(nome || '').trim(); if (!t.length) { if (nome) semTel++; return; }
+      const tel = waNum(t.find(x => x.replace(/^55(?=\d{10,11}$)/, '').length === 11) || t[0]), k = chaveTel(tel), p = porTel.get(k) || { tel, nome: '', salvo: true, etiquetas: [] };
+      p.nome = p.nome || nome; ets.map(e => e.trim()).filter(e => e && !/^\*|^mycontacts$/i.test(e)).forEach(e => { if (!p.etiquetas.includes(e)) p.etiquetas.push(e); }); porTel.set(k, p);
+    };
+    texto = String(texto).replace(/^\ufeff/, '');
+    if (/BEGIN:VCARD/i.test(texto)) {
+      const qp = s => { try { return decodeURIComponent(s.replace(/%/g, '%25').replace(/=([0-9A-F]{2})/gi, '%$1')); } catch (_) { return s; } };
+      texto.replace(/=\r?\n/g, '').replace(/\r?\n[ \t]/g, '').split(/BEGIN:VCARD/i).slice(1).forEach(c => {
+        const v = { FN: [], N: [], TEL: [], CATEGORIES: [] };
+        c.split(/\r?\n/).forEach(l => { const m = l.match(/^(?:item\d+\.)?(FN|N|TEL|CATEGORIES)((?:;[^:]*)?):(.*)$/i); if (m) v[m[1].toUpperCase()].push((/QUOTED-PRINTABLE/i.test(m[2]) ? qp(m[3]) : m[3]).replace(/\\([,;])/g, '$1').replace(/^tel:/i, '')); });
+        por(v.FN[0] || (v.N[0] || '').split(';').slice(0, 2).reverse().join(' '), v.TEL, v.CATEGORIES.join(',').split(','));
+      });
+    } else {
+      const cab = texto.split(/\r?\n/)[0], sep = [',', ';', '\t'].sort((a, b) => cab.split(b).length - cab.split(a).length)[0], ls = [[]]; let x = '', asp = false;
+      for (let i = 0; i < texto.length; i++) { const ch = texto[i]; if (asp) { if (ch === '"') { if (texto[i + 1] === '"') { x += '"'; i++; } else asp = false; } else x += ch; } else if (ch === '"') asp = true; else if (ch === sep) { ls.at(-1).push(x); x = ''; } else if (ch === '\n') { ls.at(-1).push(x.replace(/\r$/, '')); x = ''; ls.push([]); } else x += ch; }
+      ls.at(-1).push(x);
+      const h = ls.shift().map(c => semAcento(c).trim()), col = r => h.map((c, i) => r.test(c) ? i : -1).filter(i => i >= 0);
+      const cn = col(/^(name|nome|nome completo|contato|razao social)$/), cp = col(/^(first name|given name|middle name|last name|family name|sobrenome)$/), ct = col(/phone.*value|^(phone|mobile|telefone|celular|whatsapp|numero|fone)/), ce = col(/^(labels|group membership|etiquetas?|marcadores)$/);
+      if (!ct.length) throw new Error('Não achei a coluna de telefone neste arquivo.');
+      ls.forEach(l => { if (l.join('').trim()) por(cn.map(i => l[i]).find(Boolean) || cp.map(i => l[i]).filter(Boolean).join(' '), ct.flatMap(i => String(l[i] || '').split(':::')), ce.flatMap(i => String(l[i] || '').split(/ ::: |[,;]/))); });
+    }
+    const contatos = [...porTel.values()]; if (!contatos.length) throw new Error('Não encontrei contatos com telefone neste arquivo.');
+    return { contatos, etiquetas: [...new Set(contatos.flatMap(p => p.etiquetas))], listas: [], semTel };
+  }
   // Próximo passo do envio automático. Cada item: feito = ok | pulou | falhou | duvida | enviando
   const letras = t => semAcento(t).replace(/[^a-z0-9]/g, '');
   function passoEnvio(camp, agora, enviadasHoje) {
@@ -151,7 +186,7 @@
     ag.contatos.filter(p => so === 'etiquetas' ? p.etiquetas.length : p.etiquetas.length || p.salvo).forEach(p => {
       const k = chaveTel(p.tel) || p.tel, c = porTel.get(k);
       if (c) { const et = [...new Set([...(c.etiquetas || []), ...p.etiquetas])]; if (et.length !== (c.etiquetas || []).length) { const { id, ...d } = c; c.etiquetas = et; const j = linhas.find(l => l.id === id); if (j) j.dados.etiquetas = et; else { linhas.push({ id, dados: { ...d, etiquetas: et, atualizadoEm: Date.now() } }); atualizados++; } } return; }
-      const d = { tipo: 'PF', status: 'contato', nome: p.nome || p.tel, contato: p.nome, whatsapp: p.tel, nomeWhats: p.nome, origem: 'WhatsApp', regime: 'Não informado', etiquetas: p.etiquetas.slice(), servicosAtivos: [], importado: true, criadoEm: Date.now(), atualizadoEm: Date.now() }, id = novoId();
+      const d = { tipo: 'PF', status: 'contato', nome: p.nome || p.tel, contato: p.nome, whatsapp: p.tel, nomeWhats: p.nome, origem: 'WhatsApp', regime: 'Não informado', etiquetas: p.etiquetas.slice(), servicosAtivos: [], importado: true, criadoEm: Date.now(), atualizadoEm: Date.now() }, id = novoId(p);
       linhas.push({ id, dados: d }); porTel.set(k, { ...d, id }); novos++;
     });
     return { linhas, novos, atualizados };
@@ -198,7 +233,7 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
       const [c, n, t, w, cfg, p] = await Promise.all([A.ler('crm_clientes'), A.ler('crm_negocios'), A.ler('crm_tarefas'), A.ler('crm_vencimentos'), A.ler('crm_config'), A.pref('painel')]); camp = await A.pref('campanha') || null;
       D.clientes = lin(c).sort((a, b) => nomeCli(a).localeCompare(nomeCli(b), 'pt-BR')); D.negocios = lin(n); D.tarefas = lin(t); D.vencimentos = lin(w);
       const g = id => (cfg.find(x => x.id === id) || {}).dados || {};
-      D.equipe = g('equipe').membros || []; D.rapidas = g('rapidas').itens || null; D.robo = g('chatbot'); pref = Object.assign(pref, p || {}); D.pronto = true; selos();
+      D.equipe = g('equipe').membros || []; D.rapidas = g('rapidas').itens || null; D.robo = g('chatbot'); pref = Object.assign(pref, p || {}); D.pronto = true; selos(); if (A.privacidade) A.privacidade(pref.priv || {});
     }
     const eu = () => { const m = D.equipe.find(x => (x.email || '').toLowerCase() === (A.email || '').toLowerCase()) || (D.equipe.length === 1 ? D.equipe[0] : null); return m ? m.id : ''; };
     const minhas = l => l.filter(t => !t.responsavel || !eu() || t.responsavel === eu());
@@ -215,7 +250,7 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
     const optCli = s => opc(D.clientes.map(c => [c.id, nomeCli(c)]), s, 'Escolha o cliente');
     const vazio = t => `<div class="k"><p class="d">${esc(t)}</p></div>`;
     const bt = (a, txt, id, cls) => `<button class="bt ${cls || ''}" data-a="${a}" data-id="${esc(id || '')}">${esc(txt)}</button>`;
-    const cardTarefa = t => `<div class="k ${vencida(t) ? 'al' : ''}"><b>${esc(t.titulo)}</b><span class="d">${br(t.vencimento)} ${esc(t.hora || '')}${t.repetir ? (t.repetir === 'mes' ? ' · todo mês' : ' · toda semana') : ''}${porId(t.clienteId) ? ' · ' + esc(nomeCli(porId(t.clienteId))) : ''}</span>${t.mensagem ? `<p>${esc(t.mensagem)}</p>` : ''}<div class="r">${t.mensagem ? bt('mandar', 'Abrir com o texto', t.id, 'pr') : ''}${bt('feita', t.mensagem ? 'Já enviei' : 'Concluir', t.id)}${bt('del-tarefa', 'Excluir', t.id, 'x')}</div></div>`;
+    const cardTarefa = t => `<div class="k ${vencida(t) ? 'al' : ''}"><b>${esc(t.titulo)}</b><span class="d">${br(t.vencimento)} ${esc(t.hora || '')}${t.repetir ? (t.repetir === 'mes' ? ' · todo mês' : ' · toda semana') : ''}${t.auto ? ' · envia sozinho' : ''}${porId(t.clienteId) ? ' · ' + esc(nomeCli(porId(t.clienteId))) : ''}</span>${t.mensagem ? `<p>${esc(t.mensagem)}</p>` : ''}<div class="r">${t.mensagem ? bt('mandar', 'Abrir com o texto', t.id, 'pr') : ''}${bt('feita', t.mensagem ? 'Já enviei' : 'Concluir', t.id)}${bt('del-tarefa', 'Excluir', t.id, 'x')}</div></div>`;
     const ordT = (a, b) => ((a.vencimento || '9') + (a.hora || '99')).localeCompare((b.vencimento || '9') + (b.hora || '99'));
 
     const TELAS = {
@@ -240,8 +275,8 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
       },
       rapidas() {
         const q = semAcento(busca), cats = [...new Set(rapidas().map(r => r.categoria).filter(Boolean))].sort(), l = rapidas().filter(r => (!filtroCat || r.categoria === filtroCat) && (!q || semAcento(r.titulo + ' ' + r.texto).includes(q))), c = cli();
-        return `<input id="busca" type="search" placeholder="Buscar resposta" aria-label="Buscar resposta" value="${esc(busca)}">${cats.length ? `<select id="rp-filtro" aria-label="Categoria">${opc(cats.map(x => [x, x]), filtroCat, 'Todas as categorias')}</select>` : ''}${l.map(r => `<div class="k"><b>${esc(r.titulo)}</b>${r.categoria ? `<span class="d">${esc(r.categoria)}</span>` : ''}${r.midia ? `<span class="d">Arquivo: ${esc(r.midia.nome)}</span>` : ''}${passos(r.texto).map((p, i, t) => `<p>${t.length > 1 ? `<b>${i + 1}.</b> ` : ''}${esc(preencher(p, ctx(c)))}</p>`).join('')}<div class="r">${passos(r.texto).map((_, i, t) => `<button class="bt pr" data-a="usar-rapida" data-id="${esc(r.id)}" data-p="${i}">${t.length > 1 ? 'Usar ' + (i + 1) : 'Usar'}</button>`).join('')}${r.midia ? bt('usar-midia', 'Colocar arquivo', r.id, 'pr') : ''}${bt('ed-rapida', 'Editar', r.id)}${bt('del-rapida', 'Excluir', r.id, 'x')}</div></div>`).join('') || vazio('Nenhuma resposta encontrada.')}
-          <h3 id="rp-t">Nova resposta</h3><div class="k"><input id="rp-id" type="hidden"><label>Título<input id="rp-tit"></label><label>Categoria (opcional)<input id="rp-cat" placeholder="Ex.: Vendas, Fiscal, Cobrança"></label><label>Texto<textarea id="rp-txt"></textarea></label>${A.guardarMidia ? `<label>Foto, áudio, vídeo, figurinha ou PDF (até 15 MB)<input id="rp-arq" type="file" accept="image/*,audio/*,video/mp4,application/pdf"></label><label class="ck"><input type="checkbox" id="rp-semarq">Tirar o arquivo atual ao salvar</label>` : ''}<span class="d">Preenche sozinho: {contato} {empresa} {responsavel} {pix}. Para um script com várias mensagens, separe cada uma com uma linha só com ---</span>${bt('salvar-rapida', 'Salvar para a equipe', '', 'pr')}</div>`;
+        return `<input id="busca" type="search" placeholder="Buscar resposta" aria-label="Buscar resposta" value="${esc(busca)}">${cats.length ? `<select id="rp-filtro" aria-label="Categoria">${opc(cats.map(x => [x, x]), filtroCat, 'Todas as categorias')}</select>` : ''}${l.map(r => `<div class="k"><b>${esc(r.titulo)}</b>${r.categoria ? `<span class="d">${esc(r.categoria)}</span>` : ''}${r.atalho ? `<span class="d">Atalho: ${esc(r.atalho)}</span>` : ''}${r.midia ? `<span class="d">Arquivo: ${esc(r.midia.nome)}</span>` : ''}${passos(r.texto).map((p, i, t) => `<p>${t.length > 1 ? `<b>${i + 1}.</b> ` : ''}${esc(preencher(p, ctx(c)))}</p>`).join('')}<div class="r">${passos(r.texto).map((_, i, t) => `<button class="bt pr" data-a="usar-rapida" data-id="${esc(r.id)}" data-p="${i}">${t.length > 1 ? 'Usar ' + (i + 1) : 'Usar'}</button>`).join('')}${r.midia ? bt('usar-midia', 'Colocar arquivo', r.id, 'pr') : ''}${bt('ed-rapida', 'Editar', r.id)}${bt('del-rapida', 'Excluir', r.id, 'x')}</div></div>`).join('') || vazio('Nenhuma resposta encontrada.')}
+          <h3 id="rp-t">Nova resposta</h3><div class="k"><input id="rp-id" type="hidden"><label>Título<input id="rp-tit"></label><label>Categoria (opcional)<input id="rp-cat" placeholder="Ex.: Vendas, Fiscal, Cobrança"></label><label>Atalho (opcional)<input id="rp-atl" placeholder="/boleto"></label><label>Texto<textarea id="rp-txt"></textarea></label>${A.guardarMidia ? `<label>Foto, áudio, vídeo, figurinha ou PDF (até 15 MB)<input id="rp-arq" type="file" accept="image/*,audio/*,video/mp4,application/pdf"></label><label class="ck"><input type="checkbox" id="rp-semarq">Tirar o arquivo atual ao salvar</label>` : ''}<span class="d">Com o atalho, digite /boleto e um espaço na conversa e o texto entra. Já vêm prontos: /pix e /nome. Preenche sozinho: {contato} {empresa} {responsavel} {pix}. Para um script com várias mensagens, separe cada uma com uma linha só com ---</span>${bt('salvar-rapida', 'Salvar para a equipe', '', 'pr')}</div>`;
       },
       async notas() {
         const c = cli(); if (!c) return seletor('Escolha de quem é a anotação.');
@@ -260,7 +295,7 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
       },
       agendar() {
         const c = cli(), k = A.contato(), l = D.tarefas.filter(t => !t.feita && t.mensagem).sort(ordT);
-        return `<div class="k"><b>Agendar mensagem</b><label>WhatsApp<input id="ag-tel" value="${esc((c && c.whatsapp) || (k && k.tel) || '')}" placeholder="(19) 99999-9999"></label><div class="r"><input id="ag-dia" type="date" value="${hoje()}" aria-label="Dia"><input id="ag-hora" type="time" value="09:00" aria-label="Hora"></div><label>Repetir<select id="ag-rep">${opc([['semana', 'Toda semana'], ['mes', 'Todo mês']], '', 'Não repetir')}</select></label><label>Mensagem<textarea id="ag-txt"></textarea></label>${bt('agendar', 'Agendar', c && c.id, 'pr')}<span class="d">Na hora marcada você recebe um aviso${A.avisa ? ' do Chrome' : ' neste painel e, com a extensão instalada, também no Chrome'}. A conversa abre com o texto pronto e você envia.</span></div>${l.map(cardTarefa).join('') || vazio('Nenhuma mensagem agendada.')}`;
+        return `<div class="k"><b>Agendar mensagem</b><label>WhatsApp<input id="ag-tel" value="${esc((c && c.whatsapp) || (k && k.tel) || '')}" placeholder="(19) 99999-9999"></label><div class="r"><input id="ag-dia" type="date" value="${hoje()}" aria-label="Dia"><input id="ag-hora" type="time" value="09:00" aria-label="Hora"></div><label>Repetir<select id="ag-rep">${opc([['semana', 'Toda semana'], ['mes', 'Todo mês']], '', 'Não repetir')}</select></label><label>Mensagem<textarea id="ag-txt"></textarea></label>${A.dispositivo ? '<label class="ck"><input type="checkbox" id="ag-auto">Enviar sozinho na hora (este computador precisa estar com o WhatsApp Web aberto)</label>' : ''}${bt('agendar', 'Agendar', c && c.id, 'pr')}<span class="d">${A.dispositivo ? 'Sem essa opção, na' : 'Na'} hora marcada você recebe um aviso${A.avisa ? ' do Chrome' : ' neste painel e, com a extensão instalada, também no Chrome'}. A conversa abre com o texto pronto e você envia.</span></div>${l.map(cardTarefa).join('') || vazio('Nenhuma mensagem agendada.')}`;
       },
       async campanha() {
         camp = await A.pref('campanha') || null;
@@ -280,11 +315,13 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
         const r = Object.assign({ canais: [], dias: [1, 2, 3, 4, 5], inicio: '08:00', fim: '18:00', pausaHoras: 12, regras: [] }, D.robo), cs = (await A.canais()).filter(c => c.tipo === 'whatsapp');
         return `<div class="k ${r.ativo ? '' : 'al'}"><b>Robô ${r.ativo ? 'ligado' : 'desligado'}</b><span class="d">Responde sozinho, mesmo com o computador desligado. Fica quieto quando alguém da equipe já respondeu e nas conversas marcadas como pessoal, equipe ou fornecedor.</span><p>Atenção: se a Maju também responde neste número, o cliente pode receber as duas respostas.</p>${bt('ro-liga', r.ativo ? 'Desligar robô' : 'Ligar robô', '', 'pr')}</div>
           <div class="k"><b>Em quais números</b>${cs.map(c => `<label class="ck"><input type="checkbox" class="ro-canal" value="${esc(c.id)}"${r.canais.includes(c.id) ? ' checked' : ''}>${esc(c.nome)}</label>`).join('')}<label>Saudação (primeira mensagem)<textarea id="ro-sau">${esc(r.saudacao)}</textarea></label><label>Fora do horário<textarea id="ro-fora">${esc(r.foraHorario)}</textarea></label><b>Atendimento</b>${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((d, i) => `<label class="ck"><input type="checkbox" class="ro-dia" value="${i}"${r.dias.includes(i) ? ' checked' : ''}>${d}</label>`).join('')}<label>Das<input id="ro-ini" type="time" value="${esc(r.inicio)}"></label><label>Até<input id="ro-fim" type="time" value="${esc(r.fim)}"></label><label>Ficar quieto depois que uma pessoa responde<select id="ro-pausa">${opc([['2', '2 horas'], ['12', '12 horas'], ['24', '1 dia'], ['72', '3 dias']], String(r.pausaHoras))}</select></label>${bt('ro-salvar', 'Salvar', '', 'pr')}</div>
+          <h3>Menu de opções</h3>${opcoesRobo(r).map(([o, n, nivel]) => `<div class="k"><b>${'↳ '.repeat(nivel)}${n} - ${esc(o.titulo)}</b><p>${esc(o.resposta)}</p>${o.humano ? '<span class="d">Depois passa para uma pessoa</span>' : ''}${bt('del-opcao', 'Excluir', o.id, 'x')}</div>`).join('') || vazio('Sem menu. As opções entram numeradas depois da saudação.')}
+          <div class="k"><label>Opção<input id="op-tit" placeholder="Segunda via de boleto"></label><label>Dentro de<select id="op-pai">${opc(opcoesRobo(r).map(([o, n, nivel]) => [o.id, '↳ '.repeat(nivel) + o.titulo]), '', 'Menu principal')}</select></label><label>Resposta (ou a pergunta, se tiver opções dentro)<textarea id="op-res"></textarea></label><label class="ck"><input type="checkbox" id="op-hum">Depois desta resposta, deixar com uma pessoa</label>${bt('ro-opcao', 'Adicionar opção', '', 'pr')}</div>
           <h3>Respostas por palavra (${r.regras.length})</h3>${r.regras.map(x => `<div class="k"><b>${esc(x.palavras)}</b><p>${esc(x.resposta)}</p>${x.humano ? '<span class="d">Depois passa para uma pessoa</span>' : ''}${bt('del-regra', 'Excluir', x.id, 'x')}</div>`).join('')}
           <div class="k"><label>Palavras, separadas por vírgula<input id="ro-pal" placeholder="boleto, segunda via"></label><label>Resposta<textarea id="ro-res"></textarea></label><label class="ck"><input type="checkbox" id="ro-hum">Depois desta resposta, deixar com uma pessoa</label>${bt('ro-regra', 'Adicionar resposta', '', 'pr')}</div>`;
       },
       ia() {
-        return `<div class="k"><label>Texto<textarea id="ia-txt" rows="7">${esc(A.rascunho ? A.rascunho() : '')}</textarea></label><label>O que fazer<select id="ia-est">${opc([['corrigir', 'Corrigir o português'], ['cordial', 'Mais cordial'], ['curto', 'Mais curto'], ['formal', 'Mais formal'], ['vendas', 'Mais convincente para vender']], 'corrigir')}</select></label><div class="r">${bt('ia-melhorar', 'Melhorar', '', 'pr')}${bt('ia-usar', 'Colocar na conversa')}</div><span class="d">Só o texto acima vai para a IA. Confira valores e datas antes de enviar.</span></div>`;
+        return `<div class="k"><label>Texto<textarea id="ia-txt" rows="7">${esc(A.rascunho ? A.rascunho() : '')}</textarea></label><label>O que fazer<select id="ia-est">${opc([['corrigir', 'Corrigir o português'], ['cordial', 'Mais cordial'], ['curto', 'Mais curto'], ['formal', 'Mais formal'], ['vendas', 'Mais convincente para vender'], ['portugues', 'Traduzir para português'], ['ingles', 'Traduzir para inglês'], ['espanhol', 'Traduzir para espanhol']], 'corrigir')}</select></label><div class="r">${bt('ia-melhorar', 'Melhorar', '', 'pr')}${bt('ia-usar', 'Colocar na conversa')}</div><span class="d">Só o texto acima vai para a IA. Confira valores e datas antes de enviar.</span></div>`;
       },
       aniversarios() {
         const m = hoje().slice(5, 7), l = D.clientes.filter(c => String(c.nascimento || '').slice(5, 7) === m).sort((a, b) => a.nascimento.slice(8).localeCompare(b.nascimento.slice(8))), c = cli();
@@ -317,16 +354,53 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
       link() {
         return `<div class="k"><b>Conversar sem salvar o contato</b><label>Número com DDD<input id="lk-tel" placeholder="(19) 99999-9999"></label><label>Mensagem (opcional)<textarea id="lk-txt"></textarea></label><div class="r">${bt('lk-abrir', 'Abrir conversa', '', 'pr')}${bt('lk-copiar', 'Copiar link')}</div></div><p class="d">O link serve para o Instagram, o site ou a assinatura do e-mail: quem clica já cai na conversa.</p>`;
       },
+      async followup() {
+        const disp = await A.pref('fu_disp') || {}, l = D.semRetorno = (await A.semRetorno()).filter(x => disp[x.id] !== x.ultima_em).map(x => ({ ...x, dias: Math.floor((Date.now() - Date.parse(x.ultima_em)) / 864e5), nome: nomeCli(porId(x.cliente_id)) || x.nome || x.telefone }));
+        return FU.map((f, i) => { const g = l.filter(x => x.dias >= f[0] && (!FU[i + 1] || x.dias < FU[i + 1][0])); return `<h3>${f[1]} (${g.length})</h3>${g.slice(0, 40).map(x => `<div class="k"><b>${esc(x.nome)}</b><span class="d">${x.dias} dias · sua última mensagem: ${esc(String(x.ultima_msg || '').slice(0, 90))}</span><p>${esc(textoFu(x, f))}</p><div class="r"><button class="bt pr" data-a="fu-abrir" data-id="${esc(x.id)}" data-i="${i}">Abrir com o texto</button>${bt('fu-tirar', 'Tirar da lista', x.id)}</div></div>`).join('') || vazio('Ninguém.')}${g.length > 40 ? vazio(`Mostrando 40 de ${g.length}.`) : ''}`; }).join('') + '<p class="d">Conversas dos últimos 30 dias em que a última mensagem foi sua. As pessoais, de equipe e de fornecedores e as resolvidas ficam de fora.</p>';
+      },
+      google() {
+        const c = cli(), k = A.contato(), nome = c ? (c.contato || nomeCli(c)) : (k && k.nome) || '';
+        return `<div class="k"><b>Marcar na Agenda do Google</b><label>Assunto<input id="gg-tit" value="${esc(nome ? 'Reunião com ' + nome : 'Reunião')}"></label><div class="r"><input id="gg-dia" type="date" value="${mais(1)}" aria-label="Dia"><input id="gg-hora" type="time" value="10:00" aria-label="Hora"></div><label>Duração<select id="gg-dur">${opc([['30', '30 minutos'], ['60', '1 hora'], ['90', '1 hora e meia']], '60')}</select></label>${bt('gg-agenda', 'Abrir na Agenda', '', 'pr')}</div><div class="k"><b>Salvar nos Contatos do Google</b><span class="d">Copia o nome e o telefone e abre a tela de novo contato: é só colar.</span>${bt('gg-contato', 'Copiar e abrir Contatos', '', 'pr')}</div>`;
+      },
       async importar() {
-        const g = D.agenda = await A.agenda(), n = f => g.contatos.filter(f).length;
-        return `<div class="k"><b>Encontrei neste WhatsApp</b><p>${esc([`${n(p => p.salvo)} contatos salvos na agenda`, `${g.etiquetas.length} etiquetas${g.etiquetas.length ? ': ' + g.etiquetas.join(', ') : ''}`, `${n(p => p.etiquetas.length)} contatos com etiqueta ou lista`, g.listas.length ? 'Listas de transmissão: ' + g.listas.map(l => `${l.nome} (${l.total})`).join(', ') : 'Nenhuma lista de transmissão disponível no WhatsApp Web', g.semTel ? `${g.semTel} contatos sem número visível (não entram)` : ''].filter(Boolean).join('\n'))}</p></div>
-          <div class="k"><label>O que importar<select id="im-so">${opc([['etiquetas', 'Só quem tem etiqueta ou lista'], ['todos', 'Todos os contatos salvos']], 'etiquetas')}</select></label>${bt('importar', 'Conferir e importar', '', 'pr')}<span class="d">Entram no CRM como "Contato". Quem já está no CRM só ganha as etiquetas. Toda a equipe com login vê estes contatos.</span></div>`;
+        if (D.arquivo) D.agenda = D.arquivo.agenda; else D.agenda = await A.agenda();
+        const g = D.agenda, n = f => g.contatos.filter(f).length;
+        return `<div class="k"><b>Encontrei ${esc(D.arquivo ? 'no arquivo ' + D.arquivo.nome : A.fonteAgenda || 'neste WhatsApp')}</b><p>${esc([`${n(p => p.salvo)} contatos salvos na agenda`, `${g.etiquetas.length} etiquetas${g.etiquetas.length ? ': ' + g.etiquetas.join(', ') : ''}`, `${n(p => p.etiquetas.length)} contatos com etiqueta ou lista`, g.listas.length ? 'Listas de transmissão: ' + g.listas.map(l => `${l.nome} (${l.total})`).join(', ') : A.fonteAgenda || D.arquivo ? '' : 'Nenhuma lista de transmissão disponível no WhatsApp Web', g.semTel ? `${g.semTel} contatos sem número visível (não entram)` : ''].filter(Boolean).join('\n'))}</p></div>
+          <div class="k"><label>O que importar<select id="im-so">${opc([['etiquetas', 'Só quem tem etiqueta ou lista'], ['todos', 'Todos os contatos']], (!D.arquivo && pref.sinc) || (g.etiquetas.length ? 'etiquetas' : 'todos'))}</select></label>${bt('importar', 'Conferir e importar', '', 'pr')}<span class="d">Entram no CRM como "Contato". Quem já está no CRM só ganha as etiquetas. Toda a equipe com login vê estes contatos.</span></div>${D.arquivo ? '' : `<div class="k"><b>Sincronizar contatos</b><label class="ck"><input type="checkbox" id="im-sinc"${pref.sinc ? ' checked' : ''}>Trazer sozinho os contatos e etiquetas novos</label><span class="d">Usa a escolha de "O que importar", a cada 6 horas, com esta tela aberta neste computador.${pref.sincEm ? ' Última vez: ' + new Date(pref.sincEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) + '.' : ''}</span>${bt('sincronizar', 'Salvar e sincronizar agora')}</div>`}<div class="k"><label>Ou traga um arquivo de contatos (.vcf do celular ou .csv do Google)<input id="im-arq" type="file" accept=".vcf,.csv,text/vcard,text/csv"></label>${A.fonteAgenda ? '<span class="d">As etiquetas do WhatsApp só vêm pela extensão, neste mesmo ícone.</span>' : ''}</div>`;
       },
       config() {
-        return `<div class="k"><label>Seu nome nas mensagens<input id="cf-nome" value="${esc(pref.nome)}"></label><label class="ck"><input type="checkbox" id="cf-ass"${pref.assinar ? ' checked' : ''}>Assinar as mensagens montadas aqui</label><label>Chave PIX ({pix})<input id="cf-pix" value="${esc(pref.pix)}"></label><div class="r">${bt('salvar-cfg', 'Salvar', '', 'pr')}${bt('usar-pix', 'Colocar PIX na conversa')}</div><span class="d">Vale só para este computador.</span></div>${A.sair ? `<div class="k"><span class="d">Conectado como ${esc(A.email)}</span>${bt('sair', 'Sair da extensão')}</div>` : ''}`;
+        return `<div class="k"><label>Seu nome nas mensagens<input id="cf-nome" value="${esc(pref.nome)}"></label><label class="ck"><input type="checkbox" id="cf-ass"${pref.assinar ? ' checked' : ''}>Assinar as mensagens montadas aqui</label><label>Chave PIX ({pix})<input id="cf-pix" value="${esc(pref.pix)}"></label><div class="r">${bt('salvar-cfg', 'Salvar', '', 'pr')}${bt('usar-pix', 'Colocar PIX na conversa')}</div><span class="d">Vale só para este computador.</span></div>
+          ${A.privacidade ? `<div class="k"><b>Privacidade na tela</b>${PRIV.map(([k, t]) => `<label class="ck"><input type="checkbox" id="pv-${k}"${(pref.priv || {})[k] ? ' checked' : ''}>${t}</label>`).join('')}${bt('salvar-priv', 'Aplicar')}<span class="d">Fica desfocado até você passar o mouse por cima.</span></div>` : ''}
+          <div class="k"><b>Backup e planilha</b><div class="r">${bt('backup', 'Baixar backup')}${bt('planilha', 'Planilha de contatos')}</div><label>Restaurar um backup<input id="bk-arq" type="file" accept=".json,application/json"></label><span class="d">Restaurar só traz de volta o que não existe mais. Nada do que está aqui é trocado.</span></div>
+          <div class="k"><label>Rastrear encomenda dos Correios<input id="en-cod" placeholder="AA123456789BR"></label>${bt('rastrear', 'Copiar código e abrir Correios')}</div>${A.sair ? `<div class="k"><span class="d">Conectado como ${esc(A.email)}</span>${bt('sair', 'Sair da extensão')}</div>` : ''}`;
       },
     };
+    // Sincronização: só acrescenta contatos e etiquetas; não apaga nem troca dados. O id sai do telefone, para duas abas não duplicarem
+    let sincronizando = false;
+    async function sincronizar(ja) {
+      if (sincronizando || !A.agenda || !D.pronto || !pref.sinc || (!ja && Date.now() - (pref.sincEm || 0) < 6 * 36e5)) return null;
+      sincronizando = true;
+      try {
+        const ag = await A.agenda(); if (!ag.contatos.length) return null;
+        await carregar(); if (!pref.sinc) return null;
+        const ids = new Set(D.clientes.map(c => c.id)), pl = planoImportacao(ag, D.clientes, pref.sinc, p => { const i = 'wa' + chaveTel(p.tel); return ids.has(i) || i === 'wa' ? uid() : i; });
+        for (let i = 0; i < pl.linhas.length; i += 200) await A.salvarLote(pl.linhas.slice(i, i + 200));
+        pref = { ...pref, sincEm: Date.now() }; await A.setPref('painel', pref); if (pl.linhas.length) await carregar();
+        return pl;
+      } finally { sincronizando = false; }
+    }
+    const PRIV = [['fotos', 'Fotos de perfil'], ['nomes', 'Nomes dos contatos'], ['midia', 'Fotos e vídeos das conversas'], ['ultima', 'Última mensagem na lista'], ['msgs', 'Todas as mensagens da conversa']];
+    const TB_BK = ['crm_clientes', 'crm_negocios', 'crm_atividades', 'crm_tarefas', 'crm_vencimentos', 'crm_config'];
+    const baixar = (nome, texto, tipo) => { const u = URL.createObjectURL(new Blob([texto], { type: tipo })), a = document.createElement('a'); a.href = u; a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(u), 3000); };
+    async function restaurar(texto) {
+      let j; try { j = JSON.parse(texto); } catch (_) { j = null; } if (!j || j.tipo !== 'backup-crm-jcr' || !j.tabelas) return avisar('Este arquivo não é um backup do CRM.');
+      let n = 0; for (const t of TB_BK) { const tem = new Set((await A.ler(t)).map(x => x.id)); for (const x of j.tabelas[t] || []) if (x && typeof x.id === 'string' && x.dados && typeof x.dados === 'object' && !tem.has(x.id)) { await A.salvar(t, x.id, x.dados); n++; } }
+      await recarregar(n ? n + ' itens recuperados.' : 'Nada faltando: já está tudo aqui.');
+    }
     const seletor = t => `<div class="k"><span class="d">${esc(t)}</span><select id="sel-cli" aria-label="Cliente">${optCli('')}</select></div>`;
+    const opcoesRobo = (r, pai = '', nivel = 0) => nivel > 5 ? [] : (r.opcoes || []).filter(o => (o.pai || '') === pai).flatMap((o, i) => [[o, i + 1, nivel], ...opcoesRobo(r, o.id, nivel + 1)]);
+    const FU = [[2, 'De 2 a 4 dias sem resposta', 'Oi, {contato}, tudo bem? Conseguiu ver a minha última mensagem? Se ficou alguma dúvida, me conta que eu te ajudo.'], [5, 'De 5 a 8 dias sem resposta', 'Oi, {contato}! Passando para saber se ainda faz sentido seguirmos com esse assunto. Posso te ligar rapidinho para resolver?'], [9, '9 dias ou mais sem resposta', 'Oi, {contato}! Como não tive retorno, vou encerrar este atendimento por enquanto. Se quiser retomar, é só me chamar por aqui.']];
+    const textoFu = (x, f) => preencher(f[2], { contato: chaveTel(x.nome) ? '' : x.nome });
     function cardNeg(n) { const c = porId(n.clienteId), s = SERVICOS.find(x => x[0] === n.servico) || SERVICOS[5]; return `<div class="k"><b>${esc(nomeCli(c) || 'Cliente removido')}</b><span class="d">${esc(s[1])} · ${brl(valorNeg(n))}${n.titulo ? ' · ' + esc(n.titulo) : ''}</span><div class="r"><select class="mv" data-id="${esc(n.id)}" aria-label="Etapa">${opc(ETAPAS, n.etapa)}</select>${c && c.whatsapp ? bt('conversar', 'Conversa', c.id) : ''}</div></div>`; }
     function cardVenc(x) { const c = porId(x.clienteId); return `<div class="k ${x.data < hoje() ? 'al' : ''}"><b>${esc(nomeCli(c) || 'Cliente removido')}</b><span class="d">${esc(TIPOS_VENC[x.tipo] || 'Vencimento')} · ${br(x.data)}</span>${c && c.whatsapp ? bt('avisar-venc', 'Avisar o cliente', x.id) : ''}</div>`; }
 
@@ -338,7 +412,7 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
       if (!D.pronto) { corpo.innerHTML = vazio('Carregando…'); return; }
       try { const h = await TELAS[atual](); if (minha === seq) { corpo.innerHTML = h; sujo = false; } } catch (e) { if (minha === seq) corpo.innerHTML = vazio(e.message || 'Não foi possível carregar.'); }
     }
-    async function abrir(f) {
+    async function abrir(f) { D.arquivo = null;
       if (f === 'privado') { $('[data-f=privado]').classList.toggle('on', A.privado()); return; }
       atual = atual === f ? '' : f; busca = '';
       sh.querySelectorAll('.barra button').forEach(b => b.classList.toggle('on', b.dataset.f === 'privado' ? b.classList.contains('on') : b.dataset.f === atual));
@@ -388,17 +462,17 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
       async 'salvar-ficha'(id) { await A.salvar('crm_clientes', id, { status: v('fc-status'), responsavel: v('fc-resp'), contato: v('fc-contato'), whatsapp: v('fc-tel'), email: v('fc-email'), atualizadoEm: Date.now() }); await recarregar('Ficha salva.'); },
       'usar-rapida': (id, b) => usar(preencher(passos(rapidas().find(r => r.id === id).texto)[Number(b.dataset.p) || 0], ctx(cli()))),
       async 'usar-midia'(id) { avisar('Buscando o arquivo…'); avisar(await A.inserirMidia(rapidas().find(r => r.id === id).midia)); },
-      'ed-rapida'(id) { const r = rapidas().find(x => x.id === id); sh.getElementById('rp-id').value = r.id; sh.getElementById('rp-tit').value = r.titulo; sh.getElementById('rp-txt').value = r.texto; sh.getElementById('rp-cat').value = r.categoria || ''; sh.getElementById('rp-t').textContent = 'Editar resposta'; sh.getElementById('rp-tit').focus(); },
-      async 'salvar-rapida'() { const titulo = v('rp-tit'), texto = v('rp-txt'), id = v('rp-id'), categoria = v('rp-cat'), arq = (sh.getElementById('rp-arq') || {}).files; if (!titulo || (!texto && !(arq && arq[0]) && !(rapidas().find(r => r.id === id) || {}).midia)) return avisar('Preencha o título e o texto (ou escolha um arquivo).'); let midia; if (arq && arq[0]) { if (arq[0].size > 15 * 1048576) return avisar('Arquivo muito grande (máximo 15 MB).'); avisar('Guardando o arquivo…'); midia = await A.guardarMidia(arq[0]); } await carregarSo(); if (!midia && !v('rp-semarq')) midia = (rapidas().find(r => r.id === id) || {}).midia; const ext = midia ? { midia } : {}; const l = rapidas().slice(), i = l.findIndex(r => r.id === id); if (i >= 0) l[i] = { id, titulo, texto, categoria, ...ext }; else l.push({ id: uid(), titulo, texto, categoria, ...ext }); await salvarRapidas(l); await recarregar('Resposta salva.'); },
+      'ed-rapida'(id) { const r = rapidas().find(x => x.id === id); sh.getElementById('rp-id').value = r.id; sh.getElementById('rp-tit').value = r.titulo; sh.getElementById('rp-txt').value = r.texto; sh.getElementById('rp-cat').value = r.categoria || ''; sh.getElementById('rp-atl').value = r.atalho || ''; sh.getElementById('rp-t').textContent = 'Editar resposta'; sh.getElementById('rp-tit').focus(); },
+      async 'salvar-rapida'() { const titulo = v('rp-tit'), texto = v('rp-txt'), id = v('rp-id'), categoria = v('rp-cat'), arq = (sh.getElementById('rp-arq') || {}).files; if (!titulo || (!texto && !(arq && arq[0]) && !(rapidas().find(r => r.id === id) || {}).midia)) return avisar('Preencha o título e o texto (ou escolha um arquivo).'); let midia; if (arq && arq[0]) { if (arq[0].size > 15 * 1048576) return avisar('Arquivo muito grande (máximo 15 MB).'); avisar('Guardando o arquivo…'); midia = await A.guardarMidia(arq[0]); } await carregarSo(); if (!midia && !v('rp-semarq')) midia = (rapidas().find(r => r.id === id) || {}).midia; const ext = midia ? { midia } : {}; let atl = semAcento(v('rp-atl')).replace(/[^a-z0-9-]/g, ''); if (atl) { atl = '/' + atl; if (['/pix', '/nome'].includes(atl) || rapidas().some(r => r.id !== id && r.atalho === atl)) return avisar('O atalho ' + atl + ' já existe.'); ext.atalho = atl; } const l = rapidas().slice(), i = l.findIndex(r => r.id === id); if (i >= 0) l[i] = { id, titulo, texto, categoria, ...ext }; else l.push({ id: uid(), titulo, texto, categoria, ...ext }); await salvarRapidas(l); await recarregar('Resposta salva.'); },
       async 'del-rapida'(id) { await carregarSo(); await salvarRapidas(rapidas().filter(r => r.id !== id)); await recarregar('Resposta excluída.'); },
       async 'salvar-nota'(id) { const t = v('nt-txt'); if (!t) return avisar('Escreva a anotação.'); await nota(id, t, v('nt-tipo')); await recarregar('Anotação salva.'); },
       async 'novo-neg'() { const c = v('ng-cli'), s = SERVICOS.find(x => x[0] === v('ng-serv')); if (!c) return avisar('Escolha o cliente.'); await A.salvar('crm_negocios', uid(), { clienteId: c, etapa: 'novo', servico: s[0], cobranca: s[2], valor: Number(v('ng-valor')) || 0, bant: {}, origem: 'WhatsApp', responsavel: eu(), previsao: mais(30), criadoEm: Date.now(), etapaDesde: Date.now(), atualizadoEm: Date.now() }); await nota(c, 'Negócio criado: ' + s[1]); await recarregar('Negócio criado.'); },
       async perder(id, b) { const n = D.negocios.find(x => x.id === id); await A.salvar('crm_negocios', id, { etapa: 'perdido', motivoPerda: b.dataset.m, etapaDesde: Date.now(), fechadoEm: Date.now(), atualizadoEm: Date.now() }); await nota(n.clienteId, `Etapa: Perdido (motivo: ${b.dataset.m})`); await recarregar('Negócio marcado como perdido.'); },
       conversar: id => A.abrir(waNum(porId(id).whatsapp), ''),
       async 'nova-tarefa'() { const t = v('tf-tit'); if (!t) return avisar('Escreva o que fazer.'); await novaTarefa({ titulo: t, clienteId: v('tf-cli'), vencimento: v('tf-dia'), hora: v('tf-hora'), responsavel: v('tf-resp') }); await recarregar('Lembrete criado.'); },
-      async feita(id) { const t = D.tarefas.find(x => x.id === id); await A.salvar('crm_tarefas', id, { feita: true, feitaEm: Date.now() }); if (t.repetir) await novaTarefa({ titulo: t.titulo, clienteId: t.clienteId, vencimento: proxima(t.vencimento, t.repetir), hora: t.hora, telefone: t.telefone, mensagem: t.mensagem, repetir: t.repetir, responsavel: t.responsavel || '' }); if (t.clienteId) await nota(t.clienteId, (t.mensagem ? 'Mensagem agendada enviada: ' + t.mensagem : 'Tarefa concluída: ' + t.titulo), t.mensagem ? 'whatsapp' : 'nota'); await recarregar('Concluído.'); },
+      async feita(id) { const t = D.tarefas.find(x => x.id === id); await A.salvar('crm_tarefas', id, { feita: true, feitaEm: Date.now() }); if (t.repetir) await novaTarefa({ titulo: t.titulo, clienteId: t.clienteId, vencimento: proxima(t.vencimento, t.repetir), hora: t.hora, telefone: t.telefone, mensagem: t.mensagem, repetir: t.repetir, auto: t.auto || '', responsavel: t.responsavel || '' }); if (t.clienteId) await nota(t.clienteId, (t.mensagem ? 'Mensagem agendada enviada: ' + t.mensagem : 'Tarefa concluída: ' + t.titulo), t.mensagem ? 'whatsapp' : 'nota'); await recarregar('Concluído.'); },
       async 'del-tarefa'(id) { await A.apagar('crm_tarefas', id); await recarregar('Excluído.'); },
-      async agendar(id) { const tel = waNum(v('ag-tel')), txt = v('ag-txt'), dia = v('ag-dia'), hora = v('ag-hora'); if (tel.length < 12) return avisar('Informe o número com DDD.'); if (!txt || !dia || !hora) return avisar('Preencha a mensagem, o dia e a hora.'); if (dia + hora <= hoje() + new Date().toTimeString().slice(0, 5)) return avisar('Escolha um horário que ainda não passou.'); const c = porId(id); await novaTarefa({ titulo: 'Mensagem para ' + (c && chaveTel(c.whatsapp) === chaveTel(tel) ? nomeCli(c) : tel), clienteId: c && chaveTel(c.whatsapp) === chaveTel(tel) ? c.id : '', vencimento: dia, hora, telefone: tel, mensagem: txt, repetir: v('ag-rep') }); await recarregar('Mensagem agendada.'); },
+      async agendar(id) { const tel = waNum(v('ag-tel')), txt = v('ag-txt'), dia = v('ag-dia'), hora = v('ag-hora'); if (tel.length < 12) return avisar('Informe o número com DDD.'); if (!txt || !dia || !hora) return avisar('Preencha a mensagem, o dia e a hora.'); if (dia + hora <= hoje() + new Date().toTimeString().slice(0, 5)) return avisar('Escolha um horário que ainda não passou.'); const c = porId(id); await novaTarefa({ titulo: 'Mensagem para ' + (c && chaveTel(c.whatsapp) === chaveTel(tel) ? nomeCli(c) : tel), clienteId: c && chaveTel(c.whatsapp) === chaveTel(tel) ? c.id : '', vencimento: dia, hora, telefone: tel, mensagem: txt, repetir: v('ag-rep'), auto: v('ag-auto') ? A.dispositivo : '' }); await recarregar('Mensagem agendada.'); },
       mandar(id) { const t = D.tarefas.find(x => x.id === id); A.abrir(t.telefone, assinar(t.mensagem)); },
       async tag(e) { const c = cli(), s = new Set(c.etiquetas || []); if (s.has(e)) s.delete(e); else s.add(e); await A.salvar('crm_clientes', c.id, { etiquetas: [...s] }); await recarregar(); },
       async 'nova-tag'(id) { const e = v('et-nova'); if (!e) return; const c = porId(id); await A.salvar('crm_clientes', id, { etiquetas: [...new Set([...(c.etiquetas || []), e])] }); await recarregar('Etiqueta adicionada.'); },
@@ -436,10 +510,16 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
       },
       async 'au-continuar'() { camp = await A.pref('campanha'); camp.auto.desde = camp.itens.filter(x => x.feito && x.feito !== 'enviando').length; camp.auto.aviso = ''; await A.setPref('campanha', camp); A.envio.comecar(); await pintar(); },
       async 'au-parar'() { if (A.envio) await A.envio.parar(); camp = await A.pref('campanha'); if (camp) { camp.auto = null; camp.itens.forEach(x => { delete x.abertoEm; if (x.feito === 'enviando') x.feito = 'duvida'; }); await A.setPref('campanha', camp); } await pintar(); },
-      async 'ro-liga'() { await carregar(); const r = D.robo || {}; if (!r.ativo && !(r.canais || []).length) return avisar('Escolha o número e salve antes de ligar.'); if (!r.ativo && !r.saudacao && !r.foraHorario && !(r.regras || []).length) return avisar('Escreva pelo menos uma resposta e salve antes de ligar.'); await A.salvar('crm_config', 'chatbot', { ativo: !r.ativo }); await recarregar(r.ativo ? 'Robô desligado.' : 'Robô ligado.'); },
+      async 'ro-liga'() { await carregar(); const r = D.robo || {}; if (!r.ativo && !(r.canais || []).length) return avisar('Escolha o número e salve antes de ligar.'); if (!r.ativo && !r.saudacao && !r.foraHorario && !(r.regras || []).length && !(r.opcoes || []).length) return avisar('Escreva pelo menos uma resposta e salve antes de ligar.'); await A.salvar('crm_config', 'chatbot', { ativo: !r.ativo }); await recarregar(r.ativo ? 'Robô desligado.' : 'Robô ligado.'); },
       async 'ro-salvar'() { const m = c => [...sh.querySelectorAll(c)].filter(x => x.checked).map(x => x.value); if (v('ro-ini') >= v('ro-fim')) return avisar('Confira o horário de atendimento.'); await A.salvar('crm_config', 'chatbot', { canais: m('.ro-canal'), dias: m('.ro-dia').map(Number), saudacao: v('ro-sau'), foraHorario: v('ro-fora'), inicio: v('ro-ini'), fim: v('ro-fim'), pausaHoras: Number(v('ro-pausa')) }); await recarregar('Robô salvo.'); },
+      async 'ro-opcao'() { const titulo = v('op-tit'), resposta = v('op-res'), pai = v('op-pai'), humano = v('op-hum'); if (!titulo || !resposta) return avisar('Preencha a opção e a resposta.'); await carregar(); const l = (D.robo || {}).opcoes || []; if (l.filter(o => (o.pai || '') === pai).length >= 9) return avisar('Máximo de 9 opções em cada menu.'); await A.salvar('crm_config', 'chatbot', { opcoes: [...l, { id: uid(), pai, titulo, resposta, humano }] }); await recarregar('Opção adicionada.'); },
+      async 'del-opcao'(id) { await carregar(); const l = (D.robo || {}).opcoes || [], fora = new Set([id]); for (let n = -1; n !== fora.size;) { n = fora.size; l.forEach(o => { if (fora.has(o.pai)) fora.add(o.id); }); } await A.salvar('crm_config', 'chatbot', { opcoes: l.filter(o => !fora.has(o.id)) }); await recarregar('Opção excluída.'); },
       async 'ro-regra'() { const palavras = v('ro-pal'), resposta = v('ro-res'), humano = v('ro-hum'); if (!palavras || !resposta) return avisar('Preencha as palavras e a resposta.'); await carregar(); await A.salvar('crm_config', 'chatbot', { regras: [...((D.robo || {}).regras || []), { id: uid(), palavras, resposta, humano }] }); await recarregar('Resposta adicionada.'); },
       async 'del-regra'(id) { await carregar(); await A.salvar('crm_config', 'chatbot', { regras: ((D.robo || {}).regras || []).filter(x => x.id !== id) }); await recarregar('Resposta excluída.'); },
+      'fu-abrir'(id, b) { const x = D.semRetorno.find(y => y.id === id); return A.abrir(waNum(x.telefone), assinar(textoFu(x, FU[Number(b.dataset.i)]))); },
+      async 'fu-tirar'(id) { const d = await A.pref('fu_disp') || {}; d[id] = D.semRetorno.find(y => y.id === id).ultima_em; await A.setPref('fu_disp', d); await pintar(); },
+      'gg-agenda'() { const d = v('gg-dia'), h = v('gg-hora'); if (!d || !h) return avisar('Informe o dia e a hora.'); const f = x => isoLocal(x).replace(/-/g, '') + 'T' + x.toTimeString().slice(0, 8).replace(/:/g, ''), i = new Date(d + 'T' + h), k = A.contato(), c = cli(); window.open('https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: v('gg-tit'), dates: f(i) + '/' + f(new Date(i.getTime() + Number(v('gg-dur')) * 60000)), ctz: 'America/Sao_Paulo', details: ['WhatsApp', (c && c.whatsapp) || (k && k.tel)].filter(Boolean).join(': ') }), '_blank', 'noopener'); },
+      async 'gg-contato'() { const c = cli(), k = A.contato(); if (!c && !k) return avisar('Abra uma conversa primeiro.'); await navigator.clipboard.writeText([c ? c.contato || nomeCli(c) : k.nome, '+' + waNum((c && c.whatsapp) || k.tel)].join('\n')); window.open('https://contacts.google.com/new', '_blank', 'noopener'); avisar('Nome e telefone copiados.'); },
       async 'ia-melhorar'(_, b) { const t = v('ia-txt'); if (!t) return avisar('Escreva o texto primeiro.'); b.textContent = 'Melhorando…'; try { const n = await A.melhorar(t, v('ia-est')), e = sh.getElementById('ia-txt'); if (e) e.value = n; } finally { b.textContent = 'Melhorar'; } },
       async 'ia-usar'() { const t = v('ia-txt'); if (!t) return avisar('Escreva o texto primeiro.'); if (await A.inserir(t, true)) avisar('Texto na conversa. Confira e envie.'); else avisar('Abra uma conversa para usar o texto.'); },
       'cp-abrir'() { const x = camp.itens.find(y => !y.feito); return A.abrir(x.tel, x.texto); },
@@ -452,7 +532,20 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
       async finalizar(id) { const o = v('tr-obs'); await nota(id, 'Atendimento finalizado' + (o ? ': ' + o : ''), 'whatsapp'); await recarregar('Atendimento finalizado e registrado.'); },
       exportar() { const q = x => '"' + String(x == null ? '' : x).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""') + '"', a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + [['Nome', 'Contato', 'WhatsApp', 'E-mail', 'CPF/CNPJ', 'Situação', 'Etiquetas'], ...D.clientes.map(c => [nomeCli(c), c.contato, c.whatsapp, c.email, c.documento, (STATUS.find(s => s[0] === c.status) || [])[1], (c.etiquetas || []).join(', ')])].map(l => l.map(q).join(';')).join('\r\n')], { type: 'text/csv' })); a.download = 'contatos-jcr.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); avisar('Arquivo baixado.'); },
       'usar-pix'() { if (!pref.pix) return avisar('Salve a chave PIX primeiro.'); return usar('Segue a nossa chave PIX: ' + pref.pix); },
-      async 'salvar-cfg'() { pref = { nome: v('cf-nome'), assinar: v('cf-ass'), pix: v('cf-pix') }; await A.setPref('painel', pref); avisar('Salvo.'); },
+      async 'salvar-cfg'() { pref = { ...pref, nome: v('cf-nome'), assinar: v('cf-ass'), pix: v('cf-pix') }; await A.setPref('painel', pref); avisar('Salvo.'); },
+      async sincronizar() {
+        const liga = v('im-sinc'); pref = { ...pref, sinc: liga ? v('im-so') : '' }; await A.setPref('painel', pref); if (!liga) return avisar('Sincronização desligada.');
+        const pl = await sincronizar(true); await pintar(); avisar(pl ? `Sincronizado: ${pl.novos} novos e ${pl.atualizados} atualizados.` : 'Nada para sincronizar agora.');
+      },
+      async 'salvar-priv'() { pref = { ...pref, priv: Object.fromEntries(PRIV.map(([k]) => [k, v('pv-' + k)])) }; await A.setPref('painel', pref); A.privacidade(pref.priv); avisar('Privacidade aplicada.'); },
+      async backup() { const tabelas = {}; for (const t of TB_BK) tabelas[t] = (await A.ler(t)).map(x => ({ id: x.id, dados: x.dados })); baixar(`backup-crm-${hoje()}.json`, JSON.stringify({ tipo: 'backup-crm-jcr', feitoEm: new Date().toISOString(), tabelas }), 'application/json'); avisar('Backup baixado. Guarde em lugar seguro: tem dados dos clientes.'); },
+      async planilha() {
+        const at = lin(await A.ler('crm_atividades')), q = s => { s = String(s == null ? '' : s); return '"' + (/^[=+@-]/.test(s) ? "'" + s : s).replace(/"/g, '""') + '"'; };
+        const l = D.clientes.map(c => [nomeCli(c), c.contato, c.whatsapp, c.email, c.documento, c.status, (c.tags || []).join(', '), at.filter(a => a.clienteId === c.id && a.tipo === 'nota').map(a => a.texto).join(' | ')]);
+        if (!l.length) return avisar('Ainda não há contatos no CRM.');
+        baixar(`contatos-${hoje()}.csv`, '\ufeff' + [['Nome', 'Contato', 'WhatsApp', 'E-mail', 'CNPJ/CPF', 'Situação', 'Etiquetas', 'Anotações'], ...l].map(r => r.map(q).join(';')).join('\r\n'), 'text/csv;charset=utf-8'); avisar('Planilha baixada.');
+      },
+      async rastrear() { const c = v('en-cod').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(c)) return avisar('Confira o código: são 2 letras, 9 números e 2 letras.'); await navigator.clipboard.writeText(c); window.open('https://rastreamento.correios.com.br/app/index.php', '_blank', 'noopener'); avisar('Código copiado. É só colar.'); },
       sair: () => A.sair(),
     };
     const carregarSo = carregar; // relê antes de gravar listas da equipe, para não apagar o que outra pessoa salvou
@@ -470,6 +563,8 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
       try {
         if (t.classList.contains('mv')) await mover(t.dataset.id, t.value);
         else if (t.id === 'sel-cli') { escolhido = t.value; await pintar(); }
+        else if (t.id === 'bk-arq' && t.files[0]) await restaurar(await t.files[0].text());
+        else if (t.id === 'im-arq' && t.files[0]) { const a = t.files[0]; D.arquivo = { nome: a.name, agenda: lerContatos(await a.text()) }; await pintar(); }
         else if (t.id === 'rp-filtro') { filtroCat = t.value; await pintar(); }
         else if (t.id === 'et-filtro') { filtroTag = t.value; await pintar(); }
         else if (t.id === 'dc-serv') { busca = t.value; await pintar(); }
@@ -481,15 +576,22 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
     const digitando = () => { const a = sh.activeElement; return a && /INPUT|TEXTAREA|SELECT/.test(a.tagName); };
     return {
       host, abrir, raiz: sh,
-      iniciar: () => carregar().then(() => pintar(), () => {}),
+      iniciar: () => {
+        const rel = setInterval(() => { if (!host.isConnected) return clearInterval(rel); if (!sujo) sincronizar().catch(() => {}); }, 60000);
+        return carregar().then(() => pintar(), () => {});
+      },
       // chamado quando a conversa aberta muda: nunca mantém o cliente anterior nem o texto dele
       trocouConversa() { escolhido = ''; ultimoCnpj = null; if (atual) pintar(); },
       async revisar() { try { await carregar(); if (atual && !sujo && !digitando()) await pintar(); } catch (_) { /* tenta de novo depois */ } },
       remover() { host.remove(); },
+      // usados pelo envio agendado da extensão
+      // texto do atalho digitado na conversa (/pix, /nome ou os das respostas rápidas); '' se não existir
+      atalho(a) { a = semAcento(a); const x = ctx(cli()); if (a === '/pix') return pref.pix || ''; if (a === '/nome') return String(x.contato || '').split(' ')[0]; const r = rapidas().find(y => y.atalho === a); return r && r.texto ? preencher(passos(r.texto)[0], x) : ''; },
+      tarefas: () => D.tarefas, textoDe: t => assinar(t.mensagem), concluir: id => ACOES.feita(id),
     };
   }
 
-  const api = { montar, chaveTel, acharCliente, preencher, waNum, esc, vencida, resumoCnpj, letras, passoEnvio, passos, proxima, publico, montarAgenda, planoImportacao };
+  const api = { montar, chaveTel, acharCliente, preencher, waNum, esc, vencida, resumoCnpj, agendadaVez, lerContatos, letras, passoEnvio, passos, proxima, publico, montarAgenda, planoImportacao };
   raiz.JCRPainel = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

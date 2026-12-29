@@ -4706,11 +4706,13 @@ async function irpfDelPf(id){if(!confirm('Excluir este cliente?'))return;await s
 
 
 // ── UPLOAD ARQUIVOS IRPF ──
+// Os arquivos só abrem para quem está logado: usa a sessão da pessoa, não a chave pública
+async function irpfToken(){const{data:{session}}=await sb.auth.getSession();if(!session){toast('Entre de novo no Portal para usar os arquivos','error');throw new Error('sem sessão');}return session.access_token;}
 async function irpfUpload(input, cat){
   if(!irpfEid){toast('Salve o cliente primeiro','error');return;}
   for(const file of input.files){
     const path=`${irpfEid}/${cat}/${file.name}`;
-    const r=await fetch(`${SUPABASE_URL}/storage/v1/object/Documentos/${path}`,{method:'POST',headers:{'apikey':SUPABASE_KEY,'Authorization':`Bearer ${SUPABASE_KEY}`,'Content-Type':file.type||'application/octet-stream','x-upsert':'true'},body:file});
+    const r=await fetch(`${SUPABASE_URL}/storage/v1/object/Documentos/${path}`,{method:'POST',headers:{'apikey':SUPABASE_KEY,'Authorization':`Bearer ${await irpfToken()}`,'Content-Type':file.type||'application/octet-stream','x-upsert':'true'},body:file});
     if(r.ok){irpfAddArquivo(cat,file.name,path);}else{toast('Erro ao enviar '+file.name,'error');}
   }
   input.value='';
@@ -4722,13 +4724,13 @@ function irpfAddArquivo(cat,nome,path){
   lista.appendChild(item);
 }
 async function irpfAbrirArq(path){
-  const r=await fetch(`${SUPABASE_URL}/storage/v1/object/sign/Documentos/${path}`,{method:'POST',headers:{'apikey':SUPABASE_KEY,'Authorization':`Bearer ${SUPABASE_KEY}`,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
+  const r=await fetch(`${SUPABASE_URL}/storage/v1/object/sign/Documentos/${path}`,{method:'POST',headers:{'apikey':SUPABASE_KEY,'Authorization':`Bearer ${await irpfToken()}`,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
   if(r.ok){const d=await r.json();if(d.signedURL)window.open(`${SUPABASE_URL}/storage/v1${d.signedURL}`,'_blank');}
 }
 async function irpfCarregarArquivos(id){
   ['declaracao','documentos','informe'].forEach(cat=>{const el=document.getElementById(`irpf-lista-${cat}`);if(el)el.innerHTML='';});
   for(const cat of['declaracao','documentos','informe']){
-    try{const r=await fetch(`${SUPABASE_URL}/storage/v1/object/list/Documentos`,{method:'POST',headers:{'apikey':SUPABASE_KEY,'Authorization':`Bearer ${SUPABASE_KEY}`,'Content-Type':'application/json'},body:JSON.stringify({prefix:`${id}/${cat}/`,limit:100})});if(!r.ok)continue;const data=await r.json();if(Array.isArray(data))data.filter(f=>f.name&&f.name!=='.emptyFolderPlaceholder').forEach(f=>irpfAddArquivo(cat,f.name,`${id}/${cat}/${f.name}`));}catch(e){}
+    try{const r=await fetch(`${SUPABASE_URL}/storage/v1/object/list/Documentos`,{method:'POST',headers:{'apikey':SUPABASE_KEY,'Authorization':`Bearer ${await irpfToken()}`,'Content-Type':'application/json'},body:JSON.stringify({prefix:`${id}/${cat}/`,limit:100})});if(!r.ok)continue;const data=await r.json();if(Array.isArray(data))data.filter(f=>f.name&&f.name!=='.emptyFolderPlaceholder').forEach(f=>irpfAddArquivo(cat,f.name,`${id}/${cat}/${f.name}`));}catch(e){}
   }
 }
 

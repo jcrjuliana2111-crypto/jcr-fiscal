@@ -290,6 +290,8 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
 @media (prefers-reduced-motion:no-preference){.card,.btn,.tab{transition:border-color .12s,background .12s}}
 .qr{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;background:#fff;border-radius:var(--r);border:1px solid var(--line)}
 .qr img{width:260px;height:260px;image-rendering:pixelated}
+/* Barra de ferramentas da direita */
+@media (min-width:761px){html.com-ferr body{padding-right:52px}html.com-ferr #jcr-maju-pill{right:68px!important}}
 </style>
 </head>
 <body>
@@ -322,6 +324,7 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
       <div><h2>Painel</h2><p id="painel-data"></p></div>
       <div class="toolbar">
         <select id="p-resp" aria-label="Responsável"></select>
+        <a class="btn" href="jcr-crm-whatsapp.zip" download title="Baixar a extensão do CRM para o WhatsApp Web. O passo a passo está em Como usar.">⬇ Extensão WhatsApp</a>
         <button class="btn primary" data-act="novo-negocio">+ Novo negócio</button>
       </div>
     </div>
@@ -346,6 +349,7 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
         <select id="cv-canal" aria-label="Canal"></select>
         <select id="cv-status" aria-label="Situação"><option value="aberta">Abertas</option><option value="nao_lidas">Não lidas</option><option value="resolvida">Resolvidas</option><option value="">Todas</option></select>
         <select id="cv-resp" aria-label="Responsável"></select>
+        <a class="btn" href="jcr-crm-whatsapp.zip" download title="Baixar a extensão do CRM para o WhatsApp Web. O passo a passo está em Como usar.">⬇ Extensão WhatsApp</a>
         <button class="btn" id="cv-canais-btn">Canais</button>
       </div>
     </div>
@@ -641,7 +645,18 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
       <div class="rule"><span class="ok">✓</span><p><b>Card amarelo é alerta.</b> Faixa amarela no card significa mais de 7 dias parado na mesma etapa.</p></div>
     </div>
 
-    <div class="sec-title">5. Dicas rápidas</div>
+    <div class="sec-title">5. Extensão para o WhatsApp Web</div>
+    <div class="panel prose">
+      <p>A barra de ícones da direita também funciona <b>dentro do WhatsApp Web</b>, com a ficha do cliente, o funil e os lembretes ao lado da conversa.</p>
+      <ol>
+        <li><a class="btn sm primary" href="jcr-crm-whatsapp.zip" download>Baixar a extensão</a> e extraia a pasta para um lugar fixo (ex.: Documentos\Extensoes).</li>
+        <li>No Chrome, abra <b>chrome://extensions</b> e ligue o <b>Modo do desenvolvedor</b>.</li>
+        <li>Clique em <b>Carregar sem compactação</b> e escolha a pasta <b>jcr-crm-whatsapp</b>.</li>
+        <li>Clique no ícone da extensão, entre com o login do Portal e abra o WhatsApp Web.</li>
+      </ol>
+    </div>
+
+    <div class="sec-title">6. Dicas rápidas</div>
     <div class="grid2">
       <div class="panel prose">
         <ul>
@@ -703,6 +718,7 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
 <dialog id="det" class="side"><div class="dlg" id="det-in"></div></dialog>
 <div class="toast" id="toast" hidden role="status"></div>
 
+<script src="../extensao-crm/painel.js"></script>
 <script>
 (() => {
 "use strict";
@@ -1815,6 +1831,49 @@ function aoVivo(){
     else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") estado("Atualiza ao voltar para a aba");
   });
 }
+/* ========== Barra de ferramentas (a mesma da extensão do WhatsApp: extensao-crm/painel.js) ========== */
+function montarFerramentas(){
+  if (!window.JCRPainel || !matchMedia("(min-width: 761px)").matches) return;
+  const falha = e => { if (e) throw new Error(errMsg(e)); };
+  const colDe = t => Object.keys(TAB).find(k => TAB[k] === t);
+  const conv = () => view === "conversas" && CV.atual ? CV.conversas.get(CV.atual) : null;
+  const p = JCRPainel.montar({
+    email: usuario.email, avisa: false,
+    ferramentas: ["rapidas","notas","agendar","etiquetas","docs","cobranca","cnpj","link","config"],
+    contato: () => { const cv = conv(); if (!cv) return null; const c = clienteDaConversa(cv); return {nome: cv.nome || cv.telefone || "", tel: cv.telefone || "", clienteId: c ? c.id : ""}; },
+    inserir: async t => { if (!conv()) return false; const ta = $("#cv-texto"); ta.value = ta.value.trim() ? ta.value.trimEnd() + "\n" + t : t; ta.focus(); return true; },
+    ler: async (t, cid) => {
+      if (!cid) return lerTabela(t);
+      const {data, error} = await sb.from(t).select("id,dados").eq("dados->>clienteId", cid); falha(error); return data;
+    },
+    salvar: async (t, id, m) => {
+      const {data, error} = await sb.from(t).select("dados").eq("id", id).maybeSingle(); falha(error);
+      const dados = Object.assign({}, data && data.dados, m);
+      falha((await sb.from(t).upsert({id, dados, atualizado_em:new Date().toISOString()})).error);
+      const col = colDe(t); if (col) { S[col].set(id, dados); agendarRender(); }
+    },
+    apagar: async (t, id) => { falha((await sb.from(t).delete().eq("id", id)).error); const col = colDe(t); if (col) { S[col].delete(id); agendarRender(); } },
+    honorarios: async () => { const {data, error} = await sb.from("gclik_honorarios").select("id,nome_cliente,servico,valor,vencimento,status").not("status", "in", "(Pago,Cancelado)"); falha(error); return data; },
+    cnpj: async n => {
+      const r = await fetch("https://brasilapi.com.br/api/cnpj/v1/" + n);
+      if (!r.ok) throw new Error(r.status === 404 ? "CNPJ não encontrado." : "A consulta está fora do ar. Tente daqui a pouco.");
+      return JCRPainel.resumoCnpj(await r.json());
+    },
+    abrir: (tel, texto) => {
+      const cv = [...CV.conversas.values()].find(x => JCRPainel.chaveTel(x.telefone || x.externo) && JCRPainel.chaveTel(x.telefone || x.externo) === JCRPainel.chaveTel(tel));
+      if (cv) { abrirConversa(cv.id).then(() => { if (texto) $("#cv-texto").value = texto; }); return; }
+      window.open("https://wa.me/" + tel + (texto ? "?text=" + encodeURIComponent(texto) : ""), "_blank", "noopener");
+    },
+    pref: async k => { try { return JSON.parse(localStorage.getItem("jcr_crm_" + k) || "null"); } catch(_) { return null; } },
+    setPref: async (k, v) => localStorage.setItem("jcr_crm_" + k, JSON.stringify(v)),
+  });
+  document.documentElement.classList.add("com-ferr");
+  p.iniciar();
+  let ultima = "";
+  setInterval(() => { const k = conv() ? CV.atual : ""; if (k !== ultima) { ultima = k; p.trocouConversa(); } }, 700);
+  setInterval(() => { if (document.visibilityState === "visible") p.revisar(); }, 60000);
+}
+
 (async () => {
   if (!window.supabase) { semConexao("Não foi possível carregar a conexão com o banco de dados. Verifique a internet e recarregue a página."); return; }
   sb = supabase.createClient("https://onecnoicxqjhgolqncjj.supabase.co", "sb_publishable_paOFHdYEcMr7MZdOFx16Lw_sXt0n0-9");
@@ -1828,6 +1887,7 @@ function aoVivo(){
   if (!ok) return;
   estado("Sincronizado");
   aoVivo();
+  montarFerramentas();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") recarregar(); });
 })();
 })();

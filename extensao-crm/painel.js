@@ -1,0 +1,357 @@
+/*
+ * JCR CRM — painel de ferramentas (ícones na lateral).
+ * O MESMO arquivo roda em dois lugares:
+ *   - no WhatsApp Web, pela extensão (whatsapp.js faz a ligação com a página);
+ *   - no CRM do Portal (crm/index.html).
+ * Cada lugar entrega um "adaptador" A:
+ *   ler(tabela, clienteId?) · salvar(tabela, id, mudancas) · apagar(tabela, id) · honorarios() · cnpj(numero)
+ *   contato() → {nome, tel} | null · inserir(texto) → bool · abrir(tel, texto) · pref(k) / setPref(k, v) · email · ferramentas (lista opcional)
+ * Nada é enviado sozinho: o texto entra na caixa da conversa e a pessoa clica em enviar.
+ */
+(function (raiz) {
+  'use strict';
+  const ETAPAS = [['novo', 'Novo lead'], ['qualificacao', 'Qualificação'], ['diagnostico', 'Diagnóstico'], ['proposta', 'Proposta enviada'], ['negociacao', 'Negociação'], ['ganho', 'Fechado'], ['perdido', 'Perdido']];
+  const ABERTAS = ETAPAS.slice(0, 5).map(e => e[0]);
+  const SERVICOS = [['contabil', 'Contabilidade mensal', 'mensal'], ['passivo', 'Gestão de passivo', 'unico'], ['rectrib', 'Recuperação tributária', 'exito'], ['certificado', 'Certificado digital', 'unico'], ['antt', 'Registro ANTT', 'unico'], ['outro', 'Outro serviço', 'unico']];
+  const STATUS = [['lead', 'Lead'], ['cliente', 'Cliente ativo'], ['inativo', 'Inativo']];
+  const MOTIVOS = ['Preço', 'Escolheu concorrente', 'Sem retorno', 'Sem orçamento agora', 'Não era o perfil', 'Resolveu sozinho', 'Outro'];
+  const TIPOS_VENC = { cert_a1: 'Certificado digital A1', cert_a3: 'Certificado digital A3', rntrc: 'RNTRC / ANTT', contrato: 'Contrato de serviço', procuracao: 'Procuração e-CAC', alvara: 'Alvará / licença', parcelamento: 'Parcela de parcelamento', outro: 'Outro' };
+  const RAPIDAS = [
+    ['Primeiro contato', 'Olá, {contato}! Tudo bem? Aqui é {responsavel}, da JCR Consultoria. Para eu te ajudar da melhor forma, me conta: qual é a sua necessidade hoje?'],
+    ['Qualificação', '{contato}, para eu preparar uma análise certinha, pode me confirmar:\n1. CNPJ da empresa\n2. Regime tributário atual (Simples, Presumido ou Real)\n3. Quem decide sobre a contratação\n4. Para quando você precisa resolver?'],
+    ['Follow-up de proposta', 'Oi, {contato}! Passando para saber se conseguiu avaliar a nossa proposta. Ficou alguma dúvida que eu possa esclarecer?'],
+    ['Recebi, vou verificar', 'Recebido, {contato}! Vou verificar e te dou um retorno ainda hoje.'],
+    ['Fora do horário', 'Olá, {contato}! Recebemos sua mensagem fora do nosso horário de atendimento. Respondemos no próximo dia útil.'],
+    ['Pedido de indicação', '{contato}, que bom ter a {empresa} com a gente! Se conhecer algum empresário que precise de contabilidade, certificado digital ou regularização de dívidas, pode me indicar?'],
+  ];
+  const DOCS = {
+    'Contabilidade mensal': ['Contrato social e última alteração', 'Cartão CNPJ', 'RG e CPF dos sócios', 'Comprovante de endereço da empresa e dos sócios', 'Certificado digital A1', 'Última declaração do Simples ou ECF', 'Relação de funcionários e folha do último mês', 'Contato do contador anterior'],
+    'Gestão de passivo': ['Cartão CNPJ', 'Procuração no e-CAC', 'Relatório de situação fiscal', 'Faturamento dos últimos 12 meses', 'Balanço e DRE do último ano', 'Intimações ou notificações recebidas'],
+    'Recuperação tributária': ['XML das notas dos últimos 5 anos', 'PGDAS-D ou EFD-Contribuições do período', 'Guias pagas (DAS, DARF, GARE)', 'Contrato social', 'Certificado digital ou procuração no e-CAC'],
+    'Certificado digital': ['RG ou CNH do titular', 'CPF do titular', 'Contrato social ou requerimento de empresário', 'Comprovante de endereço', 'E-mail e celular do titular'],
+    'Registro ANTT': ['CRLV do veículo atualizado', 'CNH do responsável', 'Cartão CNPJ ou CPF', 'Comprovante de endereço', 'Contrato de arrendamento, se o veículo não for próprio'],
+    'Imposto de renda (IRPF)': ['Declaração do ano anterior', 'Informe de rendimentos', 'Informes dos bancos', 'Recibos médicos e de escola', 'CPF dos dependentes', 'Documentos de compra ou venda de bens'],
+  };
+  // [id, nome, desenho do ícone]
+  const FERR = [
+    ['hoje', 'Meu dia', '<path d="M4 12l8-8 8 8M6 10v10h12V10"/>'],
+    ['ficha', 'Ficha do cliente', '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>'],
+    ['rapidas', 'Respostas rápidas', '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'],
+    ['notas', 'Anotações', '<path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h4"/>'],
+    ['funil', 'Funil de vendas', '<path d="M3 4h18l-7 9v7l-4-2v-5z"/>'],
+    ['tarefas', 'Lembretes e tarefas', '<path d="M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4"/>'],
+    ['agendar', 'Mensagens agendadas', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>'],
+    ['etiquetas', 'Etiquetas', '<path d="M3 12V3h9l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/>'],
+    ['docs', 'Pedir documentos', '<path d="M14 3H6v18h12V7zM14 3v4h4M9 14l2 2 4-4"/>'],
+    ['cobranca', 'Honorários em aberto', '<circle cx="12" cy="12" r="9"/><path d="M15 9c-1-2-6-2-6 0 0 3 6 2 6 5 0 2-5 2-6 0M12 6v12"/>'],
+    ['vencimentos', 'Vencimentos', '<path d="M4 5h16v16H4zM4 10h16M8 2v5M16 2v5"/>'],
+    ['cnpj', 'Consultar CNPJ', '<circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>'],
+    ['link', 'Iniciar conversa e gerar link', '<path d="M10 14l4-4M8 11l-3 3a4 4 0 006 6l3-3M16 13l3-3a4 4 0 00-6-6l-3 3"/>'],
+    ['config', 'Assinatura e PIX', '<path d="M4 20l4-1L20 7l-3-3L5 16zM14 21h7"/>'],
+  ];
+
+  // ---------- funções puras (testadas em tests/extensao-crm.test.js) ----------
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const dig = s => String(s || '').replace(/\D/g, '');
+  const semAcento = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  // Compara telefones com ou sem 55 e com ou sem o 9 do celular
+  function chaveTel(t) {
+    let d = dig(t);
+    if (d.length >= 12 && d.startsWith('55')) d = d.slice(2);
+    if (d.length === 11 && d[2] === '9') d = d.slice(0, 2) + d.slice(3);
+    return d.length === 10 ? d : '';
+  }
+  const waNum = t => { const d = dig(t); return !d ? '' : d.length <= 11 ? '55' + d : d; };
+  function acharCliente(contato, clientes) {
+    if (!contato) return null;
+    if (contato.clienteId) return clientes.find(c => c.id === contato.clienteId) || null;
+    const k = chaveTel(contato.tel);
+    if (k) return clientes.find(c => chaveTel(c.whatsapp) === k) || null;
+    // Sem telefone visível: só aceita o nome se ele identificar um cliente só
+    const n = semAcento(contato.nome);
+    if (!n) return null;
+    const porVinculo = clientes.filter(c => semAcento(c.nomeWhats) === n);
+    if (porVinculo.length) return porVinculo.length === 1 ? porVinculo[0] : null;
+    const l = clientes.filter(c => [c.nome, c.fantasia, c.contato].some(x => semAcento(x) === n));
+    return l.length === 1 ? l[0] : null;
+  }
+  const brl = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const isoLocal = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const hoje = () => isoLocal(new Date());
+  const mais = n => { const d = new Date(); d.setDate(d.getDate() + n); return isoLocal(d); };
+  const br = iso => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '';
+  const nomeCli = c => c ? (c.fantasia || c.nome || 'Sem nome') : '';
+  const valorNeg = n => n.cobranca === 'exito' ? (Number(n.valor) || (Number(n.creditoEstimado) || 0) * (Number(n.percentualExito) || 0) / 100) : Number(n.valor) || 0;
+  function preencher(texto, x) {
+    const v = { contato: String(x.contato || '').split(' ')[0], empresa: x.empresa || 'sua empresa', responsavel: x.responsavel || 'nossa equipe', valor: x.valor || '', vencimento: x.vencimento || '', pix: x.pix || '', servico: x.servico || 'nossos serviços' };
+    return String(texto).replace(/\{(contato|empresa|responsavel|valor|vencimento|pix|servico)\}/g, (_, k) => v[k]).replace(/, *([!.?])/g, '$1').replace(/ ,/g, ',').replace(/^, */, '').replace(/ {2,}/g, ' ');
+  }
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const vencida = t => !t.feita && t.vencimento && (t.vencimento < hoje() || (t.vencimento === hoje() && t.hora && t.hora <= new Date().toTimeString().slice(0, 5)));
+
+  function resumoCnpj(j) {
+    const sn = x => x === true ? 'Sim' : x === false ? 'Não' : 'Não informado';
+    return { cnpj: String(j.cnpj).replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5'), nome: j.razao_social || '', fantasia: j.nome_fantasia || '', situacao: j.descricao_situacao_cadastral || '', abertura: j.data_inicio_atividade || '', atividade: j.cnae_fiscal_descricao || '', porte: j.porte || '', simples: sn(j.opcao_pelo_simples), mei: sn(j.opcao_pelo_mei), cidade: j.municipio || '', uf: j.uf || '', socios: (j.qsa || []).map(s => s.nome_socio).filter(Boolean).join(', ') };
+  }
+
+  const CSS = `
+:host{all:initial;--m:#212839;--o:#A37929;--oc:#EFCF86;--l:#D9DCE3;--t:#161B27;--s:#5B616D;--f:#FDFDFD;--f2:#ECEDF1;font:14px/1.45 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;color:var(--t)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+.barra{position:fixed;top:var(--topo,0);right:0;bottom:0;width:52px;background:var(--m);border-left:2px solid var(--o);display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;overflow-y:auto;z-index:9001;scrollbar-width:none}
+.barra button{all:unset;box-sizing:border-box;cursor:pointer;width:40px;height:40px;flex:none;border-radius:8px;display:grid;place-items:center;color:#DfE2EA;position:relative}
+.barra button:hover{background:#343d54}.barra button.on{background:var(--oc);color:var(--m)}.barra button:focus-visible,.p button:focus-visible{outline:2px solid var(--oc);outline-offset:1px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.n{position:absolute;top:1px;right:1px;background:#B23A3A;color:#fff;border-radius:9px;font-size:10px;font-weight:700;min-width:16px;padding:0 4px;text-align:center}
+.p{position:fixed;top:var(--topo,0);right:52px;bottom:0;width:360px;max-width:calc(100vw - 52px);background:#F3F4F6;border-left:1px solid var(--l);box-shadow:-6px 0 20px rgba(33,40,57,.14);display:flex;flex-direction:column;z-index:9000}
+.c{display:flex;align-items:center;gap:8px;padding:12px 14px;background:var(--f);border-bottom:1px solid var(--l)}.c h2{margin:0;font-size:16px;flex:1}
+.q{padding:8px 14px;background:#F6ECD6;font-size:13px}.b{padding:12px 14px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:10px}
+.k{background:var(--f);border:1px solid var(--l);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}.k.al{border-left:3px solid #B23A3A}
+.k b{font-size:14px}.k p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.d{color:var(--s);font-size:12.5px}h3{margin:6px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--s)}
+.r{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.r>input,.r>select{flex:1;min-width:0}
+input,select,textarea{font:inherit;color:var(--t);background:var(--f);border:1px solid #C4C8D1;border-radius:6px;padding:7px 9px;width:100%}input[type=checkbox]{width:auto;flex:none!important}textarea{min-height:76px;resize:vertical}
+label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)}label.ck{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--t)}
+.bt{all:unset;box-sizing:border-box;cursor:pointer;font-weight:600;font-size:13px;padding:6px 11px;border-radius:6px;background:var(--f2);border:1px solid #C4C8D1}.bt:hover{border-color:var(--o)}.bt.pr{background:var(--m);color:#fff;border-color:var(--m)}.bt.x{color:#B23A3A;background:none;border-color:transparent;padding:6px}.bt[disabled]{opacity:.5}
+.tg{display:inline-flex;gap:4px;align-items:center;background:#F6ECD6;border:1px solid var(--oc);border-radius:12px;padding:1px 9px;font-size:12.5px;cursor:pointer}.tg.off{background:var(--f);border-color:#C4C8D1}
+.av{position:absolute;left:14px;right:14px;bottom:14px;background:var(--m);color:#fff;padding:10px 12px;border-radius:8px}`;
+
+  function montar(A) {
+    const host = document.createElement('div'); host.id = 'jcr-crm-painel';
+    const sh = host.attachShadow({ mode: 'open' });
+    const st = new CSSStyleSheet(); st.replaceSync(CSS); sh.adoptedStyleSheets = [st];
+    const lista = FERR.filter(f => !A.ferramentas || A.ferramentas.includes(f[0]));
+    const cx = document.createElement('div'); sh.append(cx);
+    cx.innerHTML = `<nav class="barra" aria-label="Ferramentas JCR">${lista.map(f => `<button data-f="${f[0]}" title="${f[1]}" aria-label="${f[1]}"><svg viewBox="0 0 24 24" aria-hidden="true">${f[2]}</svg>${f[0] === 'hoje' || f[0] === 'agendar' ? '<span class="n" hidden></span>' : ''}</button>`).join('')}</nav>
+      <section class="p" hidden><div class="c"><h2></h2><button class="bt" data-a="atualizar" title="Atualizar">Atualizar</button><button class="bt" data-a="fechar" aria-label="Fechar">✕</button></div><div class="q" hidden></div><div class="b"></div><div class="av" role="status" hidden></div></section>`;
+    // As teclas digitadas aqui não podem chegar ao WhatsApp (ele rouba o foco)
+    ['keydown', 'keyup', 'keypress', 'paste', 'copy', 'cut', 'input', 'beforeinput'].forEach(ev => host.addEventListener(ev, e => e.stopPropagation()));
+    const $ = s => sh.querySelector(s), corpo = $('.b');
+    const v = id => { const e = sh.getElementById(id); return e ? (e.type === 'checkbox' ? e.checked : e.value.trim()) : ''; };
+    const D = { clientes: [], negocios: [], tarefas: [], vencimentos: [], equipe: [], rapidas: null, modelos: {}, pronto: false };
+    let atual = '', escolhido = '', busca = '', filtroTag = '', pref = { nome: '', assinar: false, pix: '' }, armado = null, tAv, ultimoCnpj = null, seq = 0;
+
+    const avisar = m => { const a = $('.av'); a.textContent = m; a.hidden = false; clearTimeout(tAv); tAv = setTimeout(() => { a.hidden = true; }, 4000); };
+    const lin = l => l.map(r => Object.assign({}, r.dados, { id: r.id }));
+    async function carregar() {
+      const [c, n, t, w, cfg, p] = await Promise.all([A.ler('crm_clientes'), A.ler('crm_negocios'), A.ler('crm_tarefas'), A.ler('crm_vencimentos'), A.ler('crm_config'), A.pref('painel')]);
+      D.clientes = lin(c).sort((a, b) => nomeCli(a).localeCompare(nomeCli(b), 'pt-BR')); D.negocios = lin(n); D.tarefas = lin(t); D.vencimentos = lin(w);
+      const g = id => (cfg.find(x => x.id === id) || {}).dados || {};
+      D.equipe = g('equipe').membros || []; D.rapidas = g('rapidas').itens || null; pref = Object.assign(pref, p || {}); D.pronto = true; selos();
+    }
+    const eu = () => { const m = D.equipe.find(x => (x.email || '').toLowerCase() === (A.email || '').toLowerCase()) || (D.equipe.length === 1 ? D.equipe[0] : null); return m ? m.id : ''; };
+    const minhas = l => l.filter(t => !t.responsavel || !eu() || t.responsavel === eu());
+    const cli = () => (escolhido && D.clientes.find(c => c.id === escolhido)) || acharCliente(A.contato(), D.clientes);
+    const porId = id => D.clientes.find(c => c.id === id);
+    const rapidas = () => D.rapidas || RAPIDAS.map((r, i) => ({ id: 'p' + i, titulo: r[0], texto: r[1] }));
+    const ctx = (c, x) => { const k = A.contato(); return Object.assign({ contato: (c && (c.contato || (c.tipo === 'PF' ? c.nome : ''))) || (k && !dig(k.nome).length ? k.nome : ''), empresa: nomeCli(c), responsavel: pref.nome || (D.equipe.find(m => m.id === eu()) || {}).nome, pix: pref.pix }, x || {}); };
+    const assinar = t => pref.assinar && pref.nome ? `*${pref.nome}:*\n${t}` : t;
+    function selos() {
+      const a = minhas(D.tarefas.filter(vencida)), s = (f, n) => { const e = $(`[data-f=${f}] .n`); if (e) { e.textContent = n; e.hidden = !n; } };
+      s('hoje', a.filter(t => !t.mensagem).length); s('agendar', a.filter(t => t.mensagem).length);
+    }
+    const opc = (l, s, vazio) => (vazio != null ? `<option value="">${esc(vazio)}</option>` : '') + l.map(o => `<option value="${esc(o[0])}"${o[0] === s ? ' selected' : ''}>${esc(o[1])}</option>`).join('');
+    const optCli = s => opc(D.clientes.map(c => [c.id, nomeCli(c)]), s, 'Escolha o cliente');
+    const vazio = t => `<div class="k"><p class="d">${esc(t)}</p></div>`;
+    const bt = (a, txt, id, cls) => `<button class="bt ${cls || ''}" data-a="${a}" data-id="${esc(id || '')}">${esc(txt)}</button>`;
+    const cardTarefa = t => `<div class="k ${vencida(t) ? 'al' : ''}"><b>${esc(t.titulo)}</b><span class="d">${br(t.vencimento)} ${esc(t.hora || '')}${porId(t.clienteId) ? ' · ' + esc(nomeCli(porId(t.clienteId))) : ''}</span>${t.mensagem ? `<p>${esc(t.mensagem)}</p>` : ''}<div class="r">${t.mensagem ? bt('mandar', 'Abrir com o texto', t.id, 'pr') : ''}${bt('feita', t.mensagem ? 'Já enviei' : 'Concluir', t.id)}${bt('del-tarefa', 'Excluir', t.id, 'x')}</div></div>`;
+    const ordT = (a, b) => ((a.vencimento || '9') + (a.hora || '99')).localeCompare((b.vencimento || '9') + (b.hora || '99'));
+
+    const TELAS = {
+      hoje() {
+        const t = minhas(D.tarefas.filter(x => !x.feita && x.vencimento && x.vencimento <= hoje())).sort(ordT);
+        const par = D.negocios.filter(n => ABERTAS.includes(n.etapa) && Date.now() - (n.etapaDesde || n.criadoEm || Date.now()) > 7 * 864e5);
+        const ve = D.vencimentos.filter(x => (x.status || 'pendente') === 'pendente' && x.data && x.data <= mais(15));
+        return `<h3>Tarefas e mensagens de hoje (${t.length})</h3>${t.map(cardTarefa).join('') || vazio('Nada para hoje.')}
+          <h3>Negócios parados há mais de 7 dias (${par.length})</h3>${par.map(cardNeg).join('') || vazio('Nenhum negócio parado.')}
+          <h3>Vencem em até 15 dias (${ve.length})</h3>${ve.map(cardVenc).join('') || vazio('Nenhum vencimento próximo.')}`;
+      },
+      ficha() {
+        const c = cli(), k = A.contato();
+        if (!c) return `${k ? `<div class="k"><b>${esc(k.nome || k.tel)}</b><span class="d">Este contato ainda não está no CRM.</span></div>` : vazio('Abra uma conversa para ver a ficha do cliente.')}
+          <h3>Cadastrar como lead</h3><div class="k"><label>Nome ou empresa<input id="nc-nome" value="${esc(k && !chaveTel(k.nome) ? k.nome : '')}"></label><label>WhatsApp<input id="nc-tel" value="${esc(k ? k.tel : '')}" placeholder="(19) 99999-9999"></label><label>Interesse<select id="nc-serv">${opc(SERVICOS, '', 'Ainda não sei')}</select></label>${bt('novo-lead', 'Cadastrar', '', 'pr')}</div>
+          ${k && D.clientes.length ? `<h3>Já é cliente?</h3><div class="k"><select id="vc-cli" aria-label="Cliente">${optCli('')}</select>${bt('vincular', 'Ligar esta conversa ao cliente')}</div>` : ''}`;
+        const ns = D.negocios.filter(n => n.clienteId === c.id), ts = D.tarefas.filter(t => t.clienteId === c.id && !t.feita).sort(ordT), ve = D.vencimentos.filter(x => x.clienteId === c.id && (x.status || 'pendente') === 'pendente');
+        return `<div class="k"><b>${esc(nomeCli(c))}</b><span class="d">${esc([c.nome !== nomeCli(c) && c.nome, c.documento, c.regime, c.cidade].filter(Boolean).join(' · '))}</span>${c.mensalidade ? `<span class="d">Mensalidade: ${brl(c.mensalidade)}</span>` : ''}${c.obs ? `<p>${esc(c.obs)}</p>` : ''}<div class="r">${(c.etiquetas || []).map(e => `<span class="tg">${esc(e)}</span>`).join('')}</div></div>
+          <div class="k"><label>Situação<select id="fc-status">${opc(STATUS, c.status || 'lead')}</select></label><label>Responsável<select id="fc-resp">${opc(D.equipe.map(m => [m.id, m.nome]), c.responsavel, 'Sem responsável')}</select></label><label>Nome do contato<input id="fc-contato" value="${esc(c.contato)}"></label><label>WhatsApp<input id="fc-tel" value="${esc(c.whatsapp)}"></label><label>E-mail<input id="fc-email" value="${esc(c.email)}"></label>${bt('salvar-ficha', 'Salvar ficha', c.id, 'pr')}</div>
+          <h3>Negócios</h3>${ns.map(cardNeg).join('') || vazio('Nenhum negócio.')}<h3>Tarefas</h3>${ts.map(cardTarefa).join('') || vazio('Nenhuma tarefa aberta.')}${ve.length ? '<h3>Vencimentos</h3>' + ve.map(cardVenc).join('') : ''}`;
+      },
+      rapidas() {
+        const q = semAcento(busca), l = rapidas().filter(r => !q || semAcento(r.titulo + ' ' + r.texto).includes(q)), c = cli();
+        return `<input id="busca" type="search" placeholder="Buscar resposta" aria-label="Buscar resposta" value="${esc(busca)}">${l.map(r => `<div class="k"><b>${esc(r.titulo)}</b><p>${esc(preencher(r.texto, ctx(c)))}</p><div class="r">${bt('usar-rapida', 'Usar', r.id, 'pr')}${bt('ed-rapida', 'Editar', r.id)}${bt('del-rapida', 'Excluir', r.id, 'x')}</div></div>`).join('') || vazio('Nenhuma resposta encontrada.')}
+          <h3 id="rp-t">Nova resposta</h3><div class="k"><input id="rp-id" type="hidden"><label>Título<input id="rp-tit"></label><label>Texto<textarea id="rp-txt"></textarea></label><span class="d">Preenche sozinho: {contato} {empresa} {responsavel} {pix}</span>${bt('salvar-rapida', 'Salvar para a equipe', '', 'pr')}</div>`;
+      },
+      async notas() {
+        const c = cli(); if (!c) return seletor('Escolha de quem é a anotação.');
+        const l = lin(await A.ler('crm_atividades', c.id)).sort((a, b) => (b.data || 0) - (a.data || 0));
+        return `<div class="k"><label>Anotação sobre ${esc(nomeCli(c))}<textarea id="nt-txt"></textarea></label><div class="r"><select id="nt-tipo" aria-label="Tipo">${opc([['nota', 'Anotação'], ['whatsapp', 'WhatsApp'], ['ligacao', 'Ligação'], ['email', 'E-mail'], ['reuniao', 'Reunião']], 'nota')}</select>${bt('salvar-nota', 'Salvar', c.id, 'pr')}</div></div>
+          <h3>Histórico</h3>${l.slice(0, 60).map(a => `<div class="k"><p>${esc(a.texto)}</p><span class="d">${new Date(a.data).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span></div>`).join('') || vazio('Nenhum registro ainda.')}`;
+      },
+      funil() {
+        const c = cli();
+        return `<div class="k"><b>Novo negócio</b><select id="ng-cli" aria-label="Cliente">${optCli(c && c.id)}</select><div class="r"><select id="ng-serv" aria-label="Serviço">${opc(SERVICOS, 'contabil')}</select><input id="ng-valor" type="number" min="0" step="0.01" placeholder="Valor R$" aria-label="Valor"></div>${bt('novo-neg', 'Criar', '', 'pr')}</div>
+          ${ETAPAS.slice(0, 5).map(e => { const l = D.negocios.filter(n => n.etapa === e[0]); return `<h3>${e[1]} (${l.length}) · ${brl(l.reduce((s, n) => s + valorNeg(n), 0))}</h3>${l.map(cardNeg).join('')}`; }).join('')}`;
+      },
+      tarefas() {
+        const c = cli(), l = D.tarefas.filter(t => !t.feita && !t.mensagem).sort(ordT);
+        return `<div class="k"><b>Novo lembrete</b><input id="tf-tit" placeholder="O que fazer" aria-label="O que fazer"><select id="tf-cli" aria-label="Cliente">${optCli(c && c.id)}</select><div class="r"><input id="tf-dia" type="date" value="${hoje()}" aria-label="Dia"><input id="tf-hora" type="time" aria-label="Hora"></div><select id="tf-resp" aria-label="Responsável">${opc(D.equipe.map(m => [m.id, m.nome]), eu(), 'Toda a equipe')}</select>${bt('nova-tarefa', 'Criar lembrete', '', 'pr')}</div>${l.map(cardTarefa).join('') || vazio('Nenhuma tarefa em aberto.')}`;
+      },
+      agendar() {
+        const c = cli(), k = A.contato(), l = D.tarefas.filter(t => !t.feita && t.mensagem).sort(ordT);
+        return `<div class="k"><b>Agendar mensagem</b><label>WhatsApp<input id="ag-tel" value="${esc((c && c.whatsapp) || (k && k.tel) || '')}" placeholder="(19) 99999-9999"></label><div class="r"><input id="ag-dia" type="date" value="${hoje()}" aria-label="Dia"><input id="ag-hora" type="time" value="09:00" aria-label="Hora"></div><label>Mensagem<textarea id="ag-txt"></textarea></label>${bt('agendar', 'Agendar', c && c.id, 'pr')}<span class="d">Na hora marcada você recebe um aviso${A.avisa ? ' do Chrome' : ' neste painel e, com a extensão instalada, também no Chrome'}. A conversa abre com o texto pronto e você envia.</span></div>${l.map(cardTarefa).join('') || vazio('Nenhuma mensagem agendada.')}`;
+      },
+      etiquetas() {
+        const c = cli(), todas = [...new Set(D.clientes.flatMap(x => x.etiquetas || []))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        const l = filtroTag ? D.clientes.filter(x => (x.etiquetas || []).includes(filtroTag)) : [];
+        return `${c ? `<div class="k"><b>${esc(nomeCli(c))}</b><div class="r">${todas.map(e => `<button class="bt tg ${(c.etiquetas || []).includes(e) ? '' : 'off'}" data-a="tag" data-id="${esc(e)}">${(c.etiquetas || []).includes(e) ? '✓ ' : ''}${esc(e)}</button>`).join('')}</div><div class="r"><input id="et-nova" placeholder="Nova etiqueta" aria-label="Nova etiqueta">${bt('nova-tag', 'Adicionar', c.id, 'pr')}</div></div>` : seletor('Escolha o cliente para etiquetar.')}
+          <h3>Ver clientes por etiqueta</h3><select id="et-filtro" aria-label="Etiqueta">${opc(todas.map(e => [e, e]), filtroTag, todas.length ? 'Escolha a etiqueta' : 'Nenhuma etiqueta criada')}</select>${l.map(x => `<div class="k"><b>${esc(nomeCli(x))}</b><div class="r">${x.whatsapp ? bt('conversar', 'Abrir conversa', x.id) : '<span class="d">Sem WhatsApp</span>'}</div></div>`).join('')}`;
+      },
+      docs() {
+        const s = Object.keys(DOCS), a = s.includes(busca) ? busca : s[0];
+        return `<label>Serviço<select id="dc-serv">${opc(s.map(x => [x, x]), a)}</select></label><div class="k">${DOCS[a].map(d => `<label class="ck"><input type="checkbox" class="dc" value="${esc(d)}" checked>${esc(d)}</label>`).join('')}<label>Outro documento<input id="dc-outro"></label><label>Prazo<input id="dc-prazo" type="date" value="${mais(3)}"></label>${bt('usar-docs', 'Montar mensagem', '', 'pr')}<label class="ck"><input type="checkbox" id="dc-lemb" checked>Criar lembrete para cobrar no prazo</label></div>`;
+      },
+      async cobranca() {
+        const l = (await A.honorarios()).sort((a, b) => String(a.vencimento || '9').localeCompare(String(b.vencimento || '9'))), c = cli(), q = semAcento(busca || '');
+        const f = l.filter(h => !q || semAcento(h.nome_cliente).includes(q));
+        D.hon = l;
+        return `<input id="busca" type="search" placeholder="Buscar cliente" aria-label="Buscar cliente" value="${esc(busca)}"><p class="d">Total em aberto: ${brl(f.reduce((s, h) => s + Number(h.valor || 0), 0))}${c ? ' · conversa: ' + esc(nomeCli(c)) : ''}</p>${f.map(h => `<div class="k ${h.vencimento && h.vencimento < hoje() ? 'al' : ''}"><b>${esc(h.nome_cliente || 'Sem nome')}</b><span class="d">${esc(h.servico || 'Honorário')} · ${brl(h.valor)}${h.vencimento ? ' · vence ' + br(h.vencimento) : ''}</span>${bt('cobrar', 'Montar lembrete nesta conversa', h.id)}</div>`).join('') || vazio('Nenhum honorário em aberto para o seu usuário.')}`;
+      },
+      vencimentos() {
+        const l = D.vencimentos.filter(x => (x.status || 'pendente') === 'pendente').sort((a, b) => (a.data || '9').localeCompare(b.data || '9')), c = cli();
+        return `<div class="k"><b>Novo vencimento</b><select id="vn-cli" aria-label="Cliente">${optCli(c && c.id)}</select><select id="vn-tipo" aria-label="Tipo">${opc(Object.entries(TIPOS_VENC), 'cert_a1')}</select><input id="vn-data" type="date" aria-label="Data">${bt('novo-venc', 'Salvar', '', 'pr')}</div>${l.map(cardVenc).join('') || vazio('Nenhum vencimento cadastrado.')}`;
+      },
+      cnpj() {
+        const e = ultimoCnpj, c = cli();
+        return `<div class="r"><input id="cj" placeholder="CNPJ" aria-label="CNPJ" value="${esc((e && e.cnpj) || (c && c.documento) || '')}">${bt('cnpj', 'Consultar', '', 'pr')}</div>${e ? `<div class="k"><b>${esc(e.nome)}</b><span class="d">${esc(e.fantasia)}</span><p>${esc([`Situação: ${e.situacao}`, `Abertura: ${br(e.abertura)}`, `Atividade: ${e.atividade}`, `Porte: ${e.porte}`, `Simples: ${e.simples}`, `MEI: ${e.mei}`, `Cidade: ${e.cidade}/${e.uf}`, e.socios && `Sócios: ${e.socios}`].filter(Boolean).join('\n'))}</p>${bt('cnpj-ficha', c ? 'Completar a ficha de ' + nomeCli(c) : 'Cadastrar como lead', '', 'pr')}</div>` : '<p class="d">Dados públicos da Receita Federal, pela BrasilAPI.</p>'}`;
+      },
+      link() {
+        return `<div class="k"><b>Conversar sem salvar o contato</b><label>Número com DDD<input id="lk-tel" placeholder="(19) 99999-9999"></label><label>Mensagem (opcional)<textarea id="lk-txt"></textarea></label><div class="r">${bt('lk-abrir', 'Abrir conversa', '', 'pr')}${bt('lk-copiar', 'Copiar link')}</div></div><p class="d">O link serve para o Instagram, o site ou a assinatura do e-mail: quem clica já cai na conversa.</p>`;
+      },
+      config() {
+        return `<div class="k"><label>Seu nome nas mensagens<input id="cf-nome" value="${esc(pref.nome)}"></label><label class="ck"><input type="checkbox" id="cf-ass"${pref.assinar ? ' checked' : ''}>Assinar as mensagens montadas aqui</label><label>Chave PIX ({pix})<input id="cf-pix" value="${esc(pref.pix)}"></label>${bt('salvar-cfg', 'Salvar', '', 'pr')}<span class="d">Vale só para este computador.</span></div>${A.sair ? `<div class="k"><span class="d">Conectado como ${esc(A.email)}</span>${bt('sair', 'Sair da extensão')}</div>` : ''}`;
+      },
+    };
+    const seletor = t => `<div class="k"><span class="d">${esc(t)}</span><select id="sel-cli" aria-label="Cliente">${optCli('')}</select></div>`;
+    function cardNeg(n) { const c = porId(n.clienteId), s = SERVICOS.find(x => x[0] === n.servico) || SERVICOS[5]; return `<div class="k"><b>${esc(nomeCli(c) || 'Cliente removido')}</b><span class="d">${esc(s[1])} · ${brl(valorNeg(n))}${n.titulo ? ' · ' + esc(n.titulo) : ''}</span><div class="r"><select class="mv" data-id="${esc(n.id)}" aria-label="Etapa">${opc(ETAPAS, n.etapa)}</select>${c && c.whatsapp ? bt('conversar', 'Conversa', c.id) : ''}</div></div>`; }
+    function cardVenc(x) { const c = porId(x.clienteId); return `<div class="k ${x.data < hoje() ? 'al' : ''}"><b>${esc(nomeCli(c) || 'Cliente removido')}</b><span class="d">${esc(TIPOS_VENC[x.tipo] || 'Vencimento')} · ${br(x.data)}</span>${c && c.whatsapp ? bt('avisar-venc', 'Avisar o cliente', x.id) : ''}</div>`; }
+
+    async function pintar() {
+      const f = FERR.find(x => x[0] === atual); if (!f) return;
+      const minha = ++seq;
+      $('.p h2').textContent = f[1];
+      const c = D.pronto && cli(), q = $('.q'); q.hidden = !c; q.textContent = c ? 'Cliente: ' + nomeCli(c) : '';
+      if (!D.pronto) { corpo.innerHTML = vazio('Carregando…'); return; }
+      try { const h = await TELAS[atual](); if (minha === seq) corpo.innerHTML = h; } catch (e) { if (minha === seq) corpo.innerHTML = vazio(e.message || 'Não foi possível carregar.'); }
+    }
+    async function abrir(f) {
+      atual = atual === f ? '' : f; busca = '';
+      sh.querySelectorAll('.barra button').forEach(b => b.classList.toggle('on', b.dataset.f === atual));
+      $('.p').hidden = !atual; if (A.aoAbrir) A.aoAbrir(!!atual);
+      if (atual) { await pintar(); if (await atualizar()) await pintar(); }
+    }
+    async function atualizar() {
+      try { await carregar(); return true; } catch (e) { corpo.innerHTML = vazio(e.message || 'Sem conexão com o CRM.'); return false; }
+    }
+    const recarregar = async m => { await carregar(); await pintar(); if (m) avisar(m); };
+    async function usar(texto) {
+      if (await A.inserir(assinar(texto))) return avisar('Texto na conversa. Confira e envie.');
+      try { await navigator.clipboard.writeText(assinar(texto)); avisar('Nenhuma conversa aberta: copiei o texto. É só colar.'); } catch (_) { avisar('Abra uma conversa para usar o texto.'); }
+    }
+    const nota = (clienteId, texto, tipo) => A.salvar('crm_atividades', uid(), { clienteId, tipo: tipo || 'nota', texto, data: Date.now(), responsavel: eu() });
+    const novaTarefa = d => A.salvar('crm_tarefas', uid(), Object.assign({ feita: false, criadoEm: Date.now(), responsavel: eu() }, d));
+
+    // Mesmas regras do CRM do Portal ao mudar de etapa
+    async function mover(id, para) {
+      const n = D.negocios.find(x => x.id === id); if (!n || n.etapa === para) return;
+      const m = { etapa: para, etapaDesde: Date.now(), atualizadoEm: Date.now() }, c = porId(n.clienteId), nm = l => (ETAPAS.find(e => e[0] === l) || [])[1];
+      if (para === 'perdido') { corpo.innerHTML = `<div class="k"><b>Por que ${esc(nomeCli(c))} foi perdido?</b>${MOTIVOS.map(x => `<button class="bt" data-a="perder" data-id="${esc(id)}" data-m="${esc(x)}">${esc(x)}</button>`).join('')}${bt('cancelar', 'Cancelar')}</div>`; return; }
+      if (para === 'ganho') m.fechadoEm = Date.now();
+      await A.salvar('crm_negocios', id, m); await nota(n.clienteId, `Etapa: ${nm(n.etapa)} → ${nm(para)}`);
+      if (para === 'proposta') for (const d of [2, 5, 9]) await novaTarefa({ titulo: `Follow-up D+${d} da proposta: ${nomeCli(c)}`, clienteId: n.clienteId, negocioId: id, responsavel: n.responsavel || '', vencimento: mais(d) });
+      if (para === 'ganho' && c) {
+        const u = { status: 'cliente', servicosAtivos: [...new Set([...(c.servicosAtivos || []), n.servico])], atualizadoEm: Date.now() };
+        if (n.servico === 'contabil' && n.cobranca === 'mensal' && valorNeg(n)) u.mensalidade = valorNeg(n);
+        await A.salvar('crm_clientes', c.id, u);
+        if (n.servico === 'certificado') { const d = new Date(); d.setMonth(d.getMonth() + 12); await A.salvar('crm_vencimentos', uid(), { clienteId: c.id, tipo: 'cert_a1', descricao: 'Emitido no fechamento — confira a validade', data: isoLocal(d), status: 'pendente', criadoEm: Date.now() }); }
+        if (n.servico === 'antt') await novaTarefa({ titulo: `Cadastrar a validade do RNTRC de ${nomeCli(c)} em Vencimentos`, clienteId: c.id, responsavel: n.responsavel || '', vencimento: mais(3) });
+        await novaTarefa({ titulo: `Enviar boas-vindas para ${nomeCli(c)}`, clienteId: c.id, responsavel: n.responsavel || '', vencimento: hoje() });
+      }
+      await recarregar(para === 'proposta' ? 'Etapa mudada. Criei 3 follow-ups (D+2, D+5 e D+9).' : para === 'ganho' ? 'Negócio fechado! Cliente marcado como ativo.' : 'Etapa mudada.');
+    }
+    async function criarLead(d) {
+      const id = uid(), k = A.contato();
+      await A.salvar('crm_clientes', id, Object.assign({ tipo: 'PJ', status: 'lead', origem: 'WhatsApp', responsavel: eu(), servicosAtivos: [], criadoEm: Date.now(), atualizadoEm: Date.now(), nomeWhats: k ? k.nome : '' }, d));
+      if (!k) escolhido = id; return id;
+    }
+    const salvarRapidas = itens => A.salvar('crm_config', 'rapidas', { itens });
+
+    const ACOES = {
+      fechar: () => abrir(atual), cancelar: () => pintar(), atualizar: () => recarregar('Atualizado.'),
+      async 'novo-lead'() { const nome = v('nc-nome'); if (!nome) return avisar('Informe o nome.'); const s = SERVICOS.find(x => x[0] === v('nc-serv')); const id = await criarLead({ nome, contato: nome, whatsapp: v('nc-tel') }); if (s) await A.salvar('crm_negocios', uid(), { clienteId: id, etapa: 'novo', servico: s[0], cobranca: s[2], origem: 'WhatsApp', bant: {}, responsavel: eu(), previsao: mais(30), criadoEm: Date.now(), etapaDesde: Date.now(), atualizadoEm: Date.now() }); await recarregar('Lead cadastrado no CRM.'); },
+      async vincular() { const c = porId(v('vc-cli')), k = A.contato(); if (!c || !k) return avisar('Escolha o cliente.'); const m = { nomeWhats: k.nome }; if (k.tel && !c.whatsapp) m.whatsapp = k.tel; if (k.tel && c.whatsapp && chaveTel(c.whatsapp) !== chaveTel(k.tel)) return avisar('Este cliente já tem outro WhatsApp na ficha. Mude o número na ficha dele.'); await A.salvar('crm_clientes', c.id, m); await recarregar('Conversa ligada ao cliente.'); },
+      async 'salvar-ficha'(id) { await A.salvar('crm_clientes', id, { status: v('fc-status'), responsavel: v('fc-resp'), contato: v('fc-contato'), whatsapp: v('fc-tel'), email: v('fc-email'), atualizadoEm: Date.now() }); await recarregar('Ficha salva.'); },
+      'usar-rapida': id => usar(preencher(rapidas().find(r => r.id === id).texto, ctx(cli()))),
+      'ed-rapida'(id) { const r = rapidas().find(x => x.id === id); sh.getElementById('rp-id').value = r.id; sh.getElementById('rp-tit').value = r.titulo; sh.getElementById('rp-txt').value = r.texto; sh.getElementById('rp-t').textContent = 'Editar resposta'; sh.getElementById('rp-tit').focus(); },
+      async 'salvar-rapida'() { const titulo = v('rp-tit'), texto = v('rp-txt'), id = v('rp-id'); if (!titulo || !texto) return avisar('Preencha o título e o texto.'); await carregarSo(); const l = rapidas().slice(), i = l.findIndex(r => r.id === id); if (i >= 0) l[i] = { id, titulo, texto }; else l.push({ id: uid(), titulo, texto }); await salvarRapidas(l); await recarregar('Resposta salva.'); },
+      async 'del-rapida'(id) { await carregarSo(); await salvarRapidas(rapidas().filter(r => r.id !== id)); await recarregar('Resposta excluída.'); },
+      async 'salvar-nota'(id) { const t = v('nt-txt'); if (!t) return avisar('Escreva a anotação.'); await nota(id, t, v('nt-tipo')); await recarregar('Anotação salva.'); },
+      async 'novo-neg'() { const c = v('ng-cli'), s = SERVICOS.find(x => x[0] === v('ng-serv')); if (!c) return avisar('Escolha o cliente.'); await A.salvar('crm_negocios', uid(), { clienteId: c, etapa: 'novo', servico: s[0], cobranca: s[2], valor: Number(v('ng-valor')) || 0, bant: {}, origem: 'WhatsApp', responsavel: eu(), previsao: mais(30), criadoEm: Date.now(), etapaDesde: Date.now(), atualizadoEm: Date.now() }); await nota(c, 'Negócio criado: ' + s[1]); await recarregar('Negócio criado.'); },
+      async perder(id, b) { const n = D.negocios.find(x => x.id === id); await A.salvar('crm_negocios', id, { etapa: 'perdido', motivoPerda: b.dataset.m, etapaDesde: Date.now(), fechadoEm: Date.now(), atualizadoEm: Date.now() }); await nota(n.clienteId, `Etapa: Perdido (motivo: ${b.dataset.m})`); await recarregar('Negócio marcado como perdido.'); },
+      conversar: id => A.abrir(waNum(porId(id).whatsapp), ''),
+      async 'nova-tarefa'() { const t = v('tf-tit'); if (!t) return avisar('Escreva o que fazer.'); await novaTarefa({ titulo: t, clienteId: v('tf-cli'), vencimento: v('tf-dia'), hora: v('tf-hora'), responsavel: v('tf-resp') }); await recarregar('Lembrete criado.'); },
+      async feita(id) { const t = D.tarefas.find(x => x.id === id); await A.salvar('crm_tarefas', id, { feita: true, feitaEm: Date.now() }); if (t.clienteId) await nota(t.clienteId, (t.mensagem ? 'Mensagem agendada enviada: ' + t.mensagem : 'Tarefa concluída: ' + t.titulo), t.mensagem ? 'whatsapp' : 'nota'); await recarregar('Concluído.'); },
+      async 'del-tarefa'(id) { await A.apagar('crm_tarefas', id); await recarregar('Excluído.'); },
+      async agendar(id) { const tel = waNum(v('ag-tel')), txt = v('ag-txt'), dia = v('ag-dia'), hora = v('ag-hora'); if (tel.length < 12) return avisar('Informe o número com DDD.'); if (!txt || !dia || !hora) return avisar('Preencha a mensagem, o dia e a hora.'); if (dia + hora <= hoje() + new Date().toTimeString().slice(0, 5)) return avisar('Escolha um horário que ainda não passou.'); const c = porId(id); await novaTarefa({ titulo: 'Mensagem para ' + (c && chaveTel(c.whatsapp) === chaveTel(tel) ? nomeCli(c) : tel), clienteId: c && chaveTel(c.whatsapp) === chaveTel(tel) ? c.id : '', vencimento: dia, hora, telefone: tel, mensagem: txt }); await recarregar('Mensagem agendada.'); },
+      mandar(id) { const t = D.tarefas.find(x => x.id === id); A.abrir(t.telefone, assinar(t.mensagem)); },
+      async tag(e) { const c = cli(), s = new Set(c.etiquetas || []); if (s.has(e)) s.delete(e); else s.add(e); await A.salvar('crm_clientes', c.id, { etiquetas: [...s] }); await recarregar(); },
+      async 'nova-tag'(id) { const e = v('et-nova'); if (!e) return; const c = porId(id); await A.salvar('crm_clientes', id, { etiquetas: [...new Set([...(c.etiquetas || []), e])] }); await recarregar('Etiqueta adicionada.'); },
+      async 'usar-docs'() { const l = [...sh.querySelectorAll('.dc:checked')].map(x => x.value); if (v('dc-outro')) l.push(v('dc-outro')); if (!l.length) return avisar('Marque os documentos.'); const c = cli(), p = v('dc-prazo'), lem = v('dc-lemb'), s = v('dc-serv'); await usar(preencher(`{contato}, para seguirmos com ${s}, preciso destes documentos:\n${l.map(d => '- ' + d).join('\n')}\n\nPode me enviar por aqui mesmo${p ? ' até ' + br(p) : ''}. Fico no aguardo.`, ctx(c))); if (lem && p && c) { await novaTarefa({ titulo: `Conferir documentos de ${nomeCli(c)} (${s})`, clienteId: c.id, vencimento: p }); await carregar(); } },
+      cobrar(id, b) { const h = D.hon.find(x => String(x.id) === id), c = cli(), n = semAcento(h.nome_cliente);
+        if (!(c && [c.nome, c.fantasia].some(x => semAcento(x) === n)) && b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confira se a conversa é deste cliente e clique de novo'; return; }
+        return usar(preencher(`Oi, {contato}, tudo bem? Passando para lembrar do honorário de {valor}${h.vencimento ? ', com vencimento em ' + br(h.vencimento) : ''}, que está em aberto. Se já pagou, desconsidere.${pref.pix ? '\nChave PIX: {pix}' : ' Precisa que eu reenvie o boleto ou a chave PIX?'}`, ctx(cli(), { valor: brl(h.valor) }))); },
+      async 'novo-venc'() { const c = v('vn-cli'), d = v('vn-data'); if (!c || !d) return avisar('Escolha o cliente e a data.'); await A.salvar('crm_vencimentos', uid(), { clienteId: c, tipo: v('vn-tipo'), data: d, status: 'pendente', criadoEm: Date.now() }); await recarregar('Vencimento salvo.'); },
+      'avisar-venc'(id) { const x = D.vencimentos.find(y => y.id === id), c = porId(x.clienteId); A.abrir(waNum(c.whatsapp), assinar(preencher(`Olá, {contato}! O vencimento de ${TIPOS_VENC[x.tipo] || 'seu documento'} da {empresa} é em ${br(x.data)}. Podemos cuidar da renovação para você. Qual o melhor dia e horário?`, { contato: c.contato, empresa: nomeCli(c) }))); },
+      async cnpj() { const d = dig(v('cj')); if (d.length !== 14) return avisar('O CNPJ precisa ter 14 números.'); avisar('Consultando…'); ultimoCnpj = await A.cnpj(d); await pintar(); },
+      async 'cnpj-ficha'() { const e = ultimoCnpj, c = cli(), d = { nome: e.nome, fantasia: e.fantasia, documento: e.cnpj, cidade: e.cidade, uf: e.uf, tipo: 'PJ', regime: e.mei === 'Sim' ? 'MEI' : e.simples === 'Sim' ? 'Simples Nacional' : '' };
+        if (c) { if (dig(c.documento) && dig(c.documento) !== dig(e.cnpj)) return avisar('A ficha deste cliente já tem outro CNPJ. Não alterei nada.'); const m = {}; Object.keys(d).forEach(k => { if (d[k] && (!c[k] || k === 'nome' || (k === 'regime' && c[k] === 'Não informado'))) m[k] = d[k]; }); await A.salvar('crm_clientes', c.id, m); } else { const k = A.contato(); await criarLead(Object.assign(d, { regime: d.regime || 'Não informado', whatsapp: k ? k.tel : '', contato: k && !chaveTel(k.nome) ? k.nome : '' })); }
+        await recarregar(c ? 'Ficha completada.' : 'Lead cadastrado.'); },
+      'lk-abrir'() { const t = waNum(v('lk-tel')); if (t.length < 12) return avisar('Informe o número com DDD.'); A.abrir(t, v('lk-txt')); },
+      async 'lk-copiar'() { const t = waNum(v('lk-tel')); if (t.length < 12) return avisar('Informe o número com DDD.'); await navigator.clipboard.writeText('https://wa.me/' + t + (v('lk-txt') ? '?text=' + encodeURIComponent(v('lk-txt')) : '')); avisar('Link copiado.'); },
+      async 'salvar-cfg'() { pref = { nome: v('cf-nome'), assinar: v('cf-ass'), pix: v('cf-pix') }; await A.setPref('painel', pref); avisar('Salvo.'); },
+      sair: () => A.sair(),
+    };
+    const carregarSo = carregar; // relê antes de gravar listas da equipe, para não apagar o que outra pessoa salvou
+
+    sh.addEventListener('click', async e => {
+      const f = e.target.closest('[data-f]'); if (f) return abrir(f.dataset.f);
+      const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+      if (/^del-/.test(b.dataset.a) && armado !== b) { armado = b; b.textContent = 'Clique de novo para excluir'; setTimeout(() => { if (armado === b) armado = null; if (b.isConnected) b.textContent = 'Excluir'; }, 4000); return; }
+      armado = null; b.disabled = true;
+      try { await ACOES[b.dataset.a](b.dataset.id, b); } catch (x) { avisar(x.message || 'Não foi possível concluir.'); }
+      b.disabled = false;
+    });
+    sh.addEventListener('change', async e => {
+      const t = e.target;
+      try {
+        if (t.classList.contains('mv')) await mover(t.dataset.id, t.value);
+        else if (t.id === 'sel-cli') { escolhido = t.value; await pintar(); }
+        else if (t.id === 'et-filtro') { filtroTag = t.value; await pintar(); }
+        else if (t.id === 'dc-serv') { busca = t.value; await pintar(); }
+      } catch (x) { avisar(x.message || 'Não foi possível salvar.'); await pintar(); }
+    });
+    let tB; sh.addEventListener('input', e => { if (e.target.id !== 'busca') return; busca = e.target.value; clearTimeout(tB); tB = setTimeout(async () => { await pintar(); const i = sh.getElementById('busca'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); });
+
+    document.body.append(host);
+    const digitando = () => { const a = sh.activeElement; return a && /INPUT|TEXTAREA|SELECT/.test(a.tagName); };
+    return {
+      host, abrir, raiz: sh,
+      iniciar: () => carregar().then(() => pintar(), () => {}),
+      // chamado quando a conversa aberta muda: nunca mantém o cliente anterior nem o texto dele
+      trocouConversa() { escolhido = ''; ultimoCnpj = null; if (atual) pintar(); },
+      async revisar() { try { await carregar(); if (atual && !digitando()) await pintar(); } catch (_) { /* tenta de novo depois */ } },
+      remover() { host.remove(); },
+    };
+  }
+
+  const api = { montar, chaveTel, acharCliente, preencher, waNum, esc, vencida, resumoCnpj };
+  raiz.JCRPainel = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

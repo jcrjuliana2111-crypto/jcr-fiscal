@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "JCR CRM no WhatsApp",
+  "version": "1.0.0",
+  "description": "Ferramentas do CRM da JCR dentro do WhatsApp Web: ficha do cliente, respostas rápidas, funil, lembretes, agendamento e cobrança.",
+  "permissions": ["storage", "alarms", "notifications"],
+  "host_permissions": ["https://web.whatsapp.com/*", "https://onecnoicxqjhgolqncjj.supabase.co/*", "https://brasilapi.com.br/*"],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_title": "JCR CRM no WhatsApp",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icone16.png", "48": "icone48.png", "128": "icone128.png" }
+  },
+  "icons": { "16": "icone16.png", "48": "icone48.png", "128": "icone128.png" },
+  "content_scripts": [
+    { "matches": ["https://web.whatsapp.com/*"], "js": ["painel.js", "whatsapp.js"], "css": ["whatsapp.css"], "run_at": "document_idle" }
+  ]
+}

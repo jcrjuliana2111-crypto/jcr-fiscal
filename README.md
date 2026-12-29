@@ -139,3 +139,7 @@ ficam liberadas. Para dar acesso a alguém, crie o usuário no Supabase
       `api.anthropic.com` direto do navegador e não funcionam fora do claude.ai.
       O certo é passar por uma Edge Function com a chave guardada no servidor.
 - [ ] Acesso por pessoa (quem vê o quê), se necessário.
+
+## Extensão JCR CRM no WhatsApp
+
+Fonte em `extensao-crm/`. O `painel.js` é o mesmo no WhatsApp Web e na barra de ferramentas do CRM. Depois de mudar, rode `python extensao-crm/empacotar.py` para gerar `crm/jcr-crm-whatsapp.zip`.

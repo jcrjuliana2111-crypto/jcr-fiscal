@@ -1,0 +1,4 @@
+/* Abre espaço para a barra de ícones da JCR */
+html.jcr-crm #app { width: calc(100% - 52px) !important; }
+html.jcr-crm.jcr-crm-aberto #app { width: calc(100% - 412px) !important; }
+@media (max-width: 1100px) { html.jcr-crm.jcr-crm-aberto #app { width: calc(100% - 52px) !important; } }

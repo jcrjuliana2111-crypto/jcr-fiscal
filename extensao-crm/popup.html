@@ -1,0 +1,8 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>JCR CRM</title><style>
+body{width:290px;margin:0;font:14px/1.45 "Segoe UI",sans-serif;color:#161B27;background:#F3F4F6}h1{margin:0;padding:12px 16px;font-size:16px;background:#212839;color:#fff;border-bottom:2px solid #A37929}
+form,div{padding:14px 16px;display:flex;flex-direction:column;gap:9px}[hidden]{display:none}label{font-size:13px;color:#5B616D}input{font:inherit;width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid #C4C8D1;border-radius:6px;margin-top:3px}
+button{font:600 14px "Segoe UI",sans-serif;padding:9px;border-radius:6px;border:1px solid #212839;background:#212839;color:#fff;cursor:pointer}button.s{background:none;color:#212839;border-color:#C4C8D1}p{margin:0}#erro{color:#B23A3A}
+</style></head><body><h1>JCR CRM no WhatsApp</h1>
+<form id="login" hidden><p>Entre com o mesmo login do Portal JCR.</p><label>E-mail<input id="email" type="email" autocomplete="username" required></label><label>Senha<input id="senha" type="password" autocomplete="current-password" required></label><button>Entrar</button><p id="erro" role="alert"></p></form>
+<div id="ok" hidden><p>Conectado como <b id="quem"></b>.</p><button id="wa">Abrir o WhatsApp Web</button><button id="crm" class="s">Abrir o CRM</button><button id="sair" class="s">Sair</button></div>
+<script src="popup.js"></script></body></html>

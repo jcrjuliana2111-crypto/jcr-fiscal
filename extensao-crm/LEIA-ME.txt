@@ -1,0 +1,9 @@
+JCR CRM NO WHATSAPP - COMO INSTALAR
+
+1. Deixe esta pasta num lugar fixo (ex.: Documentos\Extensoes\jcr-crm-whatsapp).
+2. No Chrome, abra  chrome://extensions  e ligue o "Modo do desenvolvedor" (canto de cima, direita).
+3. Clique em "Carregar sem compactação" e escolha esta pasta.
+4. Clique no ícone da extensão, entre com o login do Portal JCR e abra o WhatsApp Web.
+
+Desligue o WhaScale enquanto usa esta extensão, para as duas barras não ficarem uma em cima da outra.
+A extensão nunca envia sozinha: ela escreve o texto na conversa e você clica em enviar.

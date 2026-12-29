@@ -6,14 +6,15 @@
  * Cada lugar entrega um "adaptador" A:
  *   ler(tabela, clienteId?) · salvar(tabela, id, mudancas) · apagar(tabela, id) · honorarios() · cnpj(numero)
  *   contato() → {nome, tel} | null · inserir(texto) → bool · abrir(tel, texto) · pref(k) / setPref(k, v) · email · ferramentas (lista opcional)
- * Nada é enviado sozinho: o texto entra na caixa da conversa e a pessoa clica em enviar.
+ * O texto entra na caixa da conversa e a pessoa clica em enviar. Só o "Envio automático" (ligado pela pessoa) envia sozinho.
+ *   Opcionais: envio {comecar, parar, rodando} · guardarMidia(arquivo) / inserirMidia(midia) · melhorar(texto, estilo) · rascunho() · canais()
  */
 (function (raiz) {
   'use strict';
   const ETAPAS = [['novo', 'Novo lead'], ['qualificacao', 'Qualificação'], ['diagnostico', 'Diagnóstico'], ['proposta', 'Proposta enviada'], ['negociacao', 'Negociação'], ['ganho', 'Fechado'], ['perdido', 'Perdido']];
   const ABERTAS = ETAPAS.slice(0, 5).map(e => e[0]);
   const SERVICOS = [['contabil', 'Contabilidade mensal', 'mensal'], ['passivo', 'Gestão de passivo', 'unico'], ['rectrib', 'Recuperação tributária', 'exito'], ['certificado', 'Certificado digital', 'unico'], ['antt', 'Registro ANTT', 'unico'], ['outro', 'Outro serviço', 'unico']];
-  const STATUS = [['lead', 'Lead'], ['cliente', 'Cliente ativo'], ['inativo', 'Inativo']];
+  const STATUS = [['lead', 'Lead'], ['cliente', 'Cliente ativo'], ['contato', 'Contato'], ['inativo', 'Inativo']];
   const MOTIVOS = ['Preço', 'Escolheu concorrente', 'Sem retorno', 'Sem orçamento agora', 'Não era o perfil', 'Resolveu sozinho', 'Outro'];
   const TIPOS_VENC = { cert_a1: 'Certificado digital A1', cert_a3: 'Certificado digital A3', rntrc: 'RNTRC / ANTT', contrato: 'Contrato de serviço', procuracao: 'Procuração e-CAC', alvara: 'Alvará / licença', parcelamento: 'Parcela de parcelamento', outro: 'Outro' };
   const RAPIDAS = [
@@ -41,12 +42,18 @@
     ['funil', 'Funil de vendas', '<path d="M3 4h18l-7 9v7l-4-2v-5z"/>'],
     ['tarefas', 'Lembretes e tarefas', '<path d="M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4"/>'],
     ['agendar', 'Mensagens agendadas', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>'],
+    ['campanha', 'Envio para lista', '<path d="M3 10v4h4l8 5V5L7 10zM18 9a4 4 0 010 6"/>'],
+    ['robo', 'Robô de respostas', '<path d="M5 8h14v11H5zM12 8V4M9 13v1M15 13v1M2 12v3M22 12v3"/>'],
+    ['ia', 'Melhorar texto com IA', '<path d="M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16v5M16.5 18.5h5"/>'],
+    ['aniversarios', 'Aniversariantes', '<path d="M4 21V12h16v9zM4 16h16M12 12V8M12 5v.5"/>'],
     ['etiquetas', 'Etiquetas', '<path d="M3 12V3h9l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/>'],
     ['docs', 'Pedir documentos', '<path d="M14 3H6v18h12V7zM14 3v4h4M9 14l2 2 4-4"/>'],
     ['cobranca', 'Honorários em aberto', '<circle cx="12" cy="12" r="9"/><path d="M15 9c-1-2-6-2-6 0 0 3 6 2 6 5 0 2-5 2-6 0M12 6v12"/>'],
     ['vencimentos', 'Vencimentos', '<path d="M4 5h16v16H4zM4 10h16M8 2v5M16 2v5"/>'],
     ['cnpj', 'Consultar CNPJ', '<circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>'],
     ['link', 'Iniciar conversa e gerar link', '<path d="M10 14l4-4M8 11l-3 3a4 4 0 006 6l3-3M16 13l3-3a4 4 0 00-6-6l-3 3"/>'],
+    ['importar', 'Importar contatos e etiquetas', '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>'],
+    ['privado', 'Modo privado (desfoca a tela)', '<path d="M3 3l18 18M10 6a9 9 0 0111 6 12 12 0 01-3 4M6 8a12 12 0 00-3 4c2 4 5 6 9 6l3-.5"/>'],
     ['config', 'Assinatura e PIX', '<path d="M4 20l4-1L20 7l-3-3L5 16zM14 21h7"/>'],
   ];
 
@@ -94,6 +101,62 @@
     return { cnpj: String(j.cnpj).replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5'), nome: j.razao_social || '', fantasia: j.nome_fantasia || '', situacao: j.descricao_situacao_cadastral || '', abertura: j.data_inicio_atividade || '', atividade: j.cnae_fiscal_descricao || '', porte: j.porte || '', simples: sn(j.opcao_pelo_simples), mei: sn(j.opcao_pelo_mei), cidade: j.municipio || '', uf: j.uf || '', socios: (j.qsa || []).map(s => s.nome_socio).filter(Boolean).join(', ') };
   }
 
+  const passos = t => String(t || '').split(/\n\s*---\s*(?:\n|$)/).map(x => x.trim()).filter(Boolean);
+  // Próxima data: no fim do mês fica no último dia (31/01 → 28/02)
+  function proxima(iso, rep) {
+    const [a, m, d] = iso.split('-').map(Number);
+    if (rep === 'semana') return isoLocal(new Date(a, m - 1, d + 7));
+    return isoLocal(new Date(a, m, Math.min(d, new Date(a, m + 1, 0).getDate())));
+  }
+  // Próximo passo do envio automático. Cada item: feito = ok | pulou | falhou | duvida | enviando
+  const letras = t => semAcento(t).replace(/[^a-z0-9]/g, '');
+  function passoEnvio(camp, agora, enviadasHoje) {
+    if (!camp || !camp.auto || !camp.auto.ativo) return 'nada';
+    const x = camp.itens.find(y => !y.feito || y.feito === 'enviando'); if (!x) return 'fim';
+    if (x.feito === 'enviando') return 'duvida'; // a página fechou no meio: não repete, para não mandar duas vezes
+    if (x.abertoEm) return agora - x.abertoEm < 75000 ? 'enviar' : 'falhou';
+    const u = camp.itens.slice(camp.auto.desde || 0).filter(y => y.feito && y.feito !== 'pulou').slice(-3); if (u.length === 3 && u.every(y => y.feito !== 'ok')) return 'pausar';
+    const d = new Date(agora); if (d.getDay() === 0 || d.getHours() < 8 || d.getHours() >= 18) return 'horario';
+    if (enviadasHoje >= camp.auto.limite) return 'limite';
+    return agora < (camp.auto.proximo || 0) ? 'esperar' : 'abrir';
+  }
+  // Quem entra no envio para lista: com WhatsApp, sem repetir número e sem a etiqueta "Não enviar"
+  function publico(clientes, negocios, filtro) {
+    const [t, ...r] = String(filtro).split(':'), x = r.join(':'), vistos = new Set();
+    return clientes.filter(c => {
+      const k = chaveTel(c.whatsapp) || dig(c.whatsapp); if (!k || vistos.has(k) || (c.etiquetas || []).some(e => semAcento(e) === 'nao enviar')) return false;
+      const ok = t === 'tag' ? (c.etiquetas || []).includes(x) : t === 'status' ? (c.status || 'lead') === x : t === 'etapa' ? negocios.some(n => n.clienteId === c.id && n.etapa === x) : false;
+      if (ok) vistos.add(k); return ok;
+    });
+  }
+  const jid = x => String((x && (x._serialized || x)) || '');
+  // Junta contatos, etiquetas e listas do WhatsApp Web. Contato sem telefone conhecido é contado, não importado.
+  function montarAgenda(contatos, etiquetas, ligacoes, listas) {
+    const fone = {}, porTel = new Map(); let semTel = 0;
+    const num = x => { const m = jid(x).match(/^(\d{8,15})(?::\d+)?@(c\.us|s\.whatsapp\.net)$/); return m ? m[1] : ''; };
+    contatos.forEach(c => { const t = num(c.id) || num(c.phoneNumber); if (t) fone[jid(c.id)] = t; });
+    const achar = x => num(x) || fone[jid(x)] || '';
+    const pegar = t => { if (!porTel.has(t)) porTel.set(t, { tel: t, nome: '', salvo: false, etiquetas: [] }); return porTel.get(t); };
+    contatos.forEach(c => { const id = jid(c.id); if (!/@(c\.us|lid|s\.whatsapp\.net)$/.test(id)) return; const t = achar(id); if (!t) { if (c.name) semTel++; return; } const p = pegar(t); if (c.name) { p.nome = c.name; p.salvo = true; } else if (!p.nome) p.nome = c.verifiedName || c.pushname || ''; });
+    const por = (p, e) => { if (e && !p.etiquetas.includes(e)) p.etiquetas.push(e); };
+    const nomeEt = Object.fromEntries(etiquetas.map(e => [String(e.id), String(e.name || '').trim()]));
+    ligacoes.forEach(l => { const t = achar(l.associationId), n = nomeEt[String(l.labelId)]; if (t && n) por(pegar(t), n); });
+    const ls = [];
+    listas.forEach(l => { const nome = String(l.name || l.listName || l.subject || '').trim(), m = (l.participants || l.recipients || l.audience || []).map(x => achar(x && typeof x === 'object' && !x._serialized ? x.id || x.wid || x.jid : x)).filter(Boolean); if (!nome || !m.length) return; ls.push({ nome, total: m.length }); m.forEach(t => por(pegar(t), 'Lista: ' + nome)); });
+    return { contatos: [...porTel.values()], etiquetas: [...new Set(Object.values(nomeEt).filter(Boolean))], listas: ls, semTel };
+  }
+  // Decide o que gravar: quem já está no CRM só ganha etiquetas; nada preenchido é trocado
+  function planoImportacao(ag, clientes, so, novoId) {
+    const porTel = new Map(clientes.filter(c => chaveTel(c.whatsapp)).map(c => [chaveTel(c.whatsapp), c])), linhas = []; let novos = 0, atualizados = 0;
+    ag.contatos.filter(p => so === 'etiquetas' ? p.etiquetas.length : p.etiquetas.length || p.salvo).forEach(p => {
+      const k = chaveTel(p.tel) || p.tel, c = porTel.get(k);
+      if (c) { const et = [...new Set([...(c.etiquetas || []), ...p.etiquetas])]; if (et.length !== (c.etiquetas || []).length) { const { id, ...d } = c; c.etiquetas = et; const j = linhas.find(l => l.id === id); if (j) j.dados.etiquetas = et; else { linhas.push({ id, dados: { ...d, etiquetas: et, atualizadoEm: Date.now() } }); atualizados++; } } return; }
+      const d = { tipo: 'PF', status: 'contato', nome: p.nome || p.tel, contato: p.nome, whatsapp: p.tel, nomeWhats: p.nome, origem: 'WhatsApp', regime: 'Não informado', etiquetas: p.etiquetas.slice(), servicosAtivos: [], importado: true, criadoEm: Date.now(), atualizadoEm: Date.now() }, id = novoId();
+      linhas.push({ id, dados: d }); porTel.set(k, { ...d, id }); novos++;
+    });
+    return { linhas, novos, atualizados };
+  }
+
   const CSS = `
 :host{all:initial;--m:#212839;--o:#A37929;--oc:#EFCF86;--l:#D9DCE3;--t:#161B27;--s:#5B616D;--f:#FDFDFD;--f2:#ECEDF1;font:14px/1.45 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;color:var(--t)}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -118,7 +181,7 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
     const host = document.createElement('div'); host.id = 'jcr-crm-painel';
     const sh = host.attachShadow({ mode: 'open' });
     const st = new CSSStyleSheet(); st.replaceSync(CSS); sh.adoptedStyleSheets = [st];
-    const lista = FERR.filter(f => !A.ferramentas || A.ferramentas.includes(f[0]));
+    const lista = FERR.filter(f => (!A.ferramentas || A.ferramentas.includes(f[0])) && (f[0] !== 'importar' || A.agenda) && (f[0] !== 'privado' || A.privado));
     const cx = document.createElement('div'); sh.append(cx);
     cx.innerHTML = `<nav class="barra" aria-label="Ferramentas JCR">${lista.map(f => `<button data-f="${f[0]}" title="${f[1]}" aria-label="${f[1]}"><svg viewBox="0 0 24 24" aria-hidden="true">${f[2]}</svg>${f[0] === 'hoje' || f[0] === 'agendar' ? '<span class="n" hidden></span>' : ''}</button>`).join('')}</nav>
       <section class="p" hidden><div class="c"><h2></h2><button class="bt" data-a="atualizar" title="Atualizar">Atualizar</button><button class="bt" data-a="fechar" aria-label="Fechar">✕</button></div><div class="q" hidden></div><div class="b"></div><div class="av" role="status" hidden></div></section>`;
@@ -127,15 +190,15 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
     const $ = s => sh.querySelector(s), corpo = $('.b');
     const v = id => { const e = sh.getElementById(id); return e ? (e.type === 'checkbox' ? e.checked : e.value.trim()) : ''; };
     const D = { clientes: [], negocios: [], tarefas: [], vencimentos: [], equipe: [], rapidas: null, modelos: {}, pronto: false };
-    let atual = '', escolhido = '', busca = '', filtroTag = '', pref = { nome: '', assinar: false, pix: '' }, armado = null, tAv, ultimoCnpj = null, seq = 0;
+    let atual = '', escolhido = '', busca = '', filtroTag = '', filtroCat = '', camp = null, pref = { nome: '', assinar: false, pix: '' }, armado = null, sujo = false, tAv, ultimoCnpj = null, seq = 0;
 
     const avisar = m => { const a = $('.av'); a.textContent = m; a.hidden = false; clearTimeout(tAv); tAv = setTimeout(() => { a.hidden = true; }, 4000); };
     const lin = l => l.map(r => Object.assign({}, r.dados, { id: r.id }));
     async function carregar() {
-      const [c, n, t, w, cfg, p] = await Promise.all([A.ler('crm_clientes'), A.ler('crm_negocios'), A.ler('crm_tarefas'), A.ler('crm_vencimentos'), A.ler('crm_config'), A.pref('painel')]);
+      const [c, n, t, w, cfg, p] = await Promise.all([A.ler('crm_clientes'), A.ler('crm_negocios'), A.ler('crm_tarefas'), A.ler('crm_vencimentos'), A.ler('crm_config'), A.pref('painel')]); camp = await A.pref('campanha') || null;
       D.clientes = lin(c).sort((a, b) => nomeCli(a).localeCompare(nomeCli(b), 'pt-BR')); D.negocios = lin(n); D.tarefas = lin(t); D.vencimentos = lin(w);
       const g = id => (cfg.find(x => x.id === id) || {}).dados || {};
-      D.equipe = g('equipe').membros || []; D.rapidas = g('rapidas').itens || null; pref = Object.assign(pref, p || {}); D.pronto = true; selos();
+      D.equipe = g('equipe').membros || []; D.rapidas = g('rapidas').itens || null; D.robo = g('chatbot'); pref = Object.assign(pref, p || {}); D.pronto = true; selos();
     }
     const eu = () => { const m = D.equipe.find(x => (x.email || '').toLowerCase() === (A.email || '').toLowerCase()) || (D.equipe.length === 1 ? D.equipe[0] : null); return m ? m.id : ''; };
     const minhas = l => l.filter(t => !t.responsavel || !eu() || t.responsavel === eu());
@@ -152,7 +215,7 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
     const optCli = s => opc(D.clientes.map(c => [c.id, nomeCli(c)]), s, 'Escolha o cliente');
     const vazio = t => `<div class="k"><p class="d">${esc(t)}</p></div>`;
     const bt = (a, txt, id, cls) => `<button class="bt ${cls || ''}" data-a="${a}" data-id="${esc(id || '')}">${esc(txt)}</button>`;
-    const cardTarefa = t => `<div class="k ${vencida(t) ? 'al' : ''}"><b>${esc(t.titulo)}</b><span class="d">${br(t.vencimento)} ${esc(t.hora || '')}${porId(t.clienteId) ? ' · ' + esc(nomeCli(porId(t.clienteId))) : ''}</span>${t.mensagem ? `<p>${esc(t.mensagem)}</p>` : ''}<div class="r">${t.mensagem ? bt('mandar', 'Abrir com o texto', t.id, 'pr') : ''}${bt('feita', t.mensagem ? 'Já enviei' : 'Concluir', t.id)}${bt('del-tarefa', 'Excluir', t.id, 'x')}</div></div>`;
+    const cardTarefa = t => `<div class="k ${vencida(t) ? 'al' : ''}"><b>${esc(t.titulo)}</b><span class="d">${br(t.vencimento)} ${esc(t.hora || '')}${t.repetir ? (t.repetir === 'mes' ? ' · todo mês' : ' · toda semana') : ''}${porId(t.clienteId) ? ' · ' + esc(nomeCli(porId(t.clienteId))) : ''}</span>${t.mensagem ? `<p>${esc(t.mensagem)}</p>` : ''}<div class="r">${t.mensagem ? bt('mandar', 'Abrir com o texto', t.id, 'pr') : ''}${bt('feita', t.mensagem ? 'Já enviei' : 'Concluir', t.id)}${bt('del-tarefa', 'Excluir', t.id, 'x')}</div></div>`;
     const ordT = (a, b) => ((a.vencimento || '9') + (a.hora || '99')).localeCompare((b.vencimento || '9') + (b.hora || '99'));
 
     const TELAS = {
@@ -172,12 +235,13 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
         const ns = D.negocios.filter(n => n.clienteId === c.id), ts = D.tarefas.filter(t => t.clienteId === c.id && !t.feita).sort(ordT), ve = D.vencimentos.filter(x => x.clienteId === c.id && (x.status || 'pendente') === 'pendente');
         return `<div class="k"><b>${esc(nomeCli(c))}</b><span class="d">${esc([c.nome !== nomeCli(c) && c.nome, c.documento, c.regime, c.cidade].filter(Boolean).join(' · '))}</span>${c.mensalidade ? `<span class="d">Mensalidade: ${brl(c.mensalidade)}</span>` : ''}${c.obs ? `<p>${esc(c.obs)}</p>` : ''}<div class="r">${(c.etiquetas || []).map(e => `<span class="tg">${esc(e)}</span>`).join('')}</div></div>
           <div class="k"><label>Situação<select id="fc-status">${opc(STATUS, c.status || 'lead')}</select></label><label>Responsável<select id="fc-resp">${opc(D.equipe.map(m => [m.id, m.nome]), c.responsavel, 'Sem responsável')}</select></label><label>Nome do contato<input id="fc-contato" value="${esc(c.contato)}"></label><label>WhatsApp<input id="fc-tel" value="${esc(c.whatsapp)}"></label><label>E-mail<input id="fc-email" value="${esc(c.email)}"></label>${bt('salvar-ficha', 'Salvar ficha', c.id, 'pr')}</div>
+          <div class="k"><b>Atendimento</b><div class="r"><select id="tr-para" aria-label="Transferir para">${opc(D.equipe.map(m => [m.id, m.nome]), '', 'Transferir para…')}</select>${bt('transferir', 'Transferir', c.id)}</div><input id="tr-obs" placeholder="Recado ou resumo (opcional)" aria-label="Recado">${bt('finalizar', 'Finalizar atendimento', c.id)}</div>
           <h3>Negócios</h3>${ns.map(cardNeg).join('') || vazio('Nenhum negócio.')}<h3>Tarefas</h3>${ts.map(cardTarefa).join('') || vazio('Nenhuma tarefa aberta.')}${ve.length ? '<h3>Vencimentos</h3>' + ve.map(cardVenc).join('') : ''}`;
       },
       rapidas() {
-        const q = semAcento(busca), l = rapidas().filter(r => !q || semAcento(r.titulo + ' ' + r.texto).includes(q)), c = cli();
-        return `<input id="busca" type="search" placeholder="Buscar resposta" aria-label="Buscar resposta" value="${esc(busca)}">${l.map(r => `<div class="k"><b>${esc(r.titulo)}</b><p>${esc(preencher(r.texto, ctx(c)))}</p><div class="r">${bt('usar-rapida', 'Usar', r.id, 'pr')}${bt('ed-rapida', 'Editar', r.id)}${bt('del-rapida', 'Excluir', r.id, 'x')}</div></div>`).join('') || vazio('Nenhuma resposta encontrada.')}
-          <h3 id="rp-t">Nova resposta</h3><div class="k"><input id="rp-id" type="hidden"><label>Título<input id="rp-tit"></label><label>Texto<textarea id="rp-txt"></textarea></label><span class="d">Preenche sozinho: {contato} {empresa} {responsavel} {pix}</span>${bt('salvar-rapida', 'Salvar para a equipe', '', 'pr')}</div>`;
+        const q = semAcento(busca), cats = [...new Set(rapidas().map(r => r.categoria).filter(Boolean))].sort(), l = rapidas().filter(r => (!filtroCat || r.categoria === filtroCat) && (!q || semAcento(r.titulo + ' ' + r.texto).includes(q))), c = cli();
+        return `<input id="busca" type="search" placeholder="Buscar resposta" aria-label="Buscar resposta" value="${esc(busca)}">${cats.length ? `<select id="rp-filtro" aria-label="Categoria">${opc(cats.map(x => [x, x]), filtroCat, 'Todas as categorias')}</select>` : ''}${l.map(r => `<div class="k"><b>${esc(r.titulo)}</b>${r.categoria ? `<span class="d">${esc(r.categoria)}</span>` : ''}${r.midia ? `<span class="d">Arquivo: ${esc(r.midia.nome)}</span>` : ''}${passos(r.texto).map((p, i, t) => `<p>${t.length > 1 ? `<b>${i + 1}.</b> ` : ''}${esc(preencher(p, ctx(c)))}</p>`).join('')}<div class="r">${passos(r.texto).map((_, i, t) => `<button class="bt pr" data-a="usar-rapida" data-id="${esc(r.id)}" data-p="${i}">${t.length > 1 ? 'Usar ' + (i + 1) : 'Usar'}</button>`).join('')}${r.midia ? bt('usar-midia', 'Colocar arquivo', r.id, 'pr') : ''}${bt('ed-rapida', 'Editar', r.id)}${bt('del-rapida', 'Excluir', r.id, 'x')}</div></div>`).join('') || vazio('Nenhuma resposta encontrada.')}
+          <h3 id="rp-t">Nova resposta</h3><div class="k"><input id="rp-id" type="hidden"><label>Título<input id="rp-tit"></label><label>Categoria (opcional)<input id="rp-cat" placeholder="Ex.: Vendas, Fiscal, Cobrança"></label><label>Texto<textarea id="rp-txt"></textarea></label>${A.guardarMidia ? `<label>Foto, áudio, vídeo, figurinha ou PDF (até 15 MB)<input id="rp-arq" type="file" accept="image/*,audio/*,video/mp4,application/pdf"></label><label class="ck"><input type="checkbox" id="rp-semarq">Tirar o arquivo atual ao salvar</label>` : ''}<span class="d">Preenche sozinho: {contato} {empresa} {responsavel} {pix}. Para um script com várias mensagens, separe cada uma com uma linha só com ---</span>${bt('salvar-rapida', 'Salvar para a equipe', '', 'pr')}</div>`;
       },
       async notas() {
         const c = cli(); if (!c) return seletor('Escolha de quem é a anotação.');
@@ -196,13 +260,41 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
       },
       agendar() {
         const c = cli(), k = A.contato(), l = D.tarefas.filter(t => !t.feita && t.mensagem).sort(ordT);
-        return `<div class="k"><b>Agendar mensagem</b><label>WhatsApp<input id="ag-tel" value="${esc((c && c.whatsapp) || (k && k.tel) || '')}" placeholder="(19) 99999-9999"></label><div class="r"><input id="ag-dia" type="date" value="${hoje()}" aria-label="Dia"><input id="ag-hora" type="time" value="09:00" aria-label="Hora"></div><label>Mensagem<textarea id="ag-txt"></textarea></label>${bt('agendar', 'Agendar', c && c.id, 'pr')}<span class="d">Na hora marcada você recebe um aviso${A.avisa ? ' do Chrome' : ' neste painel e, com a extensão instalada, também no Chrome'}. A conversa abre com o texto pronto e você envia.</span></div>${l.map(cardTarefa).join('') || vazio('Nenhuma mensagem agendada.')}`;
+        return `<div class="k"><b>Agendar mensagem</b><label>WhatsApp<input id="ag-tel" value="${esc((c && c.whatsapp) || (k && k.tel) || '')}" placeholder="(19) 99999-9999"></label><div class="r"><input id="ag-dia" type="date" value="${hoje()}" aria-label="Dia"><input id="ag-hora" type="time" value="09:00" aria-label="Hora"></div><label>Repetir<select id="ag-rep">${opc([['semana', 'Toda semana'], ['mes', 'Todo mês']], '', 'Não repetir')}</select></label><label>Mensagem<textarea id="ag-txt"></textarea></label>${bt('agendar', 'Agendar', c && c.id, 'pr')}<span class="d">Na hora marcada você recebe um aviso${A.avisa ? ' do Chrome' : ' neste painel e, com a extensão instalada, também no Chrome'}. A conversa abre com o texto pronto e você envia.</span></div>${l.map(cardTarefa).join('') || vazio('Nenhuma mensagem agendada.')}`;
+      },
+      async campanha() {
+        camp = await A.pref('campanha') || null;
+        if (camp && camp.auto && camp.auto.ativo) {
+          const n = f => camp.itens.filter(x => x.feito === f).length, on = A.envio && A.envio.rodando();
+          return `<div class="k"><b>Envio automático ${on ? 'em andamento' : 'parado'}</b><p>${n('ok')} de ${camp.itens.length} enviadas</p>${n('falhou') + n('duvida') + n('pulou') ? `<span class="d">${n('falhou')} não enviadas, ${n('duvida')} para conferir, ${n('pulou')} puladas</span>` : ''}${camp.auto.aviso ? `<span class="d">${esc(camp.auto.aviso)}</span>` : ''}<div class="r">${on ? bt('au-parar', 'Parar envio', '', 'pr') : (A.envio ? bt('au-continuar', 'Continuar nesta aba', '', 'pr') : '') + bt('au-parar', 'Passar para manual')}</div><span class="d">Deixe esta aba do WhatsApp aberta e não use outras conversas nela enquanto envia.</span></div>${camp.itens.filter(x => ['falhou', 'duvida'].includes(x.feito)).map(x => `<div class="k"><b>${esc(x.nome)}</b><span class="d">${x.feito === 'duvida' ? 'Confira na conversa se foi enviada' : 'Não enviada: confira o número'}</span></div>`).join('')}`;
+        }
+        if (camp) {
+          const i = camp.itens.findIndex(x => !x.feito), f = camp.itens.filter(x => x.feito === 'ok').length, x = camp.itens[i];
+          return `<div class="k"><b>${f} de ${camp.itens.length} enviadas</b><span class="d">${camp.itens.filter(y => y.feito === 'pulou').length} puladas</span></div>${x ? `<div class="k"><b>Agora: ${esc(x.nome)}</b><p>${esc(x.texto)}</p>${bt('cp-abrir', '1. Abrir conversa com o texto', '', 'pr')}<div class="r">${bt('cp-ok', '2. Enviei, próximo')}${bt('cp-pular', 'Pular')}</div><span class="d">Dê um intervalo entre os envios. Muitas mensagens iguais em sequência podem bloquear o número.</span></div>` : '<div class="k"><b>Lista concluída!</b></div>'}${x && A.envio ? `<div class="k"><b>Enviar automaticamente</b><label>Uma mensagem a cada<select id="au-int">${opc([['60', '1 minuto'], ['120', '2 minutos'], ['300', '5 minutos']], '120')}</select></label><label>Máximo por dia<select id="au-lim">${opc([['20', '20'], ['40', '40'], ['80', '80']], '20')}</select></label><label class="ck"><input type="checkbox" id="au-ok">Todos desta lista são clientes ou já falaram com a JCR</label>${bt('au-comecar', 'Começar envio automático', '', 'pr')}<span class="d">Envia de segunda a sábado, das 8h às 18h. O WhatsApp pode bloquear números que fazem envio em massa: comece com poucas.</span></div>` : ''}${bt('del-campanha', 'Excluir', '', 'x')}`;
+        }
+        const tags = [...new Set(D.clientes.flatMap(x => x.etiquetas || []))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        const g = [...tags.map(e => ['tag:' + e, 'Etiqueta: ' + e]), ...STATUS.map(s => ['status:' + s[0], 'Situação: ' + s[1]]), ...ETAPAS.map(e => ['etapa:' + e[0], 'Funil: ' + e[1]])].map(o => [o[0], `${o[1]} (${publico(D.clientes, D.negocios, o[0]).length})`]);
+        return `<div class="k"><label>Para quem<select id="cp-pub">${opc(g, '', 'Escolha o grupo')}</select></label><label>Mensagem<textarea id="cp-txt" placeholder="Olá, {contato}!"></textarea></label><span class="d">Preenche sozinho: {contato} {empresa} {responsavel} {pix}. Quem tem a etiqueta "Não enviar" fica de fora.</span>${bt('cp-criar', 'Preparar envio', '', 'pr')}</div><p class="d">As conversas abrem uma por uma, com o texto pronto. Você confere e envia${A.envio ? ', ou liga o envio automático no próximo passo' : '. O envio automático fica na extensão do WhatsApp'}.</p>`;
+      },
+      async robo() {
+        const r = Object.assign({ canais: [], dias: [1, 2, 3, 4, 5], inicio: '08:00', fim: '18:00', pausaHoras: 12, regras: [] }, D.robo), cs = (await A.canais()).filter(c => c.tipo === 'whatsapp');
+        return `<div class="k ${r.ativo ? '' : 'al'}"><b>Robô ${r.ativo ? 'ligado' : 'desligado'}</b><span class="d">Responde sozinho, mesmo com o computador desligado. Fica quieto quando alguém da equipe já respondeu e nas conversas marcadas como pessoal, equipe ou fornecedor.</span><p>Atenção: se a Maju também responde neste número, o cliente pode receber as duas respostas.</p>${bt('ro-liga', r.ativo ? 'Desligar robô' : 'Ligar robô', '', 'pr')}</div>
+          <div class="k"><b>Em quais números</b>${cs.map(c => `<label class="ck"><input type="checkbox" class="ro-canal" value="${esc(c.id)}"${r.canais.includes(c.id) ? ' checked' : ''}>${esc(c.nome)}</label>`).join('')}<label>Saudação (primeira mensagem)<textarea id="ro-sau">${esc(r.saudacao)}</textarea></label><label>Fora do horário<textarea id="ro-fora">${esc(r.foraHorario)}</textarea></label><b>Atendimento</b>${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((d, i) => `<label class="ck"><input type="checkbox" class="ro-dia" value="${i}"${r.dias.includes(i) ? ' checked' : ''}>${d}</label>`).join('')}<label>Das<input id="ro-ini" type="time" value="${esc(r.inicio)}"></label><label>Até<input id="ro-fim" type="time" value="${esc(r.fim)}"></label><label>Ficar quieto depois que uma pessoa responde<select id="ro-pausa">${opc([['2', '2 horas'], ['12', '12 horas'], ['24', '1 dia'], ['72', '3 dias']], String(r.pausaHoras))}</select></label>${bt('ro-salvar', 'Salvar', '', 'pr')}</div>
+          <h3>Respostas por palavra (${r.regras.length})</h3>${r.regras.map(x => `<div class="k"><b>${esc(x.palavras)}</b><p>${esc(x.resposta)}</p>${x.humano ? '<span class="d">Depois passa para uma pessoa</span>' : ''}${bt('del-regra', 'Excluir', x.id, 'x')}</div>`).join('')}
+          <div class="k"><label>Palavras, separadas por vírgula<input id="ro-pal" placeholder="boleto, segunda via"></label><label>Resposta<textarea id="ro-res"></textarea></label><label class="ck"><input type="checkbox" id="ro-hum">Depois desta resposta, deixar com uma pessoa</label>${bt('ro-regra', 'Adicionar resposta', '', 'pr')}</div>`;
+      },
+      ia() {
+        return `<div class="k"><label>Texto<textarea id="ia-txt" rows="7">${esc(A.rascunho ? A.rascunho() : '')}</textarea></label><label>O que fazer<select id="ia-est">${opc([['corrigir', 'Corrigir o português'], ['cordial', 'Mais cordial'], ['curto', 'Mais curto'], ['formal', 'Mais formal'], ['vendas', 'Mais convincente para vender']], 'corrigir')}</select></label><div class="r">${bt('ia-melhorar', 'Melhorar', '', 'pr')}${bt('ia-usar', 'Colocar na conversa')}</div><span class="d">Só o texto acima vai para a IA. Confira valores e datas antes de enviar.</span></div>`;
+      },
+      aniversarios() {
+        const m = hoje().slice(5, 7), l = D.clientes.filter(c => String(c.nascimento || '').slice(5, 7) === m).sort((a, b) => a.nascimento.slice(8).localeCompare(b.nascimento.slice(8))), c = cli();
+        return `${c ? `<div class="k"><label>Nascimento de ${esc(c.contato || nomeCli(c))}<input id="an-data" type="date" value="${esc(c.nascimento)}"></label>${bt('salvar-nasc', 'Salvar', c.id, 'pr')}</div>` : seletor('Escolha o cliente para informar a data.')}<h3>Aniversariantes do mês (${l.length})</h3>${l.map(x => `<div class="k ${x.nascimento.slice(5) === hoje().slice(5) ? 'al' : ''}"><b>${esc(x.contato || nomeCli(x))}</b><span class="d">${br(x.nascimento).slice(0, 5)}${x.contato ? ' · ' + esc(nomeCli(x)) : ''}</span>${x.whatsapp ? bt('parabens', 'Abrir com parabéns', x.id) : ''}</div>`).join('') || vazio('Nenhum aniversariante cadastrado neste mês.')}`;
       },
       etiquetas() {
         const c = cli(), todas = [...new Set(D.clientes.flatMap(x => x.etiquetas || []))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
         const l = filtroTag ? D.clientes.filter(x => (x.etiquetas || []).includes(filtroTag)) : [];
         return `${c ? `<div class="k"><b>${esc(nomeCli(c))}</b><div class="r">${todas.map(e => `<button class="bt tg ${(c.etiquetas || []).includes(e) ? '' : 'off'}" data-a="tag" data-id="${esc(e)}">${(c.etiquetas || []).includes(e) ? '✓ ' : ''}${esc(e)}</button>`).join('')}</div><div class="r"><input id="et-nova" placeholder="Nova etiqueta" aria-label="Nova etiqueta">${bt('nova-tag', 'Adicionar', c.id, 'pr')}</div></div>` : seletor('Escolha o cliente para etiquetar.')}
-          <h3>Ver clientes por etiqueta</h3><select id="et-filtro" aria-label="Etiqueta">${opc(todas.map(e => [e, e]), filtroTag, todas.length ? 'Escolha a etiqueta' : 'Nenhuma etiqueta criada')}</select>${l.map(x => `<div class="k"><b>${esc(nomeCli(x))}</b><div class="r">${x.whatsapp ? bt('conversar', 'Abrir conversa', x.id) : '<span class="d">Sem WhatsApp</span>'}</div></div>`).join('')}`;
+          ${bt('exportar', 'Exportar contatos (Excel)')}<h3>Ver clientes por etiqueta</h3><select id="et-filtro" aria-label="Etiqueta">${opc(todas.map(e => [e, e]), filtroTag, todas.length ? 'Escolha a etiqueta' : 'Nenhuma etiqueta criada')}</select>${l.map(x => `<div class="k"><b>${esc(nomeCli(x))}</b><div class="r">${x.whatsapp ? bt('conversar', 'Abrir conversa', x.id) : '<span class="d">Sem WhatsApp</span>'}</div></div>`).join('')}`;
       },
       docs() {
         const s = Object.keys(DOCS), a = s.includes(busca) ? busca : s[0];
@@ -225,8 +317,13 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
       link() {
         return `<div class="k"><b>Conversar sem salvar o contato</b><label>Número com DDD<input id="lk-tel" placeholder="(19) 99999-9999"></label><label>Mensagem (opcional)<textarea id="lk-txt"></textarea></label><div class="r">${bt('lk-abrir', 'Abrir conversa', '', 'pr')}${bt('lk-copiar', 'Copiar link')}</div></div><p class="d">O link serve para o Instagram, o site ou a assinatura do e-mail: quem clica já cai na conversa.</p>`;
       },
+      async importar() {
+        const g = D.agenda = await A.agenda(), n = f => g.contatos.filter(f).length;
+        return `<div class="k"><b>Encontrei neste WhatsApp</b><p>${esc([`${n(p => p.salvo)} contatos salvos na agenda`, `${g.etiquetas.length} etiquetas${g.etiquetas.length ? ': ' + g.etiquetas.join(', ') : ''}`, `${n(p => p.etiquetas.length)} contatos com etiqueta ou lista`, g.listas.length ? 'Listas de transmissão: ' + g.listas.map(l => `${l.nome} (${l.total})`).join(', ') : 'Nenhuma lista de transmissão disponível no WhatsApp Web', g.semTel ? `${g.semTel} contatos sem número visível (não entram)` : ''].filter(Boolean).join('\n'))}</p></div>
+          <div class="k"><label>O que importar<select id="im-so">${opc([['etiquetas', 'Só quem tem etiqueta ou lista'], ['todos', 'Todos os contatos salvos']], 'etiquetas')}</select></label>${bt('importar', 'Conferir e importar', '', 'pr')}<span class="d">Entram no CRM como "Contato". Quem já está no CRM só ganha as etiquetas. Toda a equipe com login vê estes contatos.</span></div>`;
+      },
       config() {
-        return `<div class="k"><label>Seu nome nas mensagens<input id="cf-nome" value="${esc(pref.nome)}"></label><label class="ck"><input type="checkbox" id="cf-ass"${pref.assinar ? ' checked' : ''}>Assinar as mensagens montadas aqui</label><label>Chave PIX ({pix})<input id="cf-pix" value="${esc(pref.pix)}"></label>${bt('salvar-cfg', 'Salvar', '', 'pr')}<span class="d">Vale só para este computador.</span></div>${A.sair ? `<div class="k"><span class="d">Conectado como ${esc(A.email)}</span>${bt('sair', 'Sair da extensão')}</div>` : ''}`;
+        return `<div class="k"><label>Seu nome nas mensagens<input id="cf-nome" value="${esc(pref.nome)}"></label><label class="ck"><input type="checkbox" id="cf-ass"${pref.assinar ? ' checked' : ''}>Assinar as mensagens montadas aqui</label><label>Chave PIX ({pix})<input id="cf-pix" value="${esc(pref.pix)}"></label><div class="r">${bt('salvar-cfg', 'Salvar', '', 'pr')}${bt('usar-pix', 'Colocar PIX na conversa')}</div><span class="d">Vale só para este computador.</span></div>${A.sair ? `<div class="k"><span class="d">Conectado como ${esc(A.email)}</span>${bt('sair', 'Sair da extensão')}</div>` : ''}`;
       },
     };
     const seletor = t => `<div class="k"><span class="d">${esc(t)}</span><select id="sel-cli" aria-label="Cliente">${optCli('')}</select></div>`;
@@ -239,11 +336,12 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
       $('.p h2').textContent = f[1];
       const c = D.pronto && cli(), q = $('.q'); q.hidden = !c; q.textContent = c ? 'Cliente: ' + nomeCli(c) : '';
       if (!D.pronto) { corpo.innerHTML = vazio('Carregando…'); return; }
-      try { const h = await TELAS[atual](); if (minha === seq) corpo.innerHTML = h; } catch (e) { if (minha === seq) corpo.innerHTML = vazio(e.message || 'Não foi possível carregar.'); }
+      try { const h = await TELAS[atual](); if (minha === seq) { corpo.innerHTML = h; sujo = false; } } catch (e) { if (minha === seq) corpo.innerHTML = vazio(e.message || 'Não foi possível carregar.'); }
     }
     async function abrir(f) {
+      if (f === 'privado') { $('[data-f=privado]').classList.toggle('on', A.privado()); return; }
       atual = atual === f ? '' : f; busca = '';
-      sh.querySelectorAll('.barra button').forEach(b => b.classList.toggle('on', b.dataset.f === atual));
+      sh.querySelectorAll('.barra button').forEach(b => b.classList.toggle('on', b.dataset.f === 'privado' ? b.classList.contains('on') : b.dataset.f === atual));
       $('.p').hidden = !atual; if (A.aoAbrir) A.aoAbrir(!!atual);
       if (atual) { await pintar(); if (await atualizar()) await pintar(); }
     }
@@ -288,18 +386,19 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
       async 'novo-lead'() { const nome = v('nc-nome'); if (!nome) return avisar('Informe o nome.'); const s = SERVICOS.find(x => x[0] === v('nc-serv')); const id = await criarLead({ nome, contato: nome, whatsapp: v('nc-tel') }); if (s) await A.salvar('crm_negocios', uid(), { clienteId: id, etapa: 'novo', servico: s[0], cobranca: s[2], origem: 'WhatsApp', bant: {}, responsavel: eu(), previsao: mais(30), criadoEm: Date.now(), etapaDesde: Date.now(), atualizadoEm: Date.now() }); await recarregar('Lead cadastrado no CRM.'); },
       async vincular() { const c = porId(v('vc-cli')), k = A.contato(); if (!c || !k) return avisar('Escolha o cliente.'); const m = { nomeWhats: k.nome }; if (k.tel && !c.whatsapp) m.whatsapp = k.tel; if (k.tel && c.whatsapp && chaveTel(c.whatsapp) !== chaveTel(k.tel)) return avisar('Este cliente já tem outro WhatsApp na ficha. Mude o número na ficha dele.'); await A.salvar('crm_clientes', c.id, m); await recarregar('Conversa ligada ao cliente.'); },
       async 'salvar-ficha'(id) { await A.salvar('crm_clientes', id, { status: v('fc-status'), responsavel: v('fc-resp'), contato: v('fc-contato'), whatsapp: v('fc-tel'), email: v('fc-email'), atualizadoEm: Date.now() }); await recarregar('Ficha salva.'); },
-      'usar-rapida': id => usar(preencher(rapidas().find(r => r.id === id).texto, ctx(cli()))),
-      'ed-rapida'(id) { const r = rapidas().find(x => x.id === id); sh.getElementById('rp-id').value = r.id; sh.getElementById('rp-tit').value = r.titulo; sh.getElementById('rp-txt').value = r.texto; sh.getElementById('rp-t').textContent = 'Editar resposta'; sh.getElementById('rp-tit').focus(); },
-      async 'salvar-rapida'() { const titulo = v('rp-tit'), texto = v('rp-txt'), id = v('rp-id'); if (!titulo || !texto) return avisar('Preencha o título e o texto.'); await carregarSo(); const l = rapidas().slice(), i = l.findIndex(r => r.id === id); if (i >= 0) l[i] = { id, titulo, texto }; else l.push({ id: uid(), titulo, texto }); await salvarRapidas(l); await recarregar('Resposta salva.'); },
+      'usar-rapida': (id, b) => usar(preencher(passos(rapidas().find(r => r.id === id).texto)[Number(b.dataset.p) || 0], ctx(cli()))),
+      async 'usar-midia'(id) { avisar('Buscando o arquivo…'); avisar(await A.inserirMidia(rapidas().find(r => r.id === id).midia)); },
+      'ed-rapida'(id) { const r = rapidas().find(x => x.id === id); sh.getElementById('rp-id').value = r.id; sh.getElementById('rp-tit').value = r.titulo; sh.getElementById('rp-txt').value = r.texto; sh.getElementById('rp-cat').value = r.categoria || ''; sh.getElementById('rp-t').textContent = 'Editar resposta'; sh.getElementById('rp-tit').focus(); },
+      async 'salvar-rapida'() { const titulo = v('rp-tit'), texto = v('rp-txt'), id = v('rp-id'), categoria = v('rp-cat'), arq = (sh.getElementById('rp-arq') || {}).files; if (!titulo || (!texto && !(arq && arq[0]) && !(rapidas().find(r => r.id === id) || {}).midia)) return avisar('Preencha o título e o texto (ou escolha um arquivo).'); let midia; if (arq && arq[0]) { if (arq[0].size > 15 * 1048576) return avisar('Arquivo muito grande (máximo 15 MB).'); avisar('Guardando o arquivo…'); midia = await A.guardarMidia(arq[0]); } await carregarSo(); if (!midia && !v('rp-semarq')) midia = (rapidas().find(r => r.id === id) || {}).midia; const ext = midia ? { midia } : {}; const l = rapidas().slice(), i = l.findIndex(r => r.id === id); if (i >= 0) l[i] = { id, titulo, texto, categoria, ...ext }; else l.push({ id: uid(), titulo, texto, categoria, ...ext }); await salvarRapidas(l); await recarregar('Resposta salva.'); },
       async 'del-rapida'(id) { await carregarSo(); await salvarRapidas(rapidas().filter(r => r.id !== id)); await recarregar('Resposta excluída.'); },
       async 'salvar-nota'(id) { const t = v('nt-txt'); if (!t) return avisar('Escreva a anotação.'); await nota(id, t, v('nt-tipo')); await recarregar('Anotação salva.'); },
       async 'novo-neg'() { const c = v('ng-cli'), s = SERVICOS.find(x => x[0] === v('ng-serv')); if (!c) return avisar('Escolha o cliente.'); await A.salvar('crm_negocios', uid(), { clienteId: c, etapa: 'novo', servico: s[0], cobranca: s[2], valor: Number(v('ng-valor')) || 0, bant: {}, origem: 'WhatsApp', responsavel: eu(), previsao: mais(30), criadoEm: Date.now(), etapaDesde: Date.now(), atualizadoEm: Date.now() }); await nota(c, 'Negócio criado: ' + s[1]); await recarregar('Negócio criado.'); },
       async perder(id, b) { const n = D.negocios.find(x => x.id === id); await A.salvar('crm_negocios', id, { etapa: 'perdido', motivoPerda: b.dataset.m, etapaDesde: Date.now(), fechadoEm: Date.now(), atualizadoEm: Date.now() }); await nota(n.clienteId, `Etapa: Perdido (motivo: ${b.dataset.m})`); await recarregar('Negócio marcado como perdido.'); },
       conversar: id => A.abrir(waNum(porId(id).whatsapp), ''),
       async 'nova-tarefa'() { const t = v('tf-tit'); if (!t) return avisar('Escreva o que fazer.'); await novaTarefa({ titulo: t, clienteId: v('tf-cli'), vencimento: v('tf-dia'), hora: v('tf-hora'), responsavel: v('tf-resp') }); await recarregar('Lembrete criado.'); },
-      async feita(id) { const t = D.tarefas.find(x => x.id === id); await A.salvar('crm_tarefas', id, { feita: true, feitaEm: Date.now() }); if (t.clienteId) await nota(t.clienteId, (t.mensagem ? 'Mensagem agendada enviada: ' + t.mensagem : 'Tarefa concluída: ' + t.titulo), t.mensagem ? 'whatsapp' : 'nota'); await recarregar('Concluído.'); },
+      async feita(id) { const t = D.tarefas.find(x => x.id === id); await A.salvar('crm_tarefas', id, { feita: true, feitaEm: Date.now() }); if (t.repetir) await novaTarefa({ titulo: t.titulo, clienteId: t.clienteId, vencimento: proxima(t.vencimento, t.repetir), hora: t.hora, telefone: t.telefone, mensagem: t.mensagem, repetir: t.repetir, responsavel: t.responsavel || '' }); if (t.clienteId) await nota(t.clienteId, (t.mensagem ? 'Mensagem agendada enviada: ' + t.mensagem : 'Tarefa concluída: ' + t.titulo), t.mensagem ? 'whatsapp' : 'nota'); await recarregar('Concluído.'); },
       async 'del-tarefa'(id) { await A.apagar('crm_tarefas', id); await recarregar('Excluído.'); },
-      async agendar(id) { const tel = waNum(v('ag-tel')), txt = v('ag-txt'), dia = v('ag-dia'), hora = v('ag-hora'); if (tel.length < 12) return avisar('Informe o número com DDD.'); if (!txt || !dia || !hora) return avisar('Preencha a mensagem, o dia e a hora.'); if (dia + hora <= hoje() + new Date().toTimeString().slice(0, 5)) return avisar('Escolha um horário que ainda não passou.'); const c = porId(id); await novaTarefa({ titulo: 'Mensagem para ' + (c && chaveTel(c.whatsapp) === chaveTel(tel) ? nomeCli(c) : tel), clienteId: c && chaveTel(c.whatsapp) === chaveTel(tel) ? c.id : '', vencimento: dia, hora, telefone: tel, mensagem: txt }); await recarregar('Mensagem agendada.'); },
+      async agendar(id) { const tel = waNum(v('ag-tel')), txt = v('ag-txt'), dia = v('ag-dia'), hora = v('ag-hora'); if (tel.length < 12) return avisar('Informe o número com DDD.'); if (!txt || !dia || !hora) return avisar('Preencha a mensagem, o dia e a hora.'); if (dia + hora <= hoje() + new Date().toTimeString().slice(0, 5)) return avisar('Escolha um horário que ainda não passou.'); const c = porId(id); await novaTarefa({ titulo: 'Mensagem para ' + (c && chaveTel(c.whatsapp) === chaveTel(tel) ? nomeCli(c) : tel), clienteId: c && chaveTel(c.whatsapp) === chaveTel(tel) ? c.id : '', vencimento: dia, hora, telefone: tel, mensagem: txt, repetir: v('ag-rep') }); await recarregar('Mensagem agendada.'); },
       mandar(id) { const t = D.tarefas.find(x => x.id === id); A.abrir(t.telefone, assinar(t.mensagem)); },
       async tag(e) { const c = cli(), s = new Set(c.etiquetas || []); if (s.has(e)) s.delete(e); else s.add(e); await A.salvar('crm_clientes', c.id, { etiquetas: [...s] }); await recarregar(); },
       async 'nova-tag'(id) { const e = v('et-nova'); if (!e) return; const c = porId(id); await A.salvar('crm_clientes', id, { etiquetas: [...new Set([...(c.etiquetas || []), e])] }); await recarregar('Etiqueta adicionada.'); },
@@ -315,6 +414,44 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
         await recarregar(c ? 'Ficha completada.' : 'Lead cadastrado.'); },
       'lk-abrir'() { const t = waNum(v('lk-tel')); if (t.length < 12) return avisar('Informe o número com DDD.'); A.abrir(t, v('lk-txt')); },
       async 'lk-copiar'() { const t = waNum(v('lk-tel')); if (t.length < 12) return avisar('Informe o número com DDD.'); await navigator.clipboard.writeText('https://wa.me/' + t + (v('lk-txt') ? '?text=' + encodeURIComponent(v('lk-txt')) : '')); avisar('Link copiado.'); },
+      async importar(_, b) {
+        const so = v('im-so'); await carregar();
+        const p = planoImportacao(D.agenda, D.clientes.map(c => ({ ...c })), so, uid);
+        if (!p.linhas.length) return avisar('Nada novo para importar.');
+        const r = so + p.linhas.length; if (b.dataset.ok !== r) { b.dataset.ok = r; b.textContent = `Importar: ${p.novos} novos e ${p.atualizados} atualizados. Clique para confirmar`; return; }
+        for (let i = 0; i < p.linhas.length; i += 200) { avisar(`Gravando ${Math.min(i + 200, p.linhas.length)} de ${p.linhas.length}…`); await A.salvarLote(p.linhas.slice(i, i + 200)); }
+        await recarregar(`Pronto: ${p.novos} novos e ${p.atualizados} atualizados.`);
+      },
+      async 'cp-criar'() {
+        const f = v('cp-pub'), t = v('cp-txt'); if (!f || !t) return avisar('Escolha o grupo e escreva a mensagem.');
+        const l = publico(D.clientes, D.negocios, f); if (!l.length) return avisar('Ninguém com WhatsApp neste grupo.');
+        const resp = ctx(null).responsavel;
+        camp = { itens: l.map(c => ({ id: c.id, nome: nomeCli(c), tel: waNum(c.whatsapp), texto: assinar(preencher(t, { contato: c.contato || (c.tipo === 'PF' && !chaveTel(c.nome) ? c.nome : ''), empresa: nomeCli(c), responsavel: resp, pix: pref.pix })) })) };
+        await A.setPref('campanha', camp); await pintar();
+      },
+      async 'au-comecar'() {
+        if (!v('au-ok')) return avisar('Confirme que todos são clientes ou já falaram com a JCR.');
+        camp.auto = { ativo: true, intervalo: Number(v('au-int')), limite: Number(v('au-lim')), desde: camp.itens.filter(x => x.feito).length };
+        await A.setPref('campanha', camp); A.envio.comecar(); await pintar();
+      },
+      async 'au-continuar'() { camp = await A.pref('campanha'); camp.auto.desde = camp.itens.filter(x => x.feito && x.feito !== 'enviando').length; camp.auto.aviso = ''; await A.setPref('campanha', camp); A.envio.comecar(); await pintar(); },
+      async 'au-parar'() { if (A.envio) await A.envio.parar(); camp = await A.pref('campanha'); if (camp) { camp.auto = null; camp.itens.forEach(x => { delete x.abertoEm; if (x.feito === 'enviando') x.feito = 'duvida'; }); await A.setPref('campanha', camp); } await pintar(); },
+      async 'ro-liga'() { await carregar(); const r = D.robo || {}; if (!r.ativo && !(r.canais || []).length) return avisar('Escolha o número e salve antes de ligar.'); if (!r.ativo && !r.saudacao && !r.foraHorario && !(r.regras || []).length) return avisar('Escreva pelo menos uma resposta e salve antes de ligar.'); await A.salvar('crm_config', 'chatbot', { ativo: !r.ativo }); await recarregar(r.ativo ? 'Robô desligado.' : 'Robô ligado.'); },
+      async 'ro-salvar'() { const m = c => [...sh.querySelectorAll(c)].filter(x => x.checked).map(x => x.value); if (v('ro-ini') >= v('ro-fim')) return avisar('Confira o horário de atendimento.'); await A.salvar('crm_config', 'chatbot', { canais: m('.ro-canal'), dias: m('.ro-dia').map(Number), saudacao: v('ro-sau'), foraHorario: v('ro-fora'), inicio: v('ro-ini'), fim: v('ro-fim'), pausaHoras: Number(v('ro-pausa')) }); await recarregar('Robô salvo.'); },
+      async 'ro-regra'() { const palavras = v('ro-pal'), resposta = v('ro-res'), humano = v('ro-hum'); if (!palavras || !resposta) return avisar('Preencha as palavras e a resposta.'); await carregar(); await A.salvar('crm_config', 'chatbot', { regras: [...((D.robo || {}).regras || []), { id: uid(), palavras, resposta, humano }] }); await recarregar('Resposta adicionada.'); },
+      async 'del-regra'(id) { await carregar(); await A.salvar('crm_config', 'chatbot', { regras: ((D.robo || {}).regras || []).filter(x => x.id !== id) }); await recarregar('Resposta excluída.'); },
+      async 'ia-melhorar'(_, b) { const t = v('ia-txt'); if (!t) return avisar('Escreva o texto primeiro.'); b.textContent = 'Melhorando…'; try { const n = await A.melhorar(t, v('ia-est')), e = sh.getElementById('ia-txt'); if (e) e.value = n; } finally { b.textContent = 'Melhorar'; } },
+      async 'ia-usar'() { const t = v('ia-txt'); if (!t) return avisar('Escreva o texto primeiro.'); if (await A.inserir(t, true)) avisar('Texto na conversa. Confira e envie.'); else avisar('Abra uma conversa para usar o texto.'); },
+      'cp-abrir'() { const x = camp.itens.find(y => !y.feito); return A.abrir(x.tel, x.texto); },
+      async 'cp-ok'() { const x = camp.itens.find(y => !y.feito); x.feito = 'ok'; await A.setPref('campanha', camp); await nota(x.id, 'Enviado pela lista: ' + x.texto, 'whatsapp'); await pintar(); },
+      async 'cp-pular'() { camp.itens.find(y => !y.feito).feito = 'pulou'; await A.setPref('campanha', camp); await pintar(); },
+      async 'del-campanha'() { camp = null; await A.setPref('campanha', null); await pintar(); },
+      async 'salvar-nasc'(id) { await A.salvar('crm_clientes', id, { nascimento: v('an-data') }); await recarregar('Data salva.'); },
+      parabens(id) { const c = porId(id); A.abrir(waNum(c.whatsapp), assinar(preencher('Olá, {contato}! Feliz aniversário! 🎉 Toda a equipe da JCR deseja um ano de muita saúde e conquistas.', { contato: c.contato || (c.tipo === 'PF' ? c.nome : '') }))); },
+      async transferir(id) { const p = v('tr-para'), m = D.equipe.find(x => x.id === p), o = v('tr-obs'), c = porId(id); if (!m) return avisar('Escolha a pessoa.'); await A.salvar('crm_clientes', id, { responsavel: p }); await novaTarefa({ titulo: `Assumir atendimento de ${nomeCli(c)}${o ? ': ' + o : ''}`, clienteId: id, vencimento: hoje(), responsavel: p }); await nota(id, `Atendimento transferido para ${m.nome}${o ? '. ' + o : ''}`); await recarregar('Transferido para ' + m.nome + '.'); },
+      async finalizar(id) { const o = v('tr-obs'); await nota(id, 'Atendimento finalizado' + (o ? ': ' + o : ''), 'whatsapp'); await recarregar('Atendimento finalizado e registrado.'); },
+      exportar() { const q = x => '"' + String(x == null ? '' : x).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""') + '"', a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + [['Nome', 'Contato', 'WhatsApp', 'E-mail', 'CPF/CNPJ', 'Situação', 'Etiquetas'], ...D.clientes.map(c => [nomeCli(c), c.contato, c.whatsapp, c.email, c.documento, (STATUS.find(s => s[0] === c.status) || [])[1], (c.etiquetas || []).join(', ')])].map(l => l.map(q).join(';')).join('\r\n')], { type: 'text/csv' })); a.download = 'contatos-jcr.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); avisar('Arquivo baixado.'); },
+      'usar-pix'() { if (!pref.pix) return avisar('Salve a chave PIX primeiro.'); return usar('Segue a nossa chave PIX: ' + pref.pix); },
       async 'salvar-cfg'() { pref = { nome: v('cf-nome'), assinar: v('cf-ass'), pix: v('cf-pix') }; await A.setPref('painel', pref); avisar('Salvo.'); },
       sair: () => A.sair(),
     };
@@ -333,11 +470,12 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
       try {
         if (t.classList.contains('mv')) await mover(t.dataset.id, t.value);
         else if (t.id === 'sel-cli') { escolhido = t.value; await pintar(); }
+        else if (t.id === 'rp-filtro') { filtroCat = t.value; await pintar(); }
         else if (t.id === 'et-filtro') { filtroTag = t.value; await pintar(); }
         else if (t.id === 'dc-serv') { busca = t.value; await pintar(); }
       } catch (x) { avisar(x.message || 'Não foi possível salvar.'); await pintar(); }
     });
-    let tB; sh.addEventListener('input', e => { if (e.target.id !== 'busca') return; busca = e.target.value; clearTimeout(tB); tB = setTimeout(async () => { await pintar(); const i = sh.getElementById('busca'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); });
+    let tB; sh.addEventListener('input', e => { if (e.target.id !== 'busca') { sujo = true; return; } busca = e.target.value; clearTimeout(tB); tB = setTimeout(async () => { await pintar(); const i = sh.getElementById('busca'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); });
 
     document.body.append(host);
     const digitando = () => { const a = sh.activeElement; return a && /INPUT|TEXTAREA|SELECT/.test(a.tagName); };
@@ -346,12 +484,12 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
       iniciar: () => carregar().then(() => pintar(), () => {}),
       // chamado quando a conversa aberta muda: nunca mantém o cliente anterior nem o texto dele
       trocouConversa() { escolhido = ''; ultimoCnpj = null; if (atual) pintar(); },
-      async revisar() { try { await carregar(); if (atual && !digitando()) await pintar(); } catch (_) { /* tenta de novo depois */ } },
+      async revisar() { try { await carregar(); if (atual && !sujo && !digitando()) await pintar(); } catch (_) { /* tenta de novo depois */ } },
       remover() { host.remove(); },
     };
   }
 
-  const api = { montar, chaveTel, acharCliente, preencher, waNum, esc, vencida, resumoCnpj };
+  const api = { montar, chaveTel, acharCliente, preencher, waNum, esc, vencida, resumoCnpj, letras, passoEnvio, passos, proxima, publico, montarAgenda, planoImportacao };
   raiz.JCRPainel = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

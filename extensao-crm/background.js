@@ -29,6 +29,7 @@ async function banco(caminho, op = {}) {
   if (!r.ok) throw new Error(r.status === 401 ? 'Sua sessão expirou. Entre de novo no ícone da extensão.' : 'O banco não aceitou a operação (' + r.status + '). Tente de novo.');
   const t = await r.text(); return t ? JSON.parse(t) : null;
 }
+const chamar = async (caminho, op = {}) => { const s = await sessao(); return fetch(`${URL_SB}/${caminho}`, { ...op, headers: { apikey: CHAVE, Authorization: 'Bearer ' + s.access, ...(op.headers || {}) } }); };
 const certa = t => { if (!TABELAS.includes(t)) throw new Error('Tabela não permitida.'); return t; };
 async function lerTudo(caminho) {
   const out = [];
@@ -46,6 +47,26 @@ const ACOES = {
     const t = certa(m.tabela), a = await banco(`${t}?select=dados&id=eq.${encodeURIComponent(m.id)}`);
     await banco(`${t}?on_conflict=id`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ id: m.id, dados: { ...((a[0] || {}).dados || {}), ...m.mudancas }, atualizado_em: new Date().toISOString() }) });
     return true;
+  },
+  // Importação: grava vários clientes de uma vez (a lista já vem conferida pelo painel)
+  async salvarLote(m) {
+    const t = certa(m.tabela); if (t !== 'crm_clientes') throw new Error('Importação não permitida aqui.');
+    const agora = new Date().toISOString();
+    await banco(`${t}?on_conflict=id`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(m.linhas.slice(0, 300).map(l => ({ id: l.id, dados: l.dados, atualizado_em: agora }))) });
+    return true;
+  },
+  canais: () => banco('atd_canais?select=id,nome,tipo&order=criado_em'),
+  async melhorar(m) { const r = await chamar('functions/v1/melhorar-texto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: m.texto, estilo: m.estilo }) }), j = await r.json().catch(() => ({})); if (!r.ok || !j.texto) throw new Error(j.erro || 'A IA não respondeu. Tente de novo.'); return j.texto; },
+  // Arquivos das respostas rápidas: só na pasta crm-midias
+  async guardarMidia(m) {
+    if (!/^(image|audio|video)\/[\w.+-]+$|^application\/pdf$/.test(m.tipo)) throw new Error('Tipo de arquivo não aceito.');
+    const caminho = 'crm-midias/' + crypto.randomUUID(), r = await chamar('storage/v1/object/materiais/' + caminho, { method: 'POST', headers: { 'Content-Type': m.tipo }, body: Uint8Array.from(atob(m.dados), c => c.charCodeAt(0)) });
+    if (!r.ok) throw new Error('Não consegui guardar o arquivo (' + r.status + ').'); return caminho;
+  },
+  async lerMidia(m) {
+    if (!/^crm-midias\/[0-9a-f-]{36}$/.test(m.caminho)) throw new Error('Arquivo inválido.');
+    const r = await chamar('storage/v1/object/authenticated/materiais/' + m.caminho); if (!r.ok) throw new Error('Não encontrei o arquivo.');
+    const u = new Uint8Array(await r.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s);
   },
   async apagar(m) { if (m.tabela !== 'crm_tarefas') throw new Error('Exclusão não permitida aqui.'); await banco(`crm_tarefas?id=eq.${encodeURIComponent(m.id)}`, { method: 'DELETE' }); return true; },
   honorarios: () => lerTudo('gclik_honorarios?select=id,nome_cliente,servico,valor,vencimento,status&status=not.in.(Pago,Cancelado)'),

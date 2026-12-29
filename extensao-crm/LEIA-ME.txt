@@ -6,4 +6,5 @@ JCR CRM NO WHATSAPP - COMO INSTALAR
 4. Clique no ícone da extensão, entre com o login do Portal JCR e abra o WhatsApp Web.
 
 Desligue o WhaScale enquanto usa esta extensão, para as duas barras não ficarem uma em cima da outra.
-A extensão nunca envia sozinha: ela escreve o texto na conversa e você clica em enviar.
+A extensão escreve o texto na conversa e você clica em enviar.
+Só envia sozinha no "Envio automático" (ícone Envio para lista), que você liga e pode parar quando quiser.

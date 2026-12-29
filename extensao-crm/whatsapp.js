@@ -1,5 +1,5 @@
 // Liga o painel da JCR ao WhatsApp Web. Só lê o nome/telefone da conversa aberta e escreve na caixa de texto.
-// Não lê nem guarda as mensagens, e nunca clica em enviar.
+// Não lê nem guarda as mensagens. Só clica em enviar no "Envio automático", que a pessoa liga e pode parar.
 (function () {
   'use strict';
   const pedir = m => new Promise((ok, erro) => {
@@ -28,9 +28,74 @@
     if (!tel && /^\+?[\d\s()-]{10,}$/.test(nome)) tel = nome.replace(/\D/g, '');
     return nome || tel ? { nome, tel } : null;
   }
-  async function inserir(texto) {
+  const caixa = () => document.querySelector('#main footer [contenteditable="true"]');
+  const b64 = arq => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => erro(new Error('Não consegui ler o arquivo.')); r.readAsDataURL(arq); });
+  async function inserirMidia(m) {
+    const cx = caixa(); if (!cx) return 'Abra uma conversa para colocar o arquivo.';
+    const d = await pedir({ acao: 'lerMidia', caminho: m.caminho }), bytes = Uint8Array.from(atob(d), c => c.charCodeAt(0));
+    if (caixa() !== cx) return 'A conversa mudou. Clique de novo para colocar o arquivo.';
+    const dt = new DataTransfer(); dt.items.add(new File([bytes], m.nome, { type: m.tipo }));
+    cx.focus();
+    const usou = !cx.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    return usou ? 'Arquivo na conversa. Confira e envie.' : 'O WhatsApp não aceitou o arquivo. Anexe pelo clipe.';
+  }
+
+  // ---------- envio automático: um contato por vez, só na aba em que foi ligado ----------
+  const P = globalThis.JCRPainel, dorme = ms => new Promise(r => setTimeout(r, ms));
+  const ligado = () => sessionStorage.getItem('jcr_envio') === '1';
+  let ocupado = false, faixa = null;
+  function mostrar(t) {
+    if (!t) { if (faixa) faixa.remove(); faixa = null; return; }
+    if (!faixa) {
+      faixa = document.createElement('div'); faixa.id = 'jcr-envio'; const b = document.createElement('button');
+      b.textContent = 'Parar'; b.onclick = () => pararEnvio(); faixa.append(document.createElement('span'), b); document.body.append(faixa);
+    }
+    faixa.firstChild.textContent = t;
+  }
+  async function pararEnvio(aviso) {
+    sessionStorage.removeItem('jcr_envio'); mostrar('');
+    const c = await pedir({ acao: 'pref', chave: 'campanha' });
+    if (aviso && c && c.auto) { c.auto.aviso = aviso; await pedir({ acao: 'setPref', chave: 'campanha', valor: c }); }
+    if (painel) painel.revisar();
+  }
+  async function passo() {
+    if (ocupado || !ligado()) return; ocupado = true;
+    try {
+      const c = await pedir({ acao: 'pref', chave: 'campanha' }), d = new Date(), dia = d.toDateString();
+      let cont = await pedir({ acao: 'pref', chave: 'envio_dia' }); if (!cont || cont.dia !== dia) cont = { dia, n: 0 };
+      const p = P.passoEnvio(c, Date.now(), cont.n), salvar = () => pedir({ acao: 'setPref', chave: 'campanha', valor: c });
+      if (p === 'nada') return pararEnvio();
+      if (p === 'fim') { c.auto = null; await salvar(); await pararEnvio(); return; }
+      if (p === 'pausar') return pararEnvio('Parei: 3 mensagens seguidas não saíram. Confira o WhatsApp antes de continuar.');
+      const x = c.itens.find(y => !y.feito || y.feito === 'enviando'), feitas = c.itens.filter(y => y.feito === 'ok').length, base = `Envio automático: ${feitas} de ${c.itens.length}`;
+      const fechar = async r => { x.feito = r; delete x.abertoEm; c.auto.proximo = Date.now() + c.auto.intervalo * 1000; await salvar(); if (painel) painel.revisar(); };
+      if (p === 'duvida' || p === 'falhou') return fechar(p);
+      if (p === 'horario') return mostrar(base + '. Volta a enviar às 8h (segunda a sábado).');
+      if (p === 'limite') return mostrar(base + '. Limite de hoje atingido, continua amanhã.');
+      if (p === 'esperar') return mostrar(`${base}. Próxima em ${Math.ceil((c.auto.proximo - Date.now()) / 1000)} s.`);
+      if (p === 'abrir') { x.abertoEm = Date.now(); await salvar(); if (ligado()) location.href = 'https://web.whatsapp.com/send?phone=' + x.tel + '&text=' + encodeURIComponent(x.texto); return; }
+      // enviar: só se a caixa tem exatamente o texto preparado e o contato não é outro
+      mostrar(`${base}. Enviando para ${x.nome}…`);
+      const cx = caixa(), k = contato();
+      if (!cx || P.letras(cx.textContent) !== P.letras(x.texto)) return;
+      if (k && k.tel && P.chaveTel(k.tel) !== P.chaveTel(x.tel)) return;
+      await dorme(1500);
+      const i = document.querySelector('#main footer [data-icon="send"], #main footer [data-icon="wds-ic-send-filled"]'), b = (i && i.closest('button,[role="button"]')) || document.querySelector('#main footer button[aria-label="Enviar"], #main footer button[aria-label="Send"]');
+      if (!b || !ligado() || caixa() !== cx || P.letras(cx.textContent) !== P.letras(x.texto)) return;
+      x.feito = 'enviando'; await salvar();
+      if (!ligado()) { x.feito = ''; await salvar(); return; }
+      b.click();
+      let saiu = false; for (let n = 0; n < 20 && !saiu; n++) { await dorme(400); const z = caixa(); saiu = !!z && !P.letras(z.textContent); }
+      cont.n++; await pedir({ acao: 'setPref', chave: 'envio_dia', valor: cont });
+      await fechar(saiu ? 'ok' : 'duvida');
+      if (saiu) await pedir({ acao: 'salvar', tabela: 'crm_atividades', id: crypto.randomUUID(), mudancas: { clienteId: x.id, tipo: 'whatsapp', texto: 'Enviado pela lista (automático): ' + x.texto, data: Date.now(), responsavel: '' } });
+    } catch (e) { mostrar('Envio automático: ' + e.message); } finally { ocupado = false; }
+  }
+
+  async function inserir(texto, trocar) {
     const cx = document.querySelector('#main footer [contenteditable="true"]'); if (!cx) return false;
     cx.focus();
+    if (trocar && cx.textContent) { document.execCommand('selectAll'); await new Promise(r => setTimeout(r, 50)); }
     // Colar mantém as quebras de linha sem disparar o envio
     const dt = new DataTransfer(); dt.setData('text/plain', texto);
     const antes = cx.textContent;
@@ -41,13 +106,25 @@
     return cx.textContent !== antes;
   }
 
+  // Lê contatos, etiquetas e listas de transmissão que o WhatsApp Web guarda neste navegador (não lê mensagens)
+  async function lerAgenda() {
+    const db = await new Promise((ok, erro) => { const r = indexedDB.open('model-storage'); r.onsuccess = () => ok(r.result); r.onupgradeneeded = () => { r.transaction.abort(); }; r.onerror = () => erro(new Error('Não encontrei os dados do WhatsApp. Espere as conversas carregarem e tente de novo.')); });
+    try {
+      const nomes = [...db.objectStoreNames];
+      const tudo = n => !nomes.includes(n) ? [] : new Promise((ok, erro) => { const r = db.transaction(n).objectStore(n).getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => erro(new Error('Não consegui ler ' + n + '.')); });
+      const listas = nomes.filter(n => /broadcast/i.test(n));
+      const [contatos, etiquetas, ligacoes, ...ls] = await Promise.all([tudo('contact'), tudo('label'), tudo('label-association'), ...listas.map(tudo)]);
+      return globalThis.JCRPainel.montarAgenda(contatos, etiquetas, ligacoes, ls.flat());
+    } finally { db.close(); }
+  }
+
   let painel = null, chave = '', tempo = null;
   const classe = (c, l) => document.documentElement.classList.toggle(c, l);
   async function iniciar() {
     const s = await pedir({ acao: 'quem' }).catch(() => null);
     if (painel) { painel.remover(); painel = null; }
     clearInterval(tempo); classe('jcr-crm', !!(s && s.email)); classe('jcr-crm-aberto', false);
-    if (!s || !s.email) return;
+    if (!s || !s.email) { sessionStorage.removeItem('jcr_envio'); mostrar(''); return; }
     painel = globalThis.JCRPainel.montar({
       email: s.email, avisa: true, contato, inserir,
       ler: (tabela, clienteId) => pedir({ acao: 'ler', tabela, clienteId }),
@@ -58,12 +135,22 @@
       pref: chave => pedir({ acao: 'pref', chave }),
       setPref: (chave, valor) => pedir({ acao: 'setPref', chave, valor }),
       abrir: (tel, texto) => { location.href = 'https://web.whatsapp.com/send?phone=' + tel + (texto ? '&text=' + encodeURIComponent(texto) : ''); },
+      agenda: lerAgenda,
+      envio: { comecar: () => { sessionStorage.setItem('jcr_envio', '1'); passo(); }, parar: () => pararEnvio(), rodando: ligado },
+      guardarMidia: async f => ({ caminho: await pedir({ acao: 'guardarMidia', tipo: f.type, dados: await b64(f) }), nome: f.name, tipo: f.type }),
+      inserirMidia,
+      canais: () => pedir({ acao: 'canais' }),
+      melhorar: (texto, estilo) => pedir({ acao: 'melhorar', texto, estilo }),
+      rascunho: () => { const c = caixa(); return c ? c.innerText.trim() : ''; },
+      privado: () => document.documentElement.classList.toggle('jcr-crm-privado'),
+      salvarLote: linhas => pedir({ acao: 'salvarLote', tabela: 'crm_clientes', linhas }),
       sair: () => pedir({ acao: 'sair' }),
       aoAbrir: l => classe('jcr-crm-aberto', l),
     });
     await painel.iniciar();
     let n = 0;
     tempo = setInterval(() => {
+      passo();
       const c = contato(), k = c ? c.nome + '|' + c.tel : '';
       if (k !== chave) { chave = k; painel.trocouConversa(); }
       if (++n % 60 === 0 && document.visibilityState === 'visible') painel.revisar();

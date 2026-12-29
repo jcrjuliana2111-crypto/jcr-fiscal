@@ -677,7 +677,7 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
         <p><b>Posso usar no celular?</b> Sim. Entre no Portal pelo navegador do celular, com o mesmo e-mail e senha.</p>
         <p><b>Quem vê os dados?</b> Todas as pessoas com login no Portal JCR veem e editam o CRM. Os dados ficam no banco de dados do Portal (Supabase).</p>
         <p><b>Apareceu "Sua sessão expirou".</b> Volte ao Portal, entre de novo e abra o CRM.</p>
-        <p><b>A mensagem é enviada sozinha?</b> Não. O CRM abre o WhatsApp com o texto pronto e você clica em enviar.</p>
+        <p><b>A mensagem é enviada sozinha?</b> Não: o CRM abre a conversa com o texto pronto e você clica em enviar. As exceções são o <b>Envio automático</b> (na extensão) e o <b>Robô de respostas</b>, e os dois só funcionam depois que você liga.</p>
         <p><b>Excluí um cliente sem querer.</b> Os negócios e o histórico dele continuam salvos, mas a ficha precisa ser cadastrada de novo. Por isso, todo botão Excluir pede um segundo clique.</p>
         <p><b>Como faço cópia de segurança?</b> Em Clientes, clique em Exportar CSV. O arquivo abre no Excel.</p>
       </div>
@@ -758,7 +758,7 @@ const COBRANCA = {mensal:"Mensal (recorrente)", unico:"Valor único", exito:"Êx
 const REGIMES = ["MEI","Simples Nacional","Lucro Presumido","Lucro Real","Pessoa física","Não informado"];
 const SEGMENTOS = ["Transporte","Comércio","Serviços","Indústria","Saúde","Construção","Agronegócio","Outro"];
 const ORIGENS = ["Indicação","Instagram","Google","WhatsApp","Site","Parceiro","Prospecção ativa","Cliente da carteira","Outro"];
-const STATUS_CLI = {lead:"Lead", cliente:"Cliente ativo", inativo:"Inativo"};
+const STATUS_CLI = {lead:"Lead", cliente:"Cliente ativo", contato:"Contato", inativo:"Inativo"};
 const MOTIVOS = ["Preço","Escolheu concorrente","Sem retorno","Sem orçamento agora","Não era o perfil","Resolveu sozinho","Outro"];
 const ORGAOS = ["PGFN","Receita Federal","Estado (SEFAZ)","Município","INSS/Previdência","Vários"];
 const TIPOS_ATV = {whatsapp:"WhatsApp", ligacao:"Ligação", email:"E-mail", reuniao:"Reunião", nota:"Anotação"};
@@ -1860,9 +1860,9 @@ function montarFerramentas(){
   const conv = () => view === "conversas" && CV.atual ? CV.conversas.get(CV.atual) : null;
   const p = JCRPainel.montar({
     email: usuario.email, avisa: false,
-    ferramentas: ["rapidas","notas","agendar","etiquetas","docs","cobranca","cnpj","link","config"],
+    ferramentas: ["rapidas","notas","agendar","campanha","robo","ia","aniversarios","etiquetas","docs","cobranca","cnpj","link","config"],
     contato: () => { const cv = conv(); if (!cv) return null; const c = clienteDaConversa(cv); return {nome: cv.nome || cv.telefone || "", tel: cv.telefone || "", clienteId: c ? c.id : ""}; },
-    inserir: async t => { if (!conv()) return false; const ta = $("#cv-texto"); ta.value = ta.value.trim() ? ta.value.trimEnd() + "\n" + t : t; ta.focus(); return true; },
+    inserir: async (t, trocar) => { if (!conv()) return false; const ta = $("#cv-texto"); ta.value = ta.value.trim() && !trocar ? ta.value.trimEnd() + "\n" + t : t; ta.focus(); return true; },
     ler: async (t, cid) => {
       if (!cid) return lerTabela(t);
       const {data, error} = await sb.from(t).select("id,dados").eq("dados->>clienteId", cid); falha(error); return data;
@@ -1884,6 +1884,23 @@ function montarFerramentas(){
       const cv = [...CV.conversas.values()].find(x => JCRPainel.chaveTel(x.telefone || x.externo) && JCRPainel.chaveTel(x.telefone || x.externo) === JCRPainel.chaveTel(tel));
       if (cv) { abrirConversa(cv.id).then(() => { if (texto) $("#cv-texto").value = texto; }); return; }
       window.open("https://wa.me/" + tel + (texto ? "?text=" + encodeURIComponent(texto) : ""), "_blank", "noopener");
+    },
+    rascunho: () => conv() ? $("#cv-texto").value.trim() : "",
+    canais: async () => { const {data, error} = await sb.from("atd_canais").select("id,nome,tipo").order("criado_em"); falha(error); return data; },
+    melhorar: async (texto, estilo) => {
+      const {data, error} = await sb.functions.invoke("melhorar-texto", {body:{texto, estilo}});
+      if (error) { let m = ""; try { m = (await error.context.json()).erro; } catch(_) {} throw new Error(m || "A IA não respondeu. Tente de novo."); }
+      return data.texto;
+    },
+    guardarMidia: async f => {
+      const caminho = "crm-midias/" + crypto.randomUUID();
+      const {error} = await sb.storage.from("materiais").upload(caminho, f, {contentType:f.type}); falha(error);
+      return {caminho, nome:f.name, tipo:f.type};
+    },
+    inserirMidia: async m => {
+      const {data, error} = await sb.storage.from("materiais").download(m.caminho); falha(error);
+      const a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = m.nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      return "Baixei o arquivo. Pelo CRM só dá para enviar texto: anexe no WhatsApp ou use a extensão.";
     },
     pref: async k => { try { return JSON.parse(localStorage.getItem("jcr_crm_" + k) || "null"); } catch(_) { return null; } },
     setPref: async (k, v) => localStorage.setItem("jcr_crm_" + k, JSON.stringify(v)),

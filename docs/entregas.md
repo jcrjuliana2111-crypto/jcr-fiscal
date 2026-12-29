@@ -9,13 +9,19 @@ Endereço: `https://jcrjuliana2111-crypto.github.io/jcr-fiscal/entregas/`
 |---|---|
 | **Painel** | Competência escolhida: total, concluídas, pontualidade (% entregue no prazo), metas internas vencidas, vencendo hoje e atrasadas. Quadro por departamento e por responsável. |
 | **Entregas** | Lista com filtros (competência, situação, departamento, responsável, cliente, busca). Concluir com data, valor da guia, arquivos e observação; ações em lote; exportar CSV. |
-| **Agenda** | Calendário com os vencimentos do mês e os feriados. |
-| **Clientes** | Vêm do Gestão Fiscal (`gclik_clientes`). Aqui ficam responsáveis por departamento, contato, link do portal e quais obrigações cada cliente tem. |
+| **Calendário** (no Painel) | Todos os prazos num lugar só: entregas, tarefas, processos, notificações fiscais, contas a pagar, honorários e a receber, Societário/certificados e CRM. Filtro por área, lista do dia e botão "Atrasados". Só leitura para as outras áreas: clicar abre a ferramenta de origem. |
+| **Tarefas** | `gclik_tarefas` (as mesmas que a Maju lê e cria). "Serviço avulso" cria a tarefa e o honorário juntos. |
+| **Fechamento** | Ficha de padronização da Lewis (`fechamento-ficha.html`), para imprimir em PDF. Não é gravada no banco. |
+| **Histórico** (botão em Entregas) | Obrigações do antigo Gestão Fiscal (`gclik_obrigacoes`). |
+| **Clientes** | Cadastro completo (`gclik_clientes`), com leitura do cartão CNPJ e importação por Excel, escritórios (`gclik_escritorios`), responsáveis por departamento, contato, link do portal e obrigações de cada cliente. |
 | **Obrigações** | Catálogo com prazo legal, regra de dia útil, meta interna e regimes. Há um catálogo padrão para começar e o botão "Aplicar aos clientes". |
-| **Regimes** | Cadastro dos regimes tributários (tabela `ent_regimes`). Em cada regime, "Obrigações do regime" marca quais obrigações valem para ele e pode já marcá-las nos clientes ativos do regime. Renomear atualiza clientes e obrigações. A mesma lista aparece no cadastro de clientes do Gestão Fiscal. |
+| **Regimes** | Cadastro dos regimes tributários (tabela `ent_regimes`). Em cada regime, "Obrigações do regime" marca quais obrigações valem para ele e pode já marcá-las nos clientes ativos do regime. Renomear atualiza clientes e obrigações. A mesma lista aparece no cadastro de clientes. |
 | **Processos** | Abertura, alteração, baixa, admissão, rescisão e entrada de cliente, com checklist e prazo de cada passo. Modelos editáveis. |
 | **Protocolos** | Documentos publicados no portal e a confirmação de leitura do cliente. |
 | **Configurações** | Feriados estaduais e municipais (os nacionais são automáticos). |
+
+O menu lateral tem o filtro por **escritório**, que vale para todas as telas de clientes, entregas e tarefas.
+As telas que vieram do Gestão Fiscal ficam em `entregas/gestao.js`.
 
 ## Rotina do mês
 

@@ -248,6 +248,7 @@ window.JCR_DEPARTAMENTOS = [
       { id: 'indicadores', nome: 'Indicadores e metas do escritório', freq: 'Mensal' },
     ],
     ferramentas: [
+      { nome: 'Usuários e acessos', url: 'usuarios/', desc: 'Só administradores: dar acesso ao Portal com senha provisória, tornar administrador, bloquear e gerar nova senha.', status: 'ativa' },
       { nome: 'Hub JCR', url: 'hub/index.html', desc: 'Painel do escritório e próximos passos.', status: 'ativa' },
       { nome: 'Organograma detalhado', url: 'hub/organograma_detalhado_jcr.html', desc: 'Estrutura com departamentos e manual.', status: 'ativa' },
       { nome: 'Processo comercial', url: 'hub/organograma_processo_comercial_jcr.html', desc: 'Organograma do processo comercial.', status: 'ativa' },

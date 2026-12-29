@@ -5,6 +5,8 @@
  *   <script src="../assets/jcr-guard.js"></script>   (páginas em subpastas)
  *   <script src="assets/jcr-guard.js"></script>      (páginas na raiz)
  *
+ * Também aplica o visual padrão do Portal (cores e logo da JCR, topo comum, modo claro/escuro).
+ *
  * Usa a mesma sessão do Supabase Auth do portal e do Gestão Fiscal
  * (projeto onecnoicxqjhgolqncjj). Sem sessão, manda para o login do portal
  * e volta para a página depois de entrar.
@@ -38,41 +40,57 @@
     return;
   }
 
-  // Botão flutuante "Portal" com o mesmo visual em todas as ferramentas.
-  function botaoPortal() {
-    if (document.getElementById('jcr-portal-pill')) return;
-    var st = document.createElement('style');
-    st.textContent =
-      '#jcr-portal-pill{position:fixed;left:16px;bottom:16px;z-index:2147483000;display:flex;align-items:center;gap:8px;' +
-      'padding:8px 14px 8px 10px;border-radius:999px;background:rgba(16,23,34,.94);color:#e8edf5;' +
-      'border:1px solid #2e3f5c;font:600 12.5px/1 "IBM Plex Sans","DM Sans",system-ui,sans-serif;text-decoration:none;' +
-      'box-shadow:0 6px 24px rgba(0,0,0,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);' +
-      'transition:transform .15s,border-color .15s}' +
-      '#jcr-portal-pill:hover{transform:translateY(-1px);border-color:#e0ae55}' +
-      '#jcr-portal-pill b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;' +
-      'border:1.5px solid #e0ae55;color:#e0ae55;background:rgba(224,174,85,.12)}' +
-      '@media print{#jcr-portal-pill{display:none}}';
-    document.head.appendChild(st);
-    var a = document.createElement('a');
-    a.id = 'jcr-portal-pill';
-    a.href = ROOT + 'index.html';
-    a.title = 'Voltar ao Portal JCR';
-    a.innerHTML = '<b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></b>Portal';
-    document.body.appendChild(a);
+  // ── Visual padrão do Portal (identidade JCR) em todas as ferramentas ──
+  // jcr-ui.css (cores e fontes da marca) + jcr-legado.css (troca as cores antigas de cada página pelas da marca)
+  // + jcr-tema.js (modo claro/escuro). Escritos aqui, no <head>, para a página já abrir com o visual certo.
+  if (document.readyState === 'loading') {
+    document.write(
+      '<link rel="icon" type="image/png" href="' + ROOT + 'assets/favicon-jcr.png">' +
+      '<link rel="stylesheet" href="' + ROOT + 'assets/jcr-ui.css">' +
+      '<link rel="stylesheet" href="' + ROOT + 'assets/jcr-legado.css">' +
+      '<script src="' + ROOT + 'assets/jcr-tema.js"><\/script>'
+    );
   }
+
+  // Topo comum (logo JCR, nome da ferramenta, atalhos, tema e Sair) nas páginas que não têm o topo da marca.
+  // Páginas com topo próprio marcam o elemento com o atributo data-jcr-topo.
+  function barra() {
+    if (document.getElementById('jcr-barra') || document.querySelector('[data-jcr-topo]')) return;
+    var pagina = (document.title || '').split(' · ')[0].trim();
+    var b = document.createElement('div');
+    b.id = 'jcr-barra';
+    b.innerHTML =
+      '<div class="jb-in">' +
+        '<a class="jb-marca" href="' + ROOT + 'index.html" title="Voltar ao Portal JCR">' +
+          '<img class="jb-hz" src="' + ROOT + 'assets/logo-jcr-horizontal.png" alt="JCR Consultoria e Serviços Tributários">' +
+          '<img class="jb-simb" src="' + ROOT + 'assets/logo-jcr-simbolo.png" alt="JCR"></a>' +
+        '<span class="jb-sep"></span><span class="jb-pag"></span>' +
+        '<nav aria-label="Atalhos do Portal"><a href="' + ROOT + 'index.html">Início</a><a href="' + ROOT + 'crm/">CRM</a>' +
+          '<a href="' + ROOT + 'painel/">Painel</a><a href="' + ROOT + 'entregas/">Entregas</a></nav>' +
+        '<button type="button" class="jb-btn" data-jcr-tema></button>' +
+        '<button type="button" class="jb-sair">Sair</button>' +
+      '</div>';
+    b.querySelector('.jb-pag').textContent = pagina && pagina !== 'Portal JCR' ? pagina : '';
+    b.querySelector('.jb-sair').addEventListener('click', function () {
+      try { localStorage.removeItem(STORAGE_KEY); sessionStorage.clear(); } catch (e) {}
+      location.href = ROOT + 'index.html';
+    });
+    document.body.insertBefore(b, document.body.firstChild);
+    if (window.jcrPintarTema) window.jcrPintarTema();
+  }
+
   // Botão flutuante "Maju" (chat com a assistente) em todas as ferramentas, menos na própria página dela.
   function botaoMaju() {
     if (document.getElementById('jcr-maju-pill') || /\/maju\/?(index\.html)?$/.test(location.pathname)) return;
     var st = document.createElement('style');
     st.textContent =
       '#jcr-maju-pill{position:fixed;right:16px;bottom:16px;z-index:2147483000;display:flex;align-items:center;gap:8px;' +
-      'padding:8px 14px 8px 10px;border-radius:999px;background:rgba(16,23,34,.94);color:#e8edf5;' +
-      'border:1px solid #2e3f5c;font:600 12.5px/1 "IBM Plex Sans","DM Sans",system-ui,sans-serif;text-decoration:none;' +
-      'box-shadow:0 6px 24px rgba(0,0,0,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);' +
-      'transition:transform .15s,border-color .15s}' +
-      '#jcr-maju-pill:hover{transform:translateY(-1px);border-color:#7db3e8}' +
+      'padding:8px 14px 8px 10px;border-radius:999px;background:#212839;color:#FDFDFD;' +
+      'border:1px solid #3B4459;font:600 12.5px/1 "IBM Plex Sans","DM Sans",system-ui,sans-serif;text-decoration:none;' +
+      'box-shadow:0 4px 18px rgba(33,40,57,.28);transition:transform .15s,border-color .15s}' +
+      '#jcr-maju-pill:hover{transform:translateY(-1px);border-color:#EFCF86}' +
       '#jcr-maju-pill b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;' +
-      'border:1.5px solid #7db3e8;color:#7db3e8;background:rgba(125,179,232,.12);font-size:12px}' +
+      'border:1.5px solid #EFCF86;color:#EFCF86;background:rgba(239,207,134,.12);font-size:12px}' +
       '@media print{#jcr-maju-pill{display:none}}';
     document.head.appendChild(st);
     var a = document.createElement('a');
@@ -82,7 +100,7 @@
     a.innerHTML = '<b>✦</b>Maju';
     document.body.appendChild(a);
   }
-  function botoes() { botaoPortal(); botaoMaju(); }
-  if (document.body) botoes();
-  else document.addEventListener('DOMContentLoaded', botoes);
+  function montar() { barra(); botaoMaju(); }
+  if (document.body && document.readyState !== 'loading') montar();
+  else document.addEventListener('DOMContentLoaded', montar);
 })();

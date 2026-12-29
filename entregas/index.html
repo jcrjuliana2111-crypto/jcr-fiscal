@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
 <script src="entregas-core.js"></script>
+<script src="gestao.js"></script>
 <style>
 :root{
   --bg:#0d0f14; --surface:#13161e; --surface2:#1a1e2a; --surface3:#222739;
@@ -56,7 +57,7 @@ main{flex:1;min-width:0;padding:24px 28px 90px}
 .card h2{font:700 11.5px Syne,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);margin-bottom:12px}
 .grid{display:grid;gap:14px}
 .g2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:12px;margin-bottom:16px}
 .kpi{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;cursor:pointer;position:relative;overflow:hidden}
 .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c,var(--accent))}
 .kpi .v{font:800 26px Syne,sans-serif}
@@ -106,9 +107,16 @@ tr:hover td{background:color-mix(in srgb,var(--surface2) 60%,transparent)}
 .toast.err{border-left-color:var(--danger)}
 
 /* ── agenda ── */
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal-wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:stretch}
+.dia-box{overflow:auto;max-height:640px}
+.dia-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 4px;border-bottom:1px solid var(--border);cursor:pointer}
+.dia-item:hover{background:var(--surface2)}
+.dia-cor{width:9px;height:9px;border-radius:3px;flex:none}
+a.dia-item{color:inherit;text-decoration:none}
+.day.sel{outline:2px solid var(--accent);outline-offset:-1px}
 .cal .dow{font-size:11px;color:var(--text3);text-align:center;text-transform:uppercase}
-.day{min-height:88px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:6px;cursor:pointer;font-size:12px}
+.day{min-height:80px;overflow:hidden;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:6px;cursor:pointer;font-size:12px}
 .day:hover{border-color:var(--accent)}
 .day.out{opacity:.35}
 .day.hol{background:color-mix(in srgb,var(--warn) 7%,var(--surface))}
@@ -126,10 +134,14 @@ tr:hover td{background:color-mix(in srgb,var(--surface2) 60%,transparent)}
   .app{flex-direction:column}
   .side{width:auto;height:auto;position:sticky;top:0;z-index:20;flex-direction:row;overflow-x:auto;padding:8px;gap:4px}
   .brand,.side .foot{display:none}
+  .side select{min-width:170px}
   .nav{width:auto;white-space:nowrap;padding:8px 10px}
   main{padding:16px 16px 90px}
   .g2,.f2,.f3{grid-template-columns:1fr}
   .day{min-height:60px}
+  .cal-wrap{grid-template-columns:minmax(0,1fr)}
+  .day .pill{font-size:9.5px;padding:1px 3px}
+  .day .hn{display:none}
 }
 </style>
 </head>
@@ -165,12 +177,13 @@ const SITUACOES = {
 const PAGINAS = [
   { id: 'painel', nome: 'Painel', ic: '📊' },
   { id: 'entregas', nome: 'Entregas', ic: '✅' },
-  { id: 'agenda', nome: 'Agenda', ic: '📅' },
+  { id: 'tarefas', nome: 'Tarefas', ic: '📝' },
   { id: 'clientes', nome: 'Clientes', ic: '🏢' },
   { id: 'obrigacoes', nome: 'Obrigações', ic: '📚' },
   { id: 'regimes', nome: 'Regimes', ic: '🏛️' },
   { id: 'processos', nome: 'Processos', ic: '🧩' },
   { id: 'protocolos', nome: 'Protocolos', ic: '📨' },
+  { id: 'fechamento', nome: 'Fechamento', ic: '📋' },
   { id: 'config', nome: 'Configurações', ic: '⚙️' },
 ];
 
@@ -209,6 +222,7 @@ function chk(error) { if (error) { toast('Erro: ' + error.message, true); throw 
 const S = {
   user: null, autor: '', clientes: [], cliPorId: new Map(), entCli: new Map(), obrigacoes: [], obPorId: new Map(),
   vinculos: [], entregas: [], feriados: [], modelos: [], processos: [], regimes: [],
+  escritorios: [], tarefas: [], antigas: [], prazos: [], prazosFalha: [], prazosProntos: false, esc: '', calDia: hojeISO(),
   pagina: 'painel', comp: E.compAnterior(hojeISO()),
   filtro: { dep: '', resp: '', sit: '', cli: '', busca: '', comp: '', dia: '' }, sel: new Set(),
   calMes: hojeISO().slice(0, 7), procTab: 'andamento', protTab: 'nao_lidos',
@@ -216,8 +230,8 @@ const S = {
 const extras = () => S.feriados.map(f => f.data);
 
 async function carregar() {
-  const [cli, ec, ob, vin, ent, fer, mod, proc, reg] = await Promise.all([
-    tudo(() => sb.from('gclik_clientes').select('id, razao_social, nome_fantasia, cnpj, regime, status, responsavel, email, telefone').order('razao_social')),
+  const [cli, ec, ob, vin, ent, fer, mod, proc, reg, escr, tar, ant] = await Promise.all([
+    tudo(() => sb.from('gclik_clientes').select('*').order('razao_social')),
     tudo(() => sb.from('ent_clientes').select('*')),
     tudo(() => sb.from('ent_obrigacoes').select('*').order('departamento').order('nome')),
     tudo(() => sb.from('ent_cliente_obrigacoes').select('*')),
@@ -226,12 +240,16 @@ async function carregar() {
     tudo(() => sb.from('ent_processos_modelos').select('*').order('nome')),
     tudo(() => sb.from('ent_processos').select('*').order('inicio', { ascending: false })),
     tudo(() => sb.from('ent_regimes').select('*').order('ordem').order('nome')),
+    tudo(() => sb.from('gclik_escritorios').select('*').order('nome')),
+    tudo(() => sb.from('gclik_tarefas').select('*').order('prazo').order('id')),
+    tudo(() => sb.from('gclik_obrigacoes').select('*').order('vencimento').order('id')),
   ]);
   S.clientes = cli; S.cliPorId = new Map(cli.map(c => [c.id, c]));
   S.entCli = new Map(ec.map(c => [c.cliente_id, c]));
   S.obrigacoes = ob; S.obPorId = new Map(ob.map(o => [o.id, o]));
   S.vinculos = vin; S.entregas = ent; S.feriados = fer; S.modelos = mod; S.processos = proc;
   S.regimes = reg; atualizarRegimes();
+  S.escritorios = escr; S.tarefas = tar; S.antigas = ant;
 }
 function atualizarRegimes() {
   const ativos = S.regimes.filter(r => r.ativo).map(r => r.nome);
@@ -243,15 +261,17 @@ function responsaveisConhecidos() {
   for (const c of S.entCli.values()) Object.values(c.responsaveis || {}).forEach(n => n && set.add(n));
   S.clientes.forEach(c => c.responsavel && set.add(c.responsavel));
   S.entregas.forEach(e => e.responsavel && set.add(e.responsavel));
+  S.tarefas.forEach(t => t.responsavel && set.add(t.responsavel));
   return [...set].filter(Boolean).sort();
 }
 function datalistResp() { return `<datalist id="dl-resp">${responsaveisConhecidos().map(n => `<option value="${esc(n)}">`).join('')}</datalist>`; }
 
 // ── navegação ──
 function menu() {
-  const atrasadas = S.entregas.filter(e => E.situacao(e, hojeISO()) === 'atrasada').length;
-  $('side').innerHTML = `<div class="brand"><div class="brand-mark">E</div><div><div class="brand-name">JCR Entregas</div><div class="brand-sub">Obrigações e prazos</div></div></div>` +
-    PAGINAS.map(p => `<button class="nav ${S.pagina === p.id ? 'on' : ''}" onclick="ir('${p.id}')"><span class="ic">${p.ic}</span>${p.nome}${p.id === 'entregas' && atrasadas ? `<span class="cnt">${atrasadas}</span>` : ''}</button>`).join('') +
+  const vencidas = tarefasDoEsc().filter(tarefaVencida).length;
+  const atrasadas = entregasDoEsc().filter(e => E.situacao(e, hojeISO()) === 'atrasada').length;
+  $('side').innerHTML = `<div class="brand"><div class="brand-mark">E</div><div><div class="brand-name">JCR Entregas</div><div class="brand-sub">Obrigações e prazos</div></div></div>` + seletorEsc() +
+    PAGINAS.filter(p => p.id !== 'fechamento' || temFechamento()).map(p => `<button class="nav ${S.pagina === p.id ? 'on' : ''}" onclick="ir('${p.id}')"><span class="ic">${p.ic}</span>${p.nome}${p.id === 'entregas' && atrasadas ? `<span class="cnt">${atrasadas}</span>` : ''}${p.id === 'tarefas' && vencidas ? `<span class="cnt" title="Tarefas vencidas">${vencidas}</span>` : ''}</button>`).join('') +
     `<div class="foot">${esc(S.autor)}</div>`;
 }
 function ir(p, filtro) {
@@ -261,18 +281,18 @@ function ir(p, filtro) {
   render();
   window.scrollTo(0, 0);
 }
-function render() {
-  menu();
-  ({ painel: vPainel, entregas: vEntregas, agenda: vAgenda, clientes: vClientes, obrigacoes: vObrigacoes, regimes: vRegimes,
-     processos: vProcessos, protocolos: vProtocolos, config: vConfig })[S.pagina]();
-}
+const VIEWS = () => ({ painel: vPainel, entregas: vEntregas, tarefas: vTarefas, historico: vHistorico, fechamento: vFechamento, clientes: vClientes, obrigacoes: vObrigacoes, regimes: vRegimes,
+     processos: vProcessos, protocolos: vProtocolos, config: vConfig });
+function render() { menu(); VIEWS()[S.pagina](); }
 
 // ════════════ PAINEL ════════════
 function vPainel() {
   const hoje = hojeISO();
-  const doMes = S.entregas.filter(e => e.competencia === S.comp);
+  const base = entregasDoEsc(), em7 = E.addDias(hoje, 7), urgentes = tarefasUrgentes(8);
+  const doMes = base.filter(e => e.competencia === S.comp);
   const ind = E.indicadores(doMes, hoje);
-  const abertas = S.entregas.filter(e => e.status === 'pendente');
+  const abertas = base.filter(e => e.status === 'pendente');
+  const venceHoje = abertas.filter(e => e.vencimento === hoje).length;
   const atrasadasTodas = abertas.filter(e => e.vencimento < hoje).length;
   const prox = abertas.filter(e => e.vencimento >= hoje).sort((a, b) => a.vencimento.localeCompare(b.vencimento)).slice(0, 10);
   const kpi = (v, l, c, f) => `<div class="kpi" style="--c:${c}" onclick='ir("entregas", ${JSON.stringify(f)})'><div class="v">${v}</div><div class="l">${l}</div></div>`;
@@ -294,8 +314,8 @@ function vPainel() {
 
   const semConfig = !S.obrigacoes.length;
   $('view').innerHTML = `
-    <div class="head"><div><h1>Painel</h1><p>Competência ${E.fmtComp(S.comp)} · hoje é ${E.fmtData(hoje)}</p></div>
-      <div class="acts"><input type="month" value="${S.comp}" onchange="S.comp=this.value;render()" style="width:auto">
+    <div class="head"><div><h1>Painel</h1><p>Competência ${E.fmtComp(S.comp)} · hoje é ${E.fmtData(hoje)} · ${clientesDoEsc().filter(c => c.status !== 'Inativo').length} clientes ativos</p></div>
+      <div class="acts"><button class="btn sec" onclick="mTarefa()">+ Tarefa</button><input type="month" value="${S.comp}" onchange="S.comp=this.value;render()" style="width:auto">
       <button class="btn" onclick="mGerar()">⚡ Gerar entregas</button></div></div>
     ${semConfig ? `<div class="card" style="margin-bottom:16px;border-color:var(--accent)"><h2>Primeiros passos</h2>
       <ol style="margin-left:18px;line-height:1.9;color:var(--text2)">
@@ -308,21 +328,31 @@ function vPainel() {
       ${kpi(ind.entregues, `Concluídas${ind.progresso != null ? ' · ' + ind.progresso + '%' : ''}`, 'var(--ok)', { comp: S.comp, sit: 'entregues' })}
       ${kpi(ind.pontualidade == null ? '—' : ind.pontualidade + '%', 'Pontualidade', 'var(--accent2)', { comp: S.comp, sit: 'entregues' })}
       ${kpi(ind.meta_estourada, 'Meta interna vencida', 'var(--warn)', { comp: S.comp, sit: 'meta_estourada' })}
-      ${kpi(ind.vence_hoje, 'Vencem hoje', 'var(--orange)', { sit: 'vence_hoje' })}
+      ${kpi(venceHoje, 'Vencem hoje', 'var(--orange)', { sit: 'vence_hoje' })}
+      ${kpi(abertas.filter(e => e.vencimento > hoje && e.vencimento <= em7).length, 'Próximos 7 dias', 'var(--accent)', { sit: 'prox7' })}
       ${kpi(atrasadasTodas, 'Atrasadas (todas)', 'var(--danger)', { sit: 'atrasada' })}
+      <div class="kpi" style="--c:var(--accent2)" onclick="irTarefas()"><div class="v">${tarefasDoEsc().filter(tarefaAberta).length}</div><div class="l">Tarefas em aberto</div></div>
     </div>
+    <div id="cal-box" style="margin-bottom:14px"></div>
     <div class="grid g2">${tabelaGrupo('Por departamento', 'dep')}${tabelaGrupo('Por responsável', 'resp')}</div>
-    <div class="card" style="margin-top:14px"><h2>Próximos vencimentos</h2>
+    <div class="grid g2" style="margin-top:14px"><div class="card"><h2>Próximos vencimentos</h2>
       ${prox.length ? `<div style="overflow-x:auto"><table><tbody>${prox.map(e => `<tr style="cursor:pointer" onclick="mEntregar('${e.id}')">
         <td class="nowrap">${E.fmtData(e.vencimento)}</td><td>${esc(nomeCli(e.cliente_id))}</td><td>${esc(e.nome)} <span class="muted">${E.fmtComp(e.competencia)}</span></td>
         <td class="muted">${esc(e.responsavel || '')}</td><td>${badge(E.situacao(e, hoje))}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Nada pendente pela frente. 🎉</div>'}
-    </div>`;
+    </div>
+    <div class="card"><h2>Tarefas mais urgentes</h2>
+      ${urgentes.length ? `<div style="overflow-x:auto"><table><tbody>${urgentes.map(t => `<tr style="cursor:pointer" onclick="mTarefa('${t.id}')">
+        <td class="nowrap" style="${tarefaVencida(t) ? 'color:var(--danger);font-weight:700' : ''}">${E.fmtData(t.prazo)}</td><td>${esc(t.titulo)}<div class="muted">${esc(t.cliente_id ? nomeCli(t.cliente_id) : '')}</div></td>
+        <td>${selo(t.prioridade || 'Média', TAR_PRIO[t.prioridade || 'Média'])}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Nenhuma tarefa em aberto. 🎉</div>'}
+    </div></div>`;
+  vCalendario();
 }
 
 // ════════════ ENTREGAS ════════════
 function entregasFiltradas() {
   const f = S.filtro, hoje = hojeISO(), b = semAcento(f.busca);
-  return S.entregas.filter(e => {
+  const em7 = E.addDias(hoje, 7);
+  return entregasDoEsc().filter(e => {
     if (f.comp && e.competencia !== f.comp) return false;
     if (f.dia && e.vencimento !== f.dia) return false;
     if (f.dep && e.departamento !== f.dep) return false;
@@ -330,7 +360,8 @@ function entregasFiltradas() {
     if (f.cli && e.cliente_id !== f.cli) return false;
     if (f.sit) {
       const s = E.situacao(e, hoje);
-      if (f.sit === 'abertas' ? !['atrasada', 'vence_hoje', 'meta_estourada', 'pendente'].includes(s)
+      if (f.sit === 'prox7' ? !(e.status === 'pendente' && e.vencimento > hoje && e.vencimento <= em7)
+        : f.sit === 'abertas' ? !['atrasada', 'vence_hoje', 'meta_estourada', 'pendente'].includes(s)
         : f.sit === 'entregues' ? !s.startsWith('entregue') : s !== f.sit) return false;
     }
     if (b && !semAcento(`${nomeCli(e.cliente_id)} ${e.nome} ${e.protocolo} ${e.responsavel || ''}`).includes(b)) return false;
@@ -343,14 +374,14 @@ function vEntregas() {
   const comps = [...new Set(S.entregas.map(e => e.competencia))].sort().reverse();
   $('view').innerHTML = `
     <div class="head"><div><h1>Entregas</h1><p>Clique numa linha para entregar, anexar arquivo e publicar ao cliente.</p></div>
-      <div class="acts"><button class="btn sec" onclick="exportarCSV()">⬇ CSV</button><button class="btn" onclick="mGerar()">⚡ Gerar entregas</button></div></div>
+      <div class="acts">${S.antigas.length ? '<button class="btn sec" onclick="ir(\'historico\')">🗂 Histórico</button>' : ''}<button class="btn sec" onclick="exportarCSV()">⬇ CSV</button><button class="btn" onclick="mGerar()">⚡ Gerar entregas</button></div></div>
     <div class="filters">
       <input class="grow" type="search" placeholder="Buscar cliente, obrigação, protocolo…" value="${esc(f.busca)}" oninput="setF('busca',this.value)">
       <select onchange="setF('comp',this.value)">${opts(comps.map(c => [c, E.fmtComp(c)]), f.comp, 'Todas as competências')}</select>
-      <select onchange="setF('sit',this.value)">${opts([['abertas', 'Em aberto'], ['entregues', 'Entregues'], ...Object.entries(SITUACOES).map(([k, s]) => [k, s.nome])], f.sit, 'Todas as situações')}</select>
+      <select onchange="setF('sit',this.value)">${opts([['abertas', 'Em aberto'], ['prox7', 'Próximos 7 dias'], ['entregues', 'Entregues'], ...Object.entries(SITUACOES).map(([k, s]) => [k, s.nome])], f.sit, 'Todas as situações')}</select>
       <select onchange="setF('dep',this.value)">${opts(DEPARTAMENTOS, f.dep, 'Todos os departamentos')}</select>
       <select onchange="setF('resp',this.value)">${opts(responsaveisConhecidos(), f.resp, 'Todos os responsáveis')}</select>
-      <select onchange="setF('cli',this.value)">${opts(S.clientes.map(c => [c.id, c.nome_fantasia || c.razao_social]), f.cli, 'Todos os clientes')}</select>
+      <select onchange="setF('cli',this.value)">${opts(clientesDoEsc().map(c => [c.id, c.nome_fantasia || c.razao_social]), f.cli, 'Todos os clientes')}</select>
       ${f.dia ? `<button class="btn sec sm" onclick="setF('dia','')">Vencimento ${E.fmtData(f.dia)} ✕</button>` : ''}
     </div>
     <div id="bulk"></div><div id="tabela"></div>`;
@@ -440,7 +471,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); })
 function mGerar() {
   modal('Gerar entregas da competência', `
     <div class="f2"><div><label>Competência</label><input type="month" id="g-comp" value="${S.comp}" onchange="previaGerar()"></div>
-    <div><label>Clientes</label><select id="g-cli" onchange="previaGerar()">${opts(S.clientes.filter(c => c.status !== 'Inativo').map(c => [c.id, c.nome_fantasia || c.razao_social]), '', 'Todos os ativos')}</select></div></div>
+    <div><label>Clientes</label><select id="g-cli" onchange="previaGerar()">${opts(clientesDoEsc().filter(c => c.status !== 'Inativo').map(c => [c.id, c.nome_fantasia || c.razao_social]), '', 'Todos os ativos')}</select></div></div>
     <div class="help">Cria uma entrega para cada obrigação marcada nos clientes, conforme a recorrência. O vencimento já sai em dia útil (feriados nacionais e os cadastrados em Configurações) e a meta interna é calculada pelos dias úteis de antecedência. Entregas já existentes não são duplicadas.</div>
     <div id="g-previa"></div>`,
     `<button class="btn sec" onclick="fechar()">Cancelar</button><button class="btn" id="g-ok" onclick="gerar()">Gerar</button>`);
@@ -612,51 +643,67 @@ async function avisarCliente(id) {
     `<button class="btn sec" onclick="fechar()">Fechar</button>`);
 }
 
-// ════════════ AGENDA ════════════
-function vAgenda() {
+// ════════════ CALENDÁRIO (dentro do Painel) ════════════
+function mudarMes(n) { S.calMes = n ? E.addMeses(S.calMes, n) : hojeISO().slice(0, 7); S.calDia = S.calMes === hojeISO().slice(0, 7) ? hojeISO() : ''; vCalendario(); }
+function abrirDia(d) { S.calDia = d; vCalendario(); }
+function vCalendario() {
   const [ano, mes] = S.calMes.split('-').map(Number);
   const hoje = hojeISO();
-  const primeiro = `${S.calMes}-01`;
-  const dow = new Date(ano, mes - 1, 1).getDay();
-  let d = E.addDias(primeiro, -dow);
+  let d = E.addDias(`${S.calMes}-01`, -new Date(ano, mes - 1, 1).getDay());
+  const todos = itensCalendario(), itens = todos.filter(i => !calOcultas.has(i.fonte));
   const porDia = {};
-  S.entregas.forEach(e => (porDia[e.vencimento] = porDia[e.vencimento] || []).push(e));
-  const fer = { ...E.feriadosNacionais(ano) };
+  itens.forEach(i => (porDia[i.data] = porDia[i.data] || []).push(i));
+  const atrasados = itens.filter(i => i.aberto && i.data < hoje).sort((x, y) => x.data.localeCompare(y.data));
+  // A grade mostra dias do mês anterior e do seguinte, então os feriados de anos vizinhos também entram
+  const fer = { ...E.feriadosNacionais(ano - 1), ...E.feriadosNacionais(ano), ...E.feriadosNacionais(ano + 1) };
   S.feriados.forEach(f => fer[f.data] = f.nome);
+  const pill = (txt, cor) => `<span class="pill" style="background:color-mix(in srgb,${cor} 20%,transparent)">${txt}</span>`;
   let cells = '';
   for (let i = 0; i < 42; i++) {
-    const l = porDia[d] || [];
-    const ab = l.filter(e => e.status === 'pendente').length, ok = l.length - ab;
-    cells += `<div class="day ${d.slice(0, 7) !== S.calMes ? 'out' : ''} ${fer[d] ? 'hol' : ''} ${d === hoje ? 'today' : ''}" onclick="ir('entregas',{dia:'${d}'})">
+    const l = porDia[d] || [], ab = l.filter(i => i.aberto), feitos = l.length - ab.length;
+    const grupos = Object.entries(FONTES).map(([k, f]) => [f, ab.filter(i => i.fonte === k).length]).filter(([, n]) => n);
+    const mostra = grupos.slice(0, 3), resto = grupos.slice(3).reduce((t, [, n]) => t + n, 0);
+    cells += `<div class="day ${d.slice(0, 7) !== S.calMes ? 'out' : ''} ${fer[d] ? 'hol' : ''} ${d === hoje ? 'today' : ''} ${d === S.calDia ? 'sel' : ''}" onclick="abrirDia('${d}')">
       <div class="n">${+d.slice(8)}</div>${fer[d] ? `<div class="hn">${esc(fer[d])}</div>` : ''}
-      ${ab ? `<span class="pill" style="background:color-mix(in srgb,${d < hoje ? 'var(--danger)' : 'var(--accent)'} 22%,transparent)">${ab} em aberto</span>` : ''}
-      ${ok ? `<span class="pill" style="background:color-mix(in srgb,var(--ok) 18%,transparent)">${ok} concluída(s)</span>` : ''}</div>`;
+${mostra.map(([f, n]) => pill(`${n} ${f.um}`, d < hoje ? 'var(--danger)' : f.cor)).join('')}${resto ? pill(`+${resto}`, 'var(--text3)') : ''}${feitos ? pill(`✓ ${feitos}`, 'var(--ok)') : ''}</div>`;
     d = E.addDias(d, 1);
-    if (i >= 34 && d.slice(0, 7) !== S.calMes) break;
+    if (i >= 27 && i % 7 === 6 && d.slice(0, 7) !== S.calMes) break;
   }
   const nomeMes = new Date(ano, mes - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-  $('view').innerHTML = `<div class="head"><div><h1>Agenda</h1><p>Vencimentos por dia. Clique num dia para ver as entregas.</p></div>
-    <div class="acts"><button class="btn sec" onclick="S.calMes=E.addMeses(S.calMes,-1);vAgenda()">‹</button>
-    <button class="btn sec" style="min-width:170px">${nomeMes[0].toUpperCase() + nomeMes.slice(1)}</button>
-    <button class="btn sec" onclick="S.calMes=E.addMeses(S.calMes,1);vAgenda()">›</button></div></div>
-    <div class="cal">${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(x => `<div class="dow">${x}</div>`).join('')}${cells}</div>`;
+  const dia = S.calDia, doDia = porDia[dia] || [];
+  const painelDia = dia === 'atrasados' ? `<div class="row-flex" style="margin-bottom:8px"><b>${atrasados.length} em atraso</b><button class="btn sec sm" style="margin-left:auto" onclick="mudarMes(0)">Voltar a hoje</button></div>
+    ${atrasados.slice(0, 200).map(i => itemDia(i, hoje, true)).join('') || '<div class="empty">Nada em atraso. 🎉</div>'}` : !dia ? '<div class="empty">Clique num dia para ver o que vence.</div>' : `
+    <div class="row-flex" style="margin-bottom:8px"><b>${E.fmtData(dia)}</b>${dia === hoje ? '<span class="chip">hoje</span>' : ''}${fer[dia] ? `<span class="chip">${esc(fer[dia])}</span>` : ''}
+      <button class="btn sec sm" style="margin-left:auto" onclick="mTarefa('',{prazo:'${dia}'})">+ Tarefa</button></div>
+    ${doDia.map(i => itemDia(i, hoje)).join('') || '<div class="empty">Nada vence neste dia.</div>'}`;
+  const chips = Object.entries(FONTES).map(([k, f]) => `<button class="tab ${calOcultas.has(k) ? '' : 'on'}" aria-pressed="${!calOcultas.has(k)}" onclick="alternarFonte('${k}')"><span class="dia-cor" style="background:${f.cor};display:inline-block;margin-right:6px"></span>${f.nome} (${todos.filter(i => i.fonte === k && i.aberto).length})</button>`).join('');
+  const aviso = !S.prazosProntos ? '<div class="muted" style="margin-bottom:8px">Carregando os prazos das outras áreas…</div>'
+    : S.prazosFalha.length ? `<div class="muted" style="margin-bottom:8px;color:var(--danger)">Não consegui carregar: ${S.prazosFalha.map(esc).join(', ')}. Recarregue a página para tentar de novo.</div>` : '';
+  $('cal-box').innerHTML = `<div class="cal-wrap"><div class="card"><div class="row-flex" style="margin-bottom:12px"><h2 style="margin:0">Todos os prazos · ${nomeMes}</h2>
+      <div class="row-flex" style="margin-left:auto;gap:6px"><button class="btn sec sm" ${atrasados.length ? 'style="color:var(--danger)"' : ''} onclick="abrirDia('atrasados')">Atrasados (${atrasados.length})</button><button class="btn sec sm" aria-label="Mês anterior" onclick="mudarMes(-1)">‹</button><button class="btn sec sm" onclick="mudarMes(0)">Hoje</button><button class="btn sec sm" aria-label="Próximo mês" onclick="mudarMes(1)">›</button></div></div>
+      <div class="tabs" style="margin-bottom:10px">${chips}</div>${aviso}
+      <div class="cal">${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(x => `<div class="dow">${x}</div>`).join('')}${cells}</div></div>
+    <div class="card dia-box"><h2>${dia === 'atrasados' ? 'Em atraso' : 'No dia'}</h2>${painelDia}</div></div>`;
 }
 
 // ════════════ CLIENTES ════════════
-let buscaCli = '';
+let buscaCli = '', cliF = { regime: '', status: '' };
 function vClientes() {
   const nOb = {}; S.vinculos.forEach(v => nOb[v.cliente_id] = (nOb[v.cliente_id] || 0) + 1);
   const hoje = hojeISO();
   const atr = {}; S.entregas.forEach(e => { if (E.situacao(e, hoje) === 'atrasada') atr[e.cliente_id] = (atr[e.cliente_id] || 0) + 1; });
   const b = semAcento(buscaCli);
-  const lista = S.clientes.filter(c => !b || semAcento(`${c.razao_social} ${c.nome_fantasia} ${c.cnpj}`).includes(b));
-  $('view').innerHTML = `<div class="head"><div><h1>Clientes</h1><p>Os clientes vêm do Gestão Fiscal. Aqui ficam responsáveis, obrigações e o acesso ao portal.</p></div>
-    <div class="acts"><a class="btn sec" href="../gclik.html" style="text-decoration:none">+ Cadastrar no Gestão Fiscal</a></div></div>
-    <div class="filters"><input class="grow" type="search" placeholder="Buscar…" value="${esc(buscaCli)}" oninput="buscaCli=this.value;vClientes();this.focus();this.setSelectionRange(this.value.length,this.value.length)"></div>
+  const lista = clientesDoEsc().filter(c => (!cliF.regime || c.regime === cliF.regime) && (!cliF.status || (c.status || 'Ativo') === cliF.status)).filter(c => !b || semAcento(`${c.razao_social} ${c.nome_fantasia} ${c.cnpj}`).includes(b));
+  $('view').innerHTML = `<div class="head"><div><h1>Clientes</h1><p>Cadastro, responsáveis, obrigações e acesso ao portal de cada cliente.</p></div>
+    <div class="acts"><button class="btn sec" onclick="mEscritorios()">Escritórios</button><button class="btn sec" onclick="mExcelClientes()">Excel</button><button class="btn" onclick="mCadastro()">+ Novo cliente</button></div></div>
+    <div class="filters"><input class="grow" type="search" placeholder="Buscar…" value="${esc(buscaCli)}" oninput="buscaCli=this.value;vClientes();this.focus();this.setSelectionRange(this.value.length,this.value.length)">
+      <select onchange="cliF.regime=this.value;vClientes()">${opts([...new Set(S.clientes.map(c => c.regime).filter(Boolean))].sort(), cliF.regime, 'Todos os regimes')}</select>
+      <select onchange="cliF.status=this.value;vClientes()">${opts(['Ativo', 'Inativo'], cliF.status, 'Ativos e inativos')}</select></div>
+    <div class="muted" style="margin-bottom:6px">${lista.length} cliente(s)</div>
     <div class="tbl"><table><thead><tr><th>Cliente</th><th>Regime</th><th>Responsáveis</th><th>Obrigações</th><th>Atrasadas</th><th>Portal</th><th></th></tr></thead><tbody>
     ${lista.map(c => { const ec = S.entCli.get(c.id); const r = ec?.responsaveis || {};
       return `<tr style="cursor:pointer${c.status === 'Inativo' ? ';opacity:.5' : ''}" onclick="mCliente('${c.id}')">
-      <td><b>${esc(c.nome_fantasia || c.razao_social)}</b><div class="muted">${esc(c.cnpj || '')}${c.status === 'Inativo' ? ' · inativo' : ''}</div></td>
+      <td><b>${esc(c.nome_fantasia || c.razao_social)}</b><div class="muted">${esc(c.cnpj || '')}${c.status === 'Inativo' ? ' · inativo' : ''}${!S.esc && c.escritorio_id ? ' · ' + esc(nomeEsc(c.escritorio_id)) : ''}</div></td>
       <td>${esc(c.regime || '—')}</td>
       <td>${Object.entries(r).filter(([, n]) => n).map(([d, n]) => `<span class="chip">${esc(d)}: ${esc(n)}</span>`).join('') || '<span class="muted">—</span>'}</td>
       <td>${nOb[c.id] || '<span style="color:var(--warn)">nenhuma</span>'}</td>
@@ -669,7 +716,10 @@ async function mCliente(id) {
   const ec = S.entCli.get(id) || { responsaveis: {}, portal_ativo: true };
   const meus = new Map(S.vinculos.filter(v => v.cliente_id === id).map(v => [v.obrigacao_id, v]));
   modal(esc(c.nome_fantasia || c.razao_social), `
-    <div class="muted">${esc(c.razao_social)} · ${esc(c.cnpj || 'sem CNPJ')} · <b>${esc(c.regime || 'regime não informado')}</b></div>
+    <div class="muted">${esc(c.razao_social)} · ${esc(c.cnpj || 'sem CNPJ')} · <b>${esc(c.regime || 'regime não informado')}</b>${c.escritorio_id ? ' · ' + esc(nomeEsc(c.escritorio_id)) : ''}
+      <div class="row-flex" style="margin-top:8px;flex-wrap:wrap"><button class="btn sec sm" onclick="mCadastro('${id}')">✏️ Editar cadastro</button>
+      ${c.cnpj ? `<button class="btn sec sm" onclick="navigator.clipboard.writeText('${esc(c.cnpj.replace(/\D/g, ''))}').then(()=>toast('CNPJ copiado.'))">Copiar CNPJ</button>` : ''}
+      <button class="btn sec sm" onclick="mTarefa('',{cliente_id:'${id}'})">+ Tarefa</button></div></div>
     <div class="card"><h2>Responsáveis por departamento</h2><div class="f3">
       ${DEPARTAMENTOS.map(d => `<div><label>${d}</label><input list="dl-resp" data-dep="${d}" class="c-resp" value="${esc(ec.responsaveis?.[d] || '')}"></div>`).join('')}</div>${datalistResp()}</div>
     <div class="card"><h2>Contato e portal</h2><div class="f3">
@@ -758,7 +808,7 @@ function vObrigacoes() {
   const nCli = {}; S.vinculos.forEach(v => nCli[v.obrigacao_id] = (nCli[v.obrigacao_id] || 0) + 1);
   const lista = S.obrigacoes.filter(o => !depOb || o.departamento === depOb);
   $('view').innerHTML = `<div class="head"><div><h1>Obrigações</h1><p>Catálogo de entregas recorrentes: prazo legal, meta interna e regimes.</p></div>
-    <div class="acts">${S.obrigacoes.length ? '' : '<button class="btn sec" id="seed" onclick="carregarPadrao()">Carregar catálogo padrão</button>'}<button class="btn" onclick="mObrigacao()">+ Nova obrigação</button></div></div>
+    <div class="acts">${S.obrigacoes.length ? '' : '<button class="btn sec" id="seed" onclick="carregarPadrao()">Carregar catálogo padrão</button>'}<button class="btn sec" onclick="mExcelObrigacoes()">Excel</button><button class="btn" onclick="mObrigacao()">+ Nova obrigação</button></div></div>
     <div class="tabs">${['', ...DEPARTAMENTOS].map(d => `<button class="tab ${depOb === d ? 'on' : ''}" onclick="depOb='${d}';vObrigacoes()">${d || 'Todas'}</button>`).join('')}</div>
     <div class="tbl"><table><thead><tr><th>Obrigação</th><th>Depto.</th><th>Recorrência</th><th>Vencimento</th><th>Meta</th><th>Regimes</th><th>Clientes</th><th></th></tr></thead><tbody>
     ${lista.map(o => `<tr style="${o.ativo ? '' : 'opacity:.5'}"><td style="cursor:pointer" onclick="mObrigacao('${o.id}')"><b>${esc(o.nome)}</b><div class="muted">${esc(o.esfera)}${o.observacoes ? ' · ' + esc(o.observacoes) : ''}</div></td>
@@ -1006,7 +1056,7 @@ function vRegimes() {
       <td class="nowrap"><button class="btn sm" onclick="mRegimeObrigacoes('${r.id}')">Obrigações do regime</button>
         <button class="btn sec sm" onclick="mRegime('${r.id}')">Editar</button></td></tr>`).join('')}
     </tbody></table>${S.regimes.length ? '' : '<div class="empty">Nenhum regime cadastrado.</div>'}</div>
-    <div class="help" style="margin-top:10px">Obrigações sem nenhum regime marcado valem para todos os regimes. O regime de cada cliente é escolhido no cadastro do cliente, no Gestão Fiscal.</div>`;
+    <div class="help" style="margin-top:10px">Obrigações sem nenhum regime marcado valem para todos os regimes. O regime de cada cliente é escolhido em Clientes → Editar cadastro.</div>`;
 }
 async function cadastrarSoltos() {
   const cad = new Set(S.regimes.map(r => r.nome));
@@ -1159,8 +1209,11 @@ async function delFeriado(id) {
     $('view').innerHTML = `<div class="card empty">Não foi possível carregar os dados: ${esc(e.message)}</div>`;
     return;
   }
-  try { const p = sessionStorage.getItem('ent-pagina'); if (p && PAGINAS.some(x => x.id === p)) S.pagina = p; } catch (e) {}
+  try { const p = sessionStorage.getItem('ent-pagina'); if (p && VIEWS()[p]) S.pagina = p;
+    const e = sessionStorage.getItem('ent-escritorio'); if (e && S.escritorios.some(x => x.id === e)) S.esc = e;
+    if (S.pagina === 'fechamento' && !temFechamento()) S.pagina = 'painel'; } catch (e) {}
   render();
+  carregarPrazos();
 })();
 </script>
 </body>

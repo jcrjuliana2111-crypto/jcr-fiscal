@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Portal JCR</title>
+<link rel="icon" type="image/png" href="assets/favicon-jcr.png">
 <link rel="stylesheet" href="assets/jcr-ui.css">
+<script src="assets/jcr-tema.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
 <script>
   // Catálogo e procedimentos mudam com frequência: busca sempre a versão mais nova (sem cache).
@@ -24,26 +26,26 @@ h1,h2,h3{font-family:var(--jcr-f-display);text-wrap:balance;letter-spacing:-.01e
 /* ───────── LOGIN ───────── */
 #login{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
 .login-side{position:relative;overflow:hidden;padding:56px 56px 40px;display:flex;flex-direction:column;justify-content:space-between;gap:40px;
-  background:var(--jcr-surface);border-right:1px solid var(--jcr-line)}
-.login-side::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
-  background-image:repeating-linear-gradient(0deg,transparent 0 31px,var(--jcr-line) 31px 32px);
+  background:var(--jcr-marinho);color:var(--jcr-branco)}
+.login-side::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.35;
+  background-image:repeating-linear-gradient(0deg,transparent 0 31px,#2B3245 31px 32px);
   mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent)}
 .login-side>*{position:relative}
-.login-side .marca{display:flex;align-items:center;gap:16px}
-.login-side .marca b{display:block;font:800 26px/1 var(--jcr-f-display)}
-.login-side .marca span{display:block;color:var(--jcr-muted);font-size:13px;margin-top:5px}
+.login-side .marca{display:block}
 .login-side h2{font-size:clamp(26px,3vw,38px);line-height:1.12;max-width:15ch;font-weight:800}
-.login-side h2 em{font-style:normal;color:var(--jcr-seal)}
+.login-side h2{color:var(--jcr-branco)}
+.login-side h2 em{font-style:normal;color:var(--jcr-dourado-claro)}
 .login-side ul{list-style:none;display:grid;gap:12px;max-width:420px}
-.login-side li{display:flex;gap:12px;align-items:flex-start;color:var(--jcr-muted);font-size:14px}
-.login-side li i{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--jcr-seal);color:var(--jcr-seal);
+.login-side li{display:flex;gap:12px;align-items:flex-start;color:#C9CBD1;font-size:14px}
+.login-side li i{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--jcr-dourado-claro);color:var(--jcr-dourado-claro);
   display:grid;place-items:center;font:700 11px var(--jcr-f-mono);font-style:normal;margin-top:1px}
-.login-side li b{color:var(--jcr-fg);font-weight:600}
-.login-side .rodape{font-size:12px;color:var(--jcr-faint)}
-.login-main{display:grid;place-items:center;padding:40px 24px}
+.login-side li b{color:var(--jcr-branco);font-weight:600}
+.login-side .rodape{font-size:12px;color:var(--jcr-cinza)}
+.login-main{display:grid;place-items:center;padding:40px 24px;position:relative}
+.tema-login{position:absolute;top:20px;right:20px}
 .login-card{width:100%;max-width:380px}
-.login-card .so-mobile{display:none;align-items:center;gap:12px;margin-bottom:28px}
-.login-card .so-mobile b{font:800 20px var(--jcr-f-display)}
+.login-card .so-mobile{display:none;align-items:center;justify-content:center;margin-bottom:28px;background:var(--jcr-marinho);padding:16px;border-radius:10px}
+.login-card .so-mobile img{height:40px;width:auto}
 .login-card h1{font-size:24px;font-weight:800;margin-bottom:6px}
 .login-card p.lead{font-size:14px;color:var(--jcr-muted);margin-bottom:26px}
 label{display:block;font-size:12px;font-weight:600;color:var(--jcr-muted);margin:0 0 6px;letter-spacing:.02em}
@@ -64,7 +66,7 @@ input:focus{border-color:var(--jcr-accent);background:var(--jcr-surface-3)}
 }
 
 /* ───────── TOPO ───────── */
-.top-user{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--jcr-muted);margin-left:auto}
+.top-user{display:flex;align-items:center;gap:10px;font-size:13px;color:#C9CBD1;margin-left:auto}
 .spacer{flex:1}
 main{max-width:1240px;margin:0 auto;padding:30px max(20px,env(safe-area-inset-right,0px)) 80px max(20px,env(safe-area-inset-left,0px))}
 
@@ -110,7 +112,7 @@ main{max-width:1240px;margin:0 auto;padding:30px max(20px,env(safe-area-inset-ri
 /* Departamentos */
 .deps{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
 .dep{display:flex;gap:14px;align-items:center;padding:15px 16px;border-radius:var(--jcr-r);text-decoration:none;
-  background:var(--jcr-surface);border:1px solid var(--jcr-line);transition:border-color .15s,background .15s,transform .15s}
+  background:var(--jcr-surface);border:1px solid var(--jcr-line);box-shadow:var(--jcr-shadow);transition:border-color .15s,background .15s,transform .15s}
 .dep:hover{border-color:color-mix(in srgb,var(--c) 55%,var(--jcr-line));background:var(--jcr-surface-2);transform:translateY(-1px)}
 .dep .ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;font-size:19px;
   background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 28%,transparent)}
@@ -141,8 +143,8 @@ a.row:hover{background:var(--jcr-surface-2)}
 .row .ds{display:block;font-size:12.5px;color:var(--jcr-muted);font-weight:400;margin-top:2px}
 .freq{font-size:11.5px;color:var(--jcr-faint);white-space:nowrap}
 .badge{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px;white-space:nowrap}
-.b-pend{background:rgba(235,192,90,.12);color:var(--jcr-warn)}
-.b-ok{background:rgba(82,200,146,.13);color:var(--jcr-ok)}
+.b-pend{background:var(--jcr-warn-soft);color:var(--jcr-warn)}
+.b-ok{background:var(--jcr-ok-soft);color:var(--jcr-ok)}
 .b-ativa{background:var(--jcr-accent-soft);color:var(--jcr-accent)}
 .b-ideia{background:var(--jcr-seal-soft);color:var(--jcr-seal)}
 .row.ideia{opacity:.85}
@@ -166,7 +168,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 40px;color:var(--jcr-faint)
 <!-- ═════════ LOGIN ═════════ -->
 <section id="login" class="hidden">
   <aside class="login-side">
-    <div class="marca"><div class="jcr-seal lg">JCR</div><div><b>Portal JCR</b><span>Consultoria e serviços tributários</span></div></div>
+    <div class="marca"><img class="jcr-logo lg" src="assets/logo-jcr.png" alt="JCR Consultoria e Serviços Tributários"></div>
     <div style="display:grid;gap:28px">
       <h2>O escritório inteiro <em>em um só lugar.</em></h2>
       <ul>
@@ -178,8 +180,9 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 40px;color:var(--jcr-faint)
     <div class="rodape">Acesso restrito à equipe do escritório.</div>
   </aside>
   <div class="login-main">
+    <button type="button" class="jcr-tema-btn tema-login" data-jcr-tema></button>
     <div class="login-card">
-      <div class="so-mobile"><div class="jcr-seal">JCR</div><b>Portal JCR</b></div>
+      <div class="so-mobile"><img src="assets/logo-jcr-horizontal.png" alt="JCR Consultoria e Serviços Tributários"></div>
       <form id="form-login" autocomplete="on">
         <h1>Entrar</h1>
         <p class="lead">Use o mesmo e-mail e senha do Gestão Fiscal.</p>
@@ -191,8 +194,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 40px;color:var(--jcr-faint)
       </form>
 
       <form id="form-nova" class="hidden">
-        <h1>Nova senha</h1>
-        <p class="lead">Escolha uma nova senha para a sua conta.</p>
+        <h1 id="nova-tit">Nova senha</h1>
+        <p class="lead" id="nova-lead">Escolha uma nova senha para a sua conta.</p>
         <div class="field"><label for="nova">Nova senha</label><input type="password" id="nova" minlength="8" required autocomplete="new-password"></div>
         <div id="msg-nova" class="msg hidden"></div>
         <button class="jcr-btn" type="submit">Salvar senha</button>
@@ -206,15 +209,18 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 40px;color:var(--jcr-faint)
 <!-- ═════════ PORTAL ═════════ -->
 <div id="portal" class="hidden">
   <header class="jcr-top"><div class="jcr-top-in">
-    <a class="jcr-brand" href="#"><div class="jcr-seal">JCR</div><div><div class="jcr-brand-name">Portal JCR</div><div class="jcr-brand-sub">Consultoria tributária</div></div></a>
+    <a class="jcr-brand" href="#" title="Portal JCR"><img class="jcr-logo" src="assets/logo-jcr-horizontal.png" alt="JCR Consultoria e Serviços Tributários"><img class="jcr-logo-simbolo" src="assets/logo-jcr-simbolo.png" alt="JCR"></a>
+    <span class="jcr-sep"></span>
     <nav class="jcr-nav" aria-label="Atalhos">
       <a href="#" aria-current="page">Início</a>
       <a href="crm/">CRM</a>
       <a href="painel/">Painel</a>
       <a href="entregas/">Entregas</a>
       <a href="maju/">Maju</a>
+      <a href="usuarios/" id="nav-usuarios" hidden>Usuários</a>
     </nav>
     <div class="top-user"><span class="nome" id="u-nome"></span><div class="jcr-avatar" id="u-av"></div>
+      <button type="button" class="jcr-tema-btn" data-jcr-tema></button>
       <button class="jcr-btn ghost" id="btn-sair">Sair</button></div>
   </div></header>
 
@@ -428,7 +434,19 @@ function destinoSeguro() {
 
 function mostrarLogin() { $('portal').classList.add('hidden'); $('login').classList.remove('hidden'); $('email').focus(); }
 
+function pedirNovaSenha(primeiroAcesso) {
+  $('portal').classList.add('hidden'); $('login').classList.remove('hidden');
+  $('form-login').classList.add('hidden'); $('form-nova').classList.remove('hidden');
+  if (primeiroAcesso) {
+    $('nova-tit').textContent = 'Crie a sua senha';
+    $('nova-lead').textContent = 'Este é o seu primeiro acesso (ou sua senha foi redefinida). Escolha uma senha só sua, com pelo menos 8 caracteres.';
+  }
+  $('nova').focus();
+}
+
 function mostrarPortal(user) {
+  // Senha provisória (criada em Usuários e acessos): pede a senha definitiva antes de entrar
+  if (user.user_metadata && user.user_metadata.trocar_senha) { pedirNovaSenha(true); return; }
   const destino = destinoSeguro();
   if (destino) { location.replace(destino); return; }
   const nome = (user.user_metadata && user.user_metadata.nome) || user.email.split('@')[0];
@@ -441,6 +459,8 @@ function mostrarPortal(user) {
   $('login').classList.add('hidden');
   $('portal').classList.remove('hidden');
   carregarCRM();
+  // Administrador (app_metadata.papel = "admin"): mostra o link de Usuários. Lê do servidor, não da sessão guardada.
+  sb.auth.getUser().then(({ data }) => { $('nav-usuarios').hidden = !(data.user && data.user.app_metadata && data.user.app_metadata.papel === 'admin'); });
 }
 
 function aviso(el, texto, tipo) { el.textContent = texto; el.className = 'msg ' + tipo; }
@@ -468,7 +488,7 @@ $('btn-esqueci').addEventListener('click', async () => {
 
 $('form-nova').addEventListener('submit', async e => {
   e.preventDefault();
-  const { data, error } = await sb.auth.updateUser({ password: $('nova').value });
+  const { data, error } = await sb.auth.updateUser({ password: $('nova').value, data: { trocar_senha: false } });
   if (error) return aviso($('msg-nova'), error.message, 'err');
   $('form-nova').classList.add('hidden'); $('form-login').classList.remove('hidden');
   mostrarPortal(data.user);
@@ -482,10 +502,7 @@ $('btn-sair').addEventListener('click', async () => {
 });
 
 sb.auth.onAuthStateChange(evento => {
-  if (evento === 'PASSWORD_RECOVERY') {
-    $('portal').classList.add('hidden'); $('login').classList.remove('hidden');
-    $('form-login').classList.add('hidden'); $('form-nova').classList.remove('hidden');
-  }
+  if (evento === 'PASSWORD_RECOVERY') pedirNovaSenha(false);
 });
 
 (async () => {

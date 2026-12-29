@@ -1,0 +1,53 @@
+/*
+ * JCR — padroniza as ferramentas antigas do Portal com a identidade da marca, sem reescrever cada página.
+ * Injetado automaticamente pelo assets/jcr-guard.js (depois do jcr-ui.css) em toda página com login.
+ *
+ * Como funciona: as ferramentas definem as cores em variáveis no :root (--bg, --surface, --text, --accent…).
+ * Aqui essas mesmas variáveis apontam para as cores oficiais (var(--jcr-…)), que mudam com o modo claro/escuro.
+ * O seletor html[data-theme] vence o :root da página (é mais específico), então nada precisa ser editado nela.
+ * Cores escritas direto no CSS de uma página (sem variável) continuam como estão.
+ */
+html[data-theme]{
+  --bg:var(--jcr-bg); --surface:var(--jcr-surface); --surface2:var(--jcr-surface-2); --surface3:var(--jcr-surface-3);
+  --border:var(--jcr-line); --border2:var(--jcr-line-2);
+  --text:var(--jcr-fg); --text2:var(--jcr-muted); --text3:var(--jcr-faint);
+  --accent:var(--jcr-accent); --accent2:var(--jcr-seal); --accent-soft:var(--jcr-accent-soft); --accent-glow:var(--jcr-accent-soft);
+  --ok:var(--jcr-ok); --success:var(--jcr-ok); --warn:var(--jcr-warn); --danger:var(--jcr-bad);
+  --font-body:var(--jcr-f-body); --font-display:var(--jcr-f-display); --font-mono:var(--jcr-f-mono);
+  --font:var(--jcr-f-body); --mono:var(--jcr-f-mono);
+}
+/* Cores de apoio legíveis em cada modo */
+html[data-theme="light"]{
+  --green:#1E7A4C; --red:#B23A3A; --yellow:#A86A00; --orange:#B5561B; --purple:#6B4FA0;
+  --green-soft:#DCF0E5; --red-soft:#F7DEDE; --yellow-soft:#FBEFD5; --orange-soft:#FBE5D6; --purple-soft:#ECE5F6;
+}
+html[data-theme="dark"]{
+  --green:#5CC48D; --red:#EE8080; --yellow:#E5B04F; --orange:#F0A060; --purple:#B79CF0;
+  --green-soft:#173627; --red-soft:#3E1D1D; --yellow-soft:#3A2D12; --orange-soft:#3B2614; --purple-soft:#2C2342;
+}
+html[data-theme] body{background:var(--jcr-bg)!important;background-image:none!important;color:var(--jcr-fg);font-family:var(--jcr-f-body)}
+html[data-theme] :where(h1,h2,h3,h4){font-family:var(--jcr-f-display)}
+
+/* Topo comum injetado pelo jcr-guard.js nas ferramentas que não têm o topo da marca */
+#jcr-barra{background:#212839;color:#FDFDFD;position:relative;z-index:30;font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
+#jcr-barra::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,#A37929,#EFCF86 30%,transparent 70%)}
+#jcr-barra .jb-in{max-width:1280px;margin:0 auto;display:flex;align-items:center;gap:14px;min-height:54px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));box-sizing:border-box}
+#jcr-barra a{text-decoration:none}
+#jcr-barra .jb-marca{display:flex;align-items:center;flex:none}
+#jcr-barra .jb-marca img{display:block;height:30px;width:auto;margin:0}
+#jcr-barra .jb-simb{display:none!important}
+#jcr-barra .jb-sep{width:1px;height:24px;background:#3B4459;flex:none}
+#jcr-barra .jb-pag{font:600 14px/1.2 "Archivo","Segoe UI",sans-serif;color:#FDFDFD;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+#jcr-barra nav{display:flex;gap:2px;flex:none}
+#jcr-barra nav a{padding:7px 10px;border-radius:6px;color:#C9CBD1;font-size:13.5px;font-weight:500;white-space:nowrap}
+#jcr-barra nav a:hover{color:#FDFDFD;background:rgba(253,253,253,.08)}
+#jcr-barra .jb-btn{width:32px;height:32px;border-radius:6px;display:inline-grid;place-items:center;flex:none;cursor:pointer;background:transparent;border:1px solid #3B4459;color:#C9CBD1;padding:0;margin:0}
+#jcr-barra .jb-btn:hover{color:#EFCF86;border-color:#EFCF86}
+#jcr-barra .jb-sair{height:32px;padding:0 12px;border-radius:6px;cursor:pointer;background:transparent;border:1px solid #3B4459;color:#E3E4E8;font:500 13px "IBM Plex Sans",sans-serif;margin:0}
+#jcr-barra .jb-sair:hover{color:#EFCF86;border-color:#EFCF86}
+@media (max-width:760px){
+  #jcr-barra nav{display:none}
+  #jcr-barra .jb-hz{display:none!important}
+  #jcr-barra .jb-simb{display:block!important}
+}
+@media print{#jcr-barra{display:none}}

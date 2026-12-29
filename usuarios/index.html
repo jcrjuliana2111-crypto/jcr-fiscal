@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script src="../assets/jcr-guard.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Usuários e acessos · Portal JCR</title>
+<link rel="icon" type="image/png" href="../assets/favicon-jcr.png">
+<link rel="stylesheet" href="../assets/jcr-ui.css">
+<script src="../assets/jcr-tema.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--jcr-bg);color:var(--jcr-fg);font-family:var(--jcr-f-body);font-size:14px;line-height:1.45;min-height:100vh}
+button,input,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+h1,h2,h3{font-family:var(--jcr-f-display);letter-spacing:-.01em;text-wrap:balance}
+main{max-width:1100px;margin:0 auto;padding:28px max(20px,env(safe-area-inset-right,0px)) 90px max(20px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:18px}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.head h1{font-size:24px;font-weight:800}
+.head p{color:var(--jcr-muted);margin-top:4px}
+.panel{background:var(--jcr-surface);border:1px solid var(--jcr-line);border-radius:var(--jcr-r);box-shadow:var(--jcr-shadow)}
+.panel-h{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--jcr-line)}
+.panel-h h2{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--jcr-muted)}
+.panel-h .n{margin-left:auto;font-size:12px;color:var(--jcr-faint)}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{text-align:left;padding:11px 16px;border-bottom:1px solid var(--jcr-line);vertical-align:middle}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--jcr-muted);font-weight:600;background:var(--jcr-surface-2)}
+tr:last-child td{border-bottom:0}
+.nome b{display:block}
+.nome span{font-size:12.5px;color:var(--jcr-muted)}
+.chip{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--jcr-surface-2);color:var(--jcr-muted)}
+.chip.adm{background:var(--jcr-seal-soft);color:var(--jcr-seal)}
+.chip.ok{background:var(--jcr-ok-soft);color:var(--jcr-ok)}
+.chip.bad{background:var(--jcr-bad-soft);color:var(--jcr-bad)}
+.chip.warn{background:var(--jcr-warn-soft);color:var(--jcr-warn)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--jcr-line);background:var(--jcr-surface);padding:6px 11px;border-radius:6px;cursor:pointer;font-weight:500;font-size:13px;white-space:nowrap;color:var(--jcr-fg)}
+.btn:hover{border-color:var(--jcr-accent)}
+.btn.primary{background:var(--jcr-accent);border-color:var(--jcr-accent);color:var(--jcr-accent-fg)}
+.btn.danger{color:var(--jcr-bad)}
+.btn.armed{background:var(--jcr-bad);border-color:var(--jcr-bad);color:#fff}
+.btn[disabled]{opacity:.6;cursor:wait}
+form.novo{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) minmax(0,.8fr) auto;gap:10px;padding:16px;align-items:end}
+@media (max-width:760px){form.novo{grid-template-columns:minmax(0,1fr)}}
+label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--jcr-muted)}
+input,select{background:var(--jcr-surface);border:1px solid var(--jcr-line);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
+input:focus,select:focus{outline:none;border-color:var(--jcr-accent)}
+.senha{margin:0 16px 16px;padding:14px 16px;border-radius:var(--jcr-r);background:var(--jcr-ok-soft);border:1px solid var(--jcr-ok);display:flex;flex-direction:column;gap:10px}
+.senha .linha{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.senha code{font:600 18px var(--jcr-f-mono);letter-spacing:.04em;background:var(--jcr-surface);padding:6px 12px;border-radius:6px;border:1px solid var(--jcr-line);user-select:all}
+.senha textarea{width:100%;min-height:96px;border:1px solid var(--jcr-line);border-radius:6px;padding:8px 10px;background:var(--jcr-surface);resize:vertical;font:inherit}
+.hint{font-size:12.5px;color:var(--jcr-muted)}
+.prose{padding:16px;display:flex;flex-direction:column;gap:8px;max-width:80ch}
+.prose ul{padding-left:20px}
+.prose li{margin:3px 0}
+.aviso{padding:16px;color:var(--jcr-muted)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:76px;background:var(--jcr-fg);color:var(--jcr-bg);padding:10px 16px;border-radius:8px;font-weight:500;z-index:50;max-width:calc(100vw - 32px)}
+</style>
+</head>
+<body>
+<header class="jcr-top" data-jcr-topo><div class="jcr-top-in">
+  <a class="jcr-brand" href="../index.html" title="Voltar ao Portal JCR"><img class="jcr-logo" src="../assets/logo-jcr-horizontal.png" alt="JCR Consultoria e Serviços Tributários"><img class="jcr-logo-simbolo" src="../assets/logo-jcr-simbolo.png" alt="JCR"></a>
+  <span class="jcr-sep"></span><span class="jcr-brand-name">Usuários e acessos</span>
+  <div style="flex:1"></div>
+  <button type="button" class="jcr-tema-btn" data-jcr-tema></button>
+</div></header>
+
+<main>
+  <div class="head">
+    <div><h1>Usuários e acessos</h1><p>Quem pode entrar no Portal JCR. Toda pessoa com acesso vê o CRM e as ferramentas do escritório.</p></div>
+  </div>
+
+  <div id="sem-permissao" class="panel aviso" hidden>Esta página é só para administradores do Portal.</div>
+
+  <div id="conteudo" hidden>
+    <section class="panel" style="margin-bottom:18px">
+      <div class="panel-h"><h2>Dar acesso a uma pessoa</h2></div>
+      <form class="novo" id="f-novo">
+        <label>Nome<input id="n-nome" required placeholder="Ex.: Carla Souza" autocomplete="off"></label>
+        <label>E-mail<input id="n-email" type="email" required placeholder="email@exemplo.com" autocomplete="off"></label>
+        <label>Perfil<select id="n-papel"><option value="equipe">Equipe</option><option value="admin">Administrador</option></select></label>
+        <button class="btn primary" type="submit" id="n-btn" style="height:38px">Criar acesso</button>
+      </form>
+      <div class="senha" id="senha-box" hidden>
+        <b id="senha-tit"></b>
+        <div class="linha"><code id="senha-val"></code><button class="btn" type="button" id="senha-copiar">Copiar senha</button></div>
+        <span class="hint">Esta senha aparece só agora. Envie para a pessoa: no primeiro acesso, o Portal pede para ela criar a própria senha.</span>
+        <textarea id="senha-msg" aria-label="Mensagem para enviar à pessoa"></textarea>
+        <div class="linha"><button class="btn" type="button" id="msg-copiar">Copiar mensagem</button><button class="btn" type="button" id="senha-fechar">Fechar</button></div>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-bottom:18px">
+      <div class="panel-h"><h2>Pessoas com acesso</h2><span class="n" id="contagem"></span></div>
+      <div class="table-wrap"><table><thead><tr><th>Pessoa</th><th>Perfil</th><th>Situação</th><th>Último acesso</th><th></th></tr></thead><tbody id="lista"><tr><td colspan="5" class="hint">Carregando…</td></tr></tbody></table></div>
+    </section>
+
+    <section class="panel prose">
+      <h3>Como funciona</h3>
+      <ul>
+        <li><b>Equipe:</b> entra no Portal e usa todas as ferramentas e o CRM.</li>
+        <li><b>Administrador:</b> tudo o que a equipe faz, e ainda dá acesso, bloqueia pessoas e troca senhas nesta página.</li>
+        <li><b>Nova senha:</b> gera uma senha provisória quando alguém esquece a dele. A pessoa também pode usar "Esqueci minha senha" na tela de entrada.</li>
+        <li><b>Bloquear:</b> a pessoa deixa de conseguir entrar, mas tudo o que ela cadastrou continua no Portal. Para devolver o acesso, clique em Desbloquear.</li>
+        <li>Não existe "apagar usuário" de propósito: em várias ferramentas, apagar a conta apagaria também os registros dela.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastT;
+const toast = m => { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3500); };
+const sb = supabase.createClient('https://onecnoicxqjhgolqncjj.supabase.co', 'sb_publishable_paOFHdYEcMr7MZdOFx16Lw_sXt0n0-9');
+const PORTAL = new URL('../', location.href).href;
+let eu = null;
+
+async function chamar(corpo) {
+  const { data, error } = await sb.functions.invoke('portal-usuarios', { body: corpo });
+  if (error) {
+    let msg = error.message;
+    try { const j = await error.context.json(); if (j && j.erro) msg = j.erro; } catch (e) {}
+    throw new Error(msg);
+  }
+  return data;
+}
+const quando = iso => {
+  if (!iso) return 'nunca entrou';
+  const d = new Date(iso), dias = Math.floor((Date.now() - d) / 864e5);
+  return dias === 0 ? 'hoje, ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : dias === 1 ? 'ontem' : d.toLocaleDateString('pt-BR');
+};
+
+async function carregar() {
+  try {
+    const r = await chamar({ acao: 'listar' });
+    eu = r.eu;
+    $('contagem').textContent = r.usuarios.filter(u => !u.bloqueado).length + ' ativas';
+    $('lista').innerHTML = r.usuarios.map(u => {
+      const minha = u.id === eu;
+      const sit = u.bloqueado ? '<span class="chip bad">Bloqueado</span>' : u.trocar_senha ? '<span class="chip warn">Aguardando 1º acesso</span>' : '<span class="chip ok">Ativo</span>';
+      return `<tr>
+        <td class="nome"><b>${esc(u.nome || u.email)}${minha ? ' <span class="chip">você</span>' : ''}</b><span>${esc(u.email)}</span></td>
+        <td>${u.papel === 'admin' ? '<span class="chip adm">Administrador</span>' : '<span class="chip">Equipe</span>'}</td>
+        <td>${sit}</td>
+        <td class="hint">${esc(quando(u.ultimo_acesso))}</td>
+        <td><div class="acts">
+          <button class="btn" data-acao="papel" data-id="${esc(u.id)}" data-papel="${u.papel === 'admin' ? 'equipe' : 'admin'}">${u.papel === 'admin' ? 'Tornar equipe' : 'Tornar administrador'}</button>
+          ${minha ? '' : `<button class="btn" data-acao="senha" data-id="${esc(u.id)}" data-nome="${esc(u.nome || u.email)}" data-email="${esc(u.email)}">Nova senha</button>
+          <button class="btn danger" data-acao="bloquear" data-id="${esc(u.id)}" data-bloquear="${u.bloqueado ? '0' : '1'}">${u.bloqueado ? 'Desbloquear' : 'Bloquear'}</button>`}
+        </div></td></tr>`;
+    }).join('');
+    $('conteudo').hidden = false; $('sem-permissao').hidden = true;
+  } catch (e) {
+    if (/administrador/i.test(e.message)) { $('sem-permissao').hidden = false; $('conteudo').hidden = true; }
+    else { $('conteudo').hidden = false; $('lista').innerHTML = `<tr><td colspan="5" class="hint">Não foi possível carregar: ${esc(e.message)}</td></tr>`; }
+  }
+}
+
+function mostrarSenha(nome, email, senha, nova) {
+  $('senha-tit').textContent = nova ? `Nova senha provisória de ${nome}` : `Acesso criado para ${nome}`;
+  $('senha-val').textContent = senha;
+  const primeiro = (nome || '').split(' ')[0];
+  $('senha-msg').value = `Olá, ${primeiro}! ${nova ? 'Sua senha do Portal JCR foi redefinida.' : 'Seu acesso ao Portal JCR está pronto.'}\n\nEndereço: ${PORTAL}\nE-mail: ${email}\nSenha provisória: ${senha}\n\nNo primeiro acesso, o Portal vai pedir para você criar a sua própria senha.`;
+  $('senha-box').hidden = false;
+  $('senha-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function copiar(texto, el) {
+  try { navigator.clipboard.writeText(texto).then(() => toast('Copiado'), () => { el && el.select && el.select(); toast('Use Ctrl+C para copiar'); }); }
+  catch (e) { toast('Use Ctrl+C para copiar'); }
+}
+$('senha-copiar').onclick = () => copiar($('senha-val').textContent);
+$('msg-copiar').onclick = () => copiar($('senha-msg').value, $('senha-msg'));
+$('senha-fechar').onclick = () => { $('senha-box').hidden = true; $('senha-val').textContent = ''; $('senha-msg').value = ''; };
+
+$('f-novo').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('n-btn'); btn.disabled = true; btn.textContent = 'Criando…';
+  const nome = $('n-nome').value.trim(), email = $('n-email').value.trim().toLowerCase();
+  try {
+    const r = await chamar({ acao: 'criar', nome, email, papel: $('n-papel').value });
+    $('f-novo').reset();
+    mostrarSenha(nome, email, r.senha, false);
+    toast('Acesso criado');
+    carregar();
+  } catch (err) { toast(err.message); }
+  btn.disabled = false; btn.textContent = 'Criar acesso';
+});
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-acao]'); if (!b) return;
+  const acao = b.dataset.acao;
+  if ((acao === 'bloquear' && b.dataset.bloquear === '1') || acao === 'senha') {
+    if (!b.classList.contains('armed')) {
+      const txt = b.textContent; b.classList.add('armed'); b.textContent = 'Confirmar';
+      setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.textContent = txt; } }, 4000);
+      return;
+    }
+  }
+  b.disabled = true;
+  try {
+    if (acao === 'papel') { await chamar({ acao, id: b.dataset.id, papel: b.dataset.papel }); toast('Perfil alterado'); }
+    if (acao === 'bloquear') { await chamar({ acao, id: b.dataset.id, bloquear: b.dataset.bloquear === '1' }); toast(b.dataset.bloquear === '1' ? 'Acesso bloqueado' : 'Acesso devolvido'); }
+    if (acao === 'senha') { const r = await chamar({ acao, id: b.dataset.id }); mostrarSenha(b.dataset.nome, b.dataset.email, r.senha, true); }
+    carregar();
+  } catch (err) { toast(err.message); b.disabled = false; }
+});
+
+carregar();
+})();
+</script>
+</body>
+</html>

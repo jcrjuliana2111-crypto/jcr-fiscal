@@ -1,61 +1,91 @@
 /*
- * JCR — identidade visual comum do Portal.
- * Usado pela página inicial (index.html) e pelo CRM (crm/index.html).
- * Para adotar numa ferramenta: <link rel="stylesheet" href="../assets/jcr-ui.css">
- * e usar as variáveis abaixo (var(--jcr-...)) e as classes .jcr-*.
+ * JCR — identidade visual comum do Portal (paleta oficial da marca JCR Consultoria).
+ * Marca: azul-marinho #212839 · dourado #A37929 · dourado claro #EFCF86 · cinza #9A9999 · branco #FDFDFD.
+ * Logos (sem fundo, para fundo escuro): assets/logo-jcr-horizontal.png, assets/logo-jcr.png, assets/logo-jcr-simbolo.png.
  *
- * Conceito: papel timbrado à noite — fundo azul-tinta, azul de certidão como cor de ação
- * e ouro de selo para a marca e os destaques.
+ * Usado pela página inicial, CRM e Usuários; as demais ferramentas recebem o mesmo visual por
+ * assets/jcr-legado.css, que o assets/jcr-guard.js injeta automaticamente.
+ * Para usar numa página nova: <link rel="stylesheet" href="../assets/jcr-ui.css"> + <script src="../assets/jcr-tema.js">.
+ * Modo claro é o padrão; o escuro é opcional (botão de tema).
  */
 @import url("https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap");
 
 :root{
-  --jcr-bg:#0A0F17; --jcr-surface:#101722; --jcr-surface-2:#162030; --jcr-surface-3:#1D2A3D;
-  --jcr-line:#22304A; --jcr-line-2:#2E3F5C;
-  --jcr-fg:#E8EDF5; --jcr-muted:#97A3B8; --jcr-faint:#66738A;
-  --jcr-accent:#7DB3E8; --jcr-accent-strong:#3E7CC0; --jcr-accent-soft:rgba(125,179,232,.13);
-  --jcr-seal:#E0AE55; --jcr-seal-soft:rgba(224,174,85,.13);
-  --jcr-ok:#52C892; --jcr-warn:#EBC05A; --jcr-bad:#F08080;
+  --jcr-marinho:#212839; --jcr-dourado:#A37929; --jcr-dourado-claro:#EFCF86; --jcr-cinza:#9A9999; --jcr-branco:#FDFDFD;
+  --jcr-bg:#F3F4F6; --jcr-surface:#FDFDFD; --jcr-surface-2:#ECEDF1; --jcr-surface-3:#E1E3E9;
+  --jcr-line:#D9DCE3; --jcr-line-2:#C4C8D1;
+  --jcr-fg:#161B27; --jcr-muted:#5B616D; --jcr-faint:#878C96;
+  --jcr-accent:#212839; --jcr-accent-strong:#212839; --jcr-accent-soft:#E3E5EC; --jcr-accent-fg:#FDFDFD;
+  --jcr-seal:#A37929; --jcr-seal-soft:#F6ECD6;
+  --jcr-ok:#1E7A4C; --jcr-ok-soft:#DCF0E5; --jcr-warn:#A86A00; --jcr-warn-soft:#FBEFD5; --jcr-bad:#B23A3A; --jcr-bad-soft:#F7DEDE;
+  --jcr-wa:#1E8A4F;
+  --jcr-shadow:0 1px 2px rgba(33,40,57,.06),0 4px 14px rgba(33,40,57,.07);
   --jcr-f-display:"Archivo","Segoe UI",system-ui,sans-serif;
   --jcr-f-body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
   --jcr-f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
-  --jcr-r:12px;
+  --jcr-r:8px;
+  color-scheme:light;
+}
+/* Modo escuro (botão de tema: assets/jcr-tema.js) */
+:root[data-theme="dark"]{
+  --jcr-bg:#141925; --jcr-surface:#1C2231; --jcr-surface-2:#242B3D; --jcr-surface-3:#2D3549;
+  --jcr-line:#2F374A; --jcr-line-2:#3B4459;
+  --jcr-fg:#F1F1F3; --jcr-muted:#A6AAB3; --jcr-faint:#787D89;
+  --jcr-accent:#EFCF86; --jcr-accent-strong:#EFCF86; --jcr-accent-soft:#3A3322; --jcr-accent-fg:#212839;
+  --jcr-seal:#EFCF86; --jcr-seal-soft:#3A3322;
+  --jcr-ok:#5CC48D; --jcr-ok-soft:#173627; --jcr-warn:#E5B04F; --jcr-warn-soft:#3A2D12; --jcr-bad:#EE8080; --jcr-bad-soft:#3E1D1D;
+  --jcr-wa:#4CC47F;
+  --jcr-shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25);
   color-scheme:dark;
 }
 
-/* Selo da marca */
-.jcr-seal{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;position:relative;
-  border:1.5px solid var(--jcr-seal);color:var(--jcr-seal);font:800 11px/1 var(--jcr-f-display);letter-spacing:.04em}
-.jcr-seal::after{content:"";position:absolute;inset:3px;border-radius:50%;border:1px dashed color-mix(in srgb,var(--jcr-seal) 55%,transparent)}
-.jcr-seal.lg{width:64px;height:64px;font-size:17px;border-width:2px}
-.jcr-seal.lg::after{inset:5px}
+/* Selo (reserva, quando o logo não carrega) */
+.jcr-seal{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;
+  border:2px solid var(--jcr-dourado-claro);color:var(--jcr-dourado-claro);font:800 11px/1 var(--jcr-f-display);letter-spacing:.02em}
+.jcr-seal.lg{width:60px;height:60px;font-size:16px;border-width:2.5px}
 
-/* Barra superior comum */
-.jcr-top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--jcr-bg) 86%,transparent);
-  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--jcr-line)}
-.jcr-top::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,var(--jcr-seal),transparent 40%)}
-.jcr-top-in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:14px;min-height:58px;
+/* Logo */
+.jcr-logo{display:block;height:34px;width:auto;flex:none}
+.jcr-logo.lg{height:auto;width:min(320px,80%)}
+.jcr-logo-simbolo{display:none;height:32px;width:auto;flex:none}
+@media (max-width:640px){.jcr-top .jcr-logo{display:none}.jcr-top .jcr-logo-simbolo{display:block}}
+
+/* Barra superior comum — azul-marinho da marca nos dois modos */
+.jcr-top{position:sticky;top:0;z-index:20;background:var(--jcr-marinho);border-bottom:1px solid #2F374A;color:var(--jcr-branco)}
+.jcr-top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,var(--jcr-dourado),var(--jcr-dourado-claro) 30%,transparent 70%)}
+.jcr-top-in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:16px;min-height:60px;
   padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
-.jcr-brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:var(--jcr-fg)}
-.jcr-brand-name{font:800 17px/1 var(--jcr-f-display);letter-spacing:-.01em}
-.jcr-brand-sub{font-size:11px;color:var(--jcr-muted);margin-top:3px;letter-spacing:.02em}
+.jcr-brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--jcr-branco)}
+.jcr-brand-name{font:700 15px/1 var(--jcr-f-display);color:var(--jcr-branco)}
+.jcr-brand-sub{font-size:11px;color:#C9CBD1;margin-top:3px;letter-spacing:.02em}
+.jcr-top .jcr-sep{width:1px;height:26px;background:#3B4459;flex:none}
 .jcr-nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;min-width:0}
 .jcr-nav::-webkit-scrollbar{display:none}
-.jcr-nav a{padding:7px 12px;border-radius:8px;color:var(--jcr-muted);text-decoration:none;font-weight:500;font-size:13.5px;white-space:nowrap}
-.jcr-nav a:hover{color:var(--jcr-fg);background:var(--jcr-surface-2)}
-.jcr-nav a[aria-current="page"]{color:var(--jcr-fg);background:var(--jcr-surface-2);box-shadow:inset 0 -2px 0 var(--jcr-seal)}
+.jcr-nav a{padding:8px 11px;border-radius:6px;color:#C9CBD1;text-decoration:none;font-weight:500;font-size:14px;white-space:nowrap}
+.jcr-nav a:hover{color:var(--jcr-branco);background:rgba(253,253,253,.08)}
+.jcr-nav a[aria-current="page"]{color:var(--jcr-dourado-claro);background:rgba(239,207,134,.12);font-weight:600}
 
 /* Botões */
-.jcr-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:9px;padding:9px 15px;
-  font:600 13.5px/1.1 var(--jcr-f-body);cursor:pointer;text-decoration:none;white-space:nowrap;
-  border:1px solid var(--jcr-accent-strong);background:var(--jcr-accent-strong);color:#fff;transition:filter .15s,border-color .15s,background .15s}
+.jcr-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:6px;padding:8px 14px;
+  font:500 14px/1.1 var(--jcr-f-body);cursor:pointer;text-decoration:none;white-space:nowrap;
+  border:1px solid var(--jcr-accent);background:var(--jcr-accent);color:var(--jcr-accent-fg);transition:filter .15s,border-color .15s,background .15s}
 .jcr-btn:hover{filter:brightness(1.12)}
-.jcr-btn.ghost{background:transparent;border-color:var(--jcr-line-2);color:var(--jcr-muted)}
-.jcr-btn.ghost:hover{color:var(--jcr-fg);border-color:var(--jcr-faint);filter:none}
+.jcr-btn.ghost{background:var(--jcr-surface);border-color:var(--jcr-line);color:var(--jcr-fg)}
+.jcr-btn.ghost:hover{border-color:var(--jcr-accent);filter:none}
 .jcr-btn[disabled]{opacity:.6;cursor:wait}
+.jcr-top .jcr-btn.ghost{background:transparent;border-color:#3B4459;color:#E3E4E8}
+.jcr-top .jcr-btn.ghost:hover{border-color:var(--jcr-dourado-claro);color:var(--jcr-dourado-claro)}
 
-.jcr-avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none;
-  background:var(--jcr-seal-soft);border:1px solid color-mix(in srgb,var(--jcr-seal) 45%,transparent);color:var(--jcr-seal);font:700 13px var(--jcr-f-display)}
+.jcr-avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none;
+  background:var(--jcr-seal-soft);border:1px solid var(--jcr-seal);color:var(--jcr-seal);font:700 12px var(--jcr-f-display)}
+.jcr-top .jcr-avatar{background:rgba(239,207,134,.14);border-color:var(--jcr-dourado-claro);color:var(--jcr-dourado-claro)}
 
-:focus-visible{outline:2px solid var(--jcr-accent);outline-offset:2px}
+:focus-visible{outline:2px solid var(--jcr-seal);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Botão de tema */
+.jcr-tema-btn{width:32px;height:32px;border-radius:6px;display:inline-grid;place-items:center;flex:none;cursor:pointer;
+  background:transparent;border:1px solid var(--jcr-line-2);color:var(--jcr-muted);transition:color .15s,border-color .15s,background .15s}
+.jcr-tema-btn:hover{color:var(--jcr-seal);border-color:var(--jcr-seal);background:var(--jcr-seal-soft)}
+.jcr-top .jcr-tema-btn{border-color:#3B4459;color:#C9CBD1}
+.jcr-top .jcr-tema-btn:hover{color:var(--jcr-dourado-claro);border-color:var(--jcr-dourado-claro);background:rgba(239,207,134,.1)}

@@ -25,8 +25,13 @@ Site único do escritório, com login, reunindo todas as ferramentas.
 | `automacoes/` | Fluxos do **n8n** (ex.: alerta diário de prazos por e-mail) — ver `automacoes/README.md` |
 | `tests/` | Testes do motor de conciliação (`node --test tests/*.test.js`) |
 | `hub/` | Ferramentas, conhecimento e documentos do antigo repositório `hub-jcr` |
+| `usuarios/` | **Usuários e acessos** (só administradores, `app_metadata.papel = "admin"`): cria acesso com senha provisória (a pessoa troca no primeiro login), muda o perfil (equipe/administrador), bloqueia/desbloqueia e gera nova senha. Edge Function `portal-usuarios` (código em `supabase/gestao/functions/`). Não apaga usuários: várias tabelas apagam em cascata os registros do usuário |
 | `assets/jcr-ui.css` | **Identidade visual comum** (cores, letras, selo JCR, barra superior e botões). Usada pela página inicial e pelo CRM; as demais ferramentas podem adotar aos poucos |
-| `assets/jcr-guard.js` | Proteção comum: sem login, manda para o portal; mostra o botão "Portal" |
+| `assets/jcr-legado.css` | Aplica a identidade da marca nas ferramentas antigas sem editá-las: troca as variáveis de cor de cada página (`--bg`, `--surface`, `--text`, `--accent`…) pelas cores oficiais e estiliza o topo comum. Injetado pelo `jcr-guard.js` |
+| `assets/jcr-tema.js` | Modo claro (padrão) e escuro; botão com `data-jcr-tema`. Escolha salva no navegador |
+| `assets/logo-jcr*.png`, `assets/favicon-jcr.png` | Logos oficiais da JCR Consultoria (sem fundo, para fundo escuro), reduzidos para a web. Originais no Drive: `01_JCR SOLUÇÕES TRIBUTÁRIAS/05 Marketing/_Design/JCR Consultoria` |
+| `automacoes/evolution/` | Central de Conversas: Evolution API (2 WhatsApp) na VPS + bot do Telegram, ligados à aba Conversas do CRM. Passo a passo em `automacoes/evolution/LEIA-ME.md` |
+| `assets/jcr-guard.js` | Proteção comum: sem login, manda para o portal. Também aplica o visual padrão (cores e logo da JCR, topo comum com Início/CRM/Painel/Entregas, tema e Sair) e o botão da Maju. Páginas com topo próprio usam o atributo `data-jcr-topo` |
 
 As páginas de `hub/` ficaram juntas na mesma pasta de propósito: os links entre
 elas continuam funcionando exatamente como antes.

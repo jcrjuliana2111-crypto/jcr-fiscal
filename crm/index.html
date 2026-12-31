@@ -902,7 +902,8 @@ async function enviarEntrada(nid){
 
 /* ========== Renderização ========== */
 let rafPend = false;
-function agendarRender(){ if (rafPend) return; rafPend = true; requestAnimationFrame(() => { rafPend = false; render(); }); }
+let idxTel = null; // telefone → cliente; refeito quando os dados mudam
+function agendarRender(){ idxTel = null; if (rafPend) return; rafPend = true; requestAnimationFrame(() => { rafPend = false; render(); }); }
 function render(){
   preencherFiltros();
   atualizarBadges();
@@ -1582,7 +1583,7 @@ $("#ex-apagar").addEventListener("click", async e => {
 /* ========== Conversas (WhatsApp + Telegram) ========== */
 // Dados: atd_canais, atd_conversas, atd_mensagens (supabase/gestao/20261229120000_atendimento.sql)
 // Envio e conexão dos canais: Edge Function atendimento-enviar. Recebimento: atendimento-webhook.
-const CV = {ok:null, canais:[], conversas:new Map(), msgs:new Map(), atual:null, carregandoMsgs:null};
+const CV = {ok:null, canais:[], conversas:new Map(), msgs:new Map(), temMais:new Set(), atual:null, carregandoMsgs:null};
 const MIDIA = {imagem:"📷 Imagem", audio:"🎤 Áudio", video:"🎬 Vídeo", documento:"📄 Documento", figurinha:"Figurinha", localizacao:"📍 Localização", contato:"👤 Contato", outro:"Mensagem que o portal não mostra"};
 const canalDe = id => CV.canais.find(c => c.id === id);
 const canalNome = id => canalDe(id)?.nome || id;
@@ -1591,8 +1592,8 @@ function chaveTel(t){ const d = digitos(t); return d.length >= 10 ? d.slice(-10)
 function clienteDaConversa(cv){
   if (cv.cliente_id && cliente(cv.cliente_id)) return cliente(cv.cliente_id);
   const k = chaveTel(cv.telefone || cv.externo); if (!k || k.length < 10) return null;
-  for (const c of S.clientes.values()) if (c.whatsapp && chaveTel(c.whatsapp) === k) return c;
-  return null;
+  if (!idxTel) { idxTel = new Map(); for (const c of S.clientes.values()) { if (!c.whatsapp) continue; const t = chaveTel(c.whatsapp); if (!idxTel.has(t)) idxTel.set(t, c); } }
+  return idxTel.get(k) || null;
 }
 function conversaDoCliente(c){
   let melhor = null;
@@ -1603,7 +1604,9 @@ function conversaDoCliente(c){
   return melhor;
 }
 const nomeConv = cv => { const c = clienteDaConversa(cv); return c ? nomeCli(c) : (cv.nome || (cv.telefone ? fmtTel(cv.telefone.replace(/^55/, "")) : cv.usuario_tg || "Contato")); };
-const horaCurta = iso => { if (!iso) return ""; const d = new Date(iso), h = new Date(); return d.toDateString() === h.toDateString() ? d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}) : d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}); };
+// Formatadores prontos: criar um por mensagem deixava a tela lenta
+const FMT_HORA = new Intl.DateTimeFormat("pt-BR", {hour:"2-digit", minute:"2-digit"}), FMT_DIA = new Intl.DateTimeFormat("pt-BR", {day:"2-digit", month:"2-digit"}), FMT_SEM = new Intl.DateTimeFormat("pt-BR", {weekday:"short", day:"2-digit", month:"2-digit"});
+const horaCurta = iso => { if (!iso) return ""; const d = new Date(iso), h = new Date(); return d.toDateString() === h.toDateString() ? FMT_HORA.format(d) : FMT_DIA.format(d); };
 
 async function carregarConversas(){
   const [c, v] = await Promise.all([
@@ -1657,10 +1660,26 @@ document.addEventListener("click", async e => {
 });
 async function carregarMsgs(id){
   CV.carregandoMsgs = id;
-  const {data, error} = await sb.from("atd_mensagens").select("*").eq("conversa_id", id).order("enviado_em", {ascending:false}).limit(300);
+  const {data, error} = await sb.from("atd_mensagens").select("*").eq("conversa_id", id).order("enviado_em", {ascending:false}).limit(MSGS_PARTE);
   if (error) { toast("Não foi possível carregar as mensagens."); return; }
-  CV.msgs.set(id, (data || []).reverse());
+  const novas = (data || []).reverse(), antes = CV.msgs.get(id) || [], ini = novas.length ? novas[0].enviado_em : "", ids = new Set(novas.map(m => m.id));
+  // Mantém as mensagens antigas que a pessoa já tinha aberto
+  const antigas = novas.length === MSGS_PARTE && antes.some(m => ids.has(m.id)) ? antes.filter(m => !ids.has(m.id) && m.enviado_em <= ini) : [];
+  if (!antigas.length) novas.length === MSGS_PARTE ? CV.temMais.add(id) : CV.temMais.delete(id);
+  CV.msgs.set(id, antigas.concat(novas));
   if (CV.atual === id) renderThread(true);
+}
+const MSGS_PARTE = 100;
+async function carregarAntigas(id){
+  const l = CV.msgs.get(id); if (!l || !l.length) return;
+  const {data, error} = await sb.from("atd_mensagens").select("*").eq("conversa_id", id).lte("enviado_em", l[0].enviado_em).order("enviado_em", {ascending:false}).limit(MSGS_PARTE + 20);
+  if (error) { toast("Não foi possível carregar as mensagens."); if (CV.atual === id) { linhaPintada = null; renderThread(false); } return; }
+  const atual = CV.msgs.get(id) || [], ids = new Set(atual.map(m => m.id)), mais = (data || []).filter(m => !ids.has(m.id)).reverse();
+  if ((data || []).length < MSGS_PARTE + 20 || !mais.length) CV.temMais.delete(id);
+  CV.msgs.set(id, mais.concat(atual));
+  if (CV.atual !== id) return;
+  const box = $("#cv-msgs"), fim = box.scrollHeight - box.scrollTop;
+  linhaPintada = null; renderThread(false); box.scrollTop = box.scrollHeight - fim;
 }
 const CLASSES = {cliente:"Cliente", lead:"Lead", parceiro:"Parceiro", fornecedor:"Fornecedor", equipe:"Equipe", pessoal:"Pessoal", outro:"Outro"};
 // Fixadas: escolha de cada pessoa, guardada neste navegador
@@ -1685,6 +1704,9 @@ function conversasFiltradas(){
     return true;
   }).sort((a,b) => fixadas.has(b.id) - fixadas.has(a.id) || (b.ultima_em || "").localeCompare(a.ultima_em || ""));
 }
+// A lista aparece em partes e só é redesenhada quando algo muda
+const LISTA_PARTE = 50;
+let listaQtd = LISTA_PARTE, listaTotal = 0, listaFiltro = "", listaPintada = null, linhaPintada = null;
 function renderConversas(){
   const sc = $("#cv-canal");
   if (document.activeElement !== sc) { const v = sc.value; sc.innerHTML = `<option value="">Todos os canais</option>` + CV.canais.map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join(""); sc.value = [...sc.options].some(o => o.value === v) ? v : ""; }
@@ -1700,7 +1722,10 @@ function renderConversas(){
   const abaAtual = $("#cv-status").value === "nao_lidas" ? "nl" : sf.value;
   $("#cv-abas").innerHTML = ABAS.map(([k,t]) => `<button type="button" class="btn sm${k === abaAtual ? " primary" : ""}" data-aba="${k}" aria-pressed="${k === abaAtual}">${t}</button>`).join("");
   const l = conversasFiltradas();
-  $("#cv-lista").innerHTML = l.length ? l.map(cv => {
+  const filtro = ["#cv-busca","#cv-canal","#cv-status","#cv-classe-f","#cv-resp"].map(x => $(x).value).join("|");
+  if (filtro !== listaFiltro) { listaFiltro = filtro; listaQtd = LISTA_PARTE; }
+  listaTotal = l.length;
+  const htmlLista = l.length ? l.slice(0, listaQtd).map(cv => {
     const c = clienteDaConversa(cv), nm = nomeConv(cv);
     const ini = nm.split(/\s+/).map(p => p[0]).filter(Boolean).slice(0,2).join("").toUpperCase() || "?";
     return `<button class="cv${CV.atual === cv.id ? " ativa" : ""}" data-conv="${esc(cv.id)}">
@@ -1709,9 +1734,12 @@ function renderConversas(){
       <span class="l2"><span class="pv">${esc(cv.ultima_msg || "")}</span>${cv.nao_lidas ? `<span class="nl">${cv.nao_lidas}</span>` : ""}</span>
       <span class="tags"><span class="chip" style="color:${canalCor(cv.canal_id)}">${esc(canalNome(cv.canal_id))}</span>${c ? `<span class="chip acc">${esc(STATUS_CLI[c.status] || "Cliente")}</span>` : ""}${cv.classificacao ? `<span class="chip">${esc(CLASSES[cv.classificacao] || "")}</span>` : ""}${cv.status === "resolvida" ? `<span class="chip">Resolvida</span>` : ""}${cv.responsavel ? avatar(cv.responsavel) : ""}</span></span>
     </button>`;
-  }).join("") : `<p class="hint" style="padding:16px">${CV.conversas.size ? "Nenhuma conversa com esses filtros." : "As conversas aparecem aqui quando alguém mandar mensagem para um dos canais conectados."}</p>`;
+  }).join("") + (l.length > listaQtd ? `<button type="button" class="btn sm" data-cv-mais style="margin:12px auto;display:block">Mostrar mais conversas</button>` : "") : `<p class="hint" style="padding:16px">${CV.conversas.size ? "Nenhuma conversa com esses filtros." : "As conversas aparecem aqui quando alguém mandar mensagem para um dos canais conectados."}</p>`;
+  if (htmlLista !== listaPintada) { listaPintada = htmlLista; $("#cv-lista").innerHTML = htmlLista; }
   renderThread(false);
 }
+function maisConversas(){ if (listaQtd < listaTotal) { listaQtd += LISTA_PARTE; renderConversas(); } }
+$("#cv-lista").addEventListener("scroll", e => { const b = e.currentTarget; if (b.scrollHeight - b.scrollTop - b.clientHeight < 300) maisConversas(); }, {passive:true});
 function renderThread(rolar){
   const cv = CV.atual && CV.conversas.get(CV.atual);
   $("#cv-inbox").classList.toggle("aberta", !!cv);
@@ -1731,16 +1759,23 @@ function renderThread(rolar){
       <button class="btn sm" data-cv-status>${cv.status === "resolvida" ? "Reabrir" : "Resolver"}</button>`;
   }
   const box = $("#cv-msgs"), msgs = CV.msgs.get(cv.id);
-  if (!msgs) { box.innerHTML = `<p class="hint">Carregando mensagens…</p>`; if (CV.carregandoMsgs !== cv.id) carregarMsgs(cv.id); return; }
+  if (!msgs) { linhaPintada = null; box.innerHTML = `<p class="hint">Carregando mensagens…</p>`; if (CV.carregandoMsgs !== cv.id) carregarMsgs(cv.id); return; }
   const perto = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-  let dia = "";
-  box.innerHTML = msgs.map(m => {
-    const d = new Date(m.enviado_em), dd = d.toLocaleDateString("pt-BR", {weekday:"short", day:"2-digit", month:"2-digit"});
+  const chaves = msgs.map(m => m.id + "|" + m.tipo + "|" + (m.texto || "")), mais = CV.temMais.has(cv.id), lp = linhaPintada;
+  // Mesma conversa e mesmas mensagens: não redesenha; só acrescenta as novas no fim
+  const continua = lp && lp.id === cv.id && lp.mais === mais && lp.chaves.length && lp.chaves.length <= chaves.length && lp.chaves.every((k, i) => k === chaves[i]);
+  if (continua && lp.chaves.length === chaves.length) { if (rolar || perto) box.scrollTop = box.scrollHeight; return; }
+  let dia = continua ? lp.dia : "";
+  const html = (continua ? msgs.slice(lp.chaves.length) : msgs).map(m => {
+    const d = new Date(m.enviado_em), dd = FMT_SEM.format(d);
     const sep = dd !== dia ? `<span class="dia">${esc(dd)}</span>` : ""; dia = dd;
     const quem = m.direcao === "saida" ? (m.enviado_por ? (usuario && m.enviado_por === usuario.id ? " · você" : " · pelo portal") : " · pelo celular") : "";
     const midia = m.tipo && m.tipo !== "texto" ? `<span class="midia">${esc(MIDIA[m.tipo] || "Mensagem")}${m.arquivo_nome ? ": " + esc(m.arquivo_nome) : ""}</span>` : "";
-    return `${sep}<div class="bolha ${m.direcao}">${midia}${COM_ARQ[m.tipo] ? `<span class="arq" data-arq="${esc(m.id)}">${htmlMidia(m)}</span>` : ""}${esc(m.texto || "")}<span class="meta">${d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}${quem}</span></div>`;
-  }).join("") || `<p class="hint">Nenhuma mensagem ainda.</p>`;
+    return `${sep}<div class="bolha ${m.direcao}">${midia}${COM_ARQ[m.tipo] ? `<span class="arq" data-arq="${esc(m.id)}">${htmlMidia(m)}</span>` : ""}${esc(m.texto || "")}<span class="meta">${FMT_HORA.format(d)}${quem}</span></div>`;
+  }).join("");
+  if (continua) box.insertAdjacentHTML("beforeend", html);
+  else box.innerHTML = (mais ? `<button type="button" class="btn sm" data-cv-antigas style="align-self:center">Ver mensagens anteriores</button>` : "") + (html || `<p class="hint">Nenhuma mensagem ainda.</p>`);
+  linhaPintada = {id:cv.id, chaves, dia, mais};
   if (rolar || perto) box.scrollTop = box.scrollHeight;
   observarMidias(msgs);
 }
@@ -1788,6 +1823,8 @@ document.addEventListener("click", async e => {
   const t = e.target;
   const ac = t.closest("[data-abrir-conv]"); if (ac) { if ($("#det").open) $("#det").close(); return abrirConversa(ac.dataset.abrirConv); }
   const cvb = t.closest("[data-conv]"); if (cvb) return abrirConversa(cvb.dataset.conv);
+  if (t.closest("[data-cv-mais]")) return maisConversas();
+  const ant = t.closest("[data-cv-antigas]"); if (ant && CV.atual) { ant.disabled = true; ant.textContent = "Carregando…"; return carregarAntigas(CV.atual); }
   if (t.closest("[data-cv-voltar]")) { CV.atual = null; renderConversas(); return; }
   const cv = CV.atual && CV.conversas.get(CV.atual);
   if (t.closest("[data-cv-status]") && cv) { const novo = cv.status === "resolvida" ? "aberta" : "resolvida"; if (await atualizarConversa(cv.id, {status:novo})) toast(novo === "resolvida" ? "Conversa resolvida" : "Conversa reaberta"); return; }
@@ -1878,13 +1915,14 @@ async function lerTabela(t){
   }
   return out;
 }
+let ultimaCarga = 0, noAr = false;
 async function recarregar(){
   try {
     const cols = Object.keys(TAB);
-    const res = await Promise.all([...cols.map(c => lerTabela(TAB[c])), lerTabela("crm_config")]);
+    const [res] = await Promise.all([Promise.all([...cols.map(c => lerTabela(TAB[c])), lerTabela("crm_config")]), carregarConversas()]);
     cols.forEach((c, i) => { S[c] = new Map(res[i].map(r => [r.id, r.dados || {}])); });
     res[cols.length].forEach(r => aplicarConfig(r.id, r.dados));
-    await carregarConversas();
+    ultimaCarga = Date.now();
     if (CV.atual) carregarMsgs(CV.atual);
     $("#banner-local").hidden = true;
     agendarRender(); return true;
@@ -1909,6 +1947,7 @@ function aoVivo(){
   });
   ch.on("postgres_changes", {event:"*", schema:"public", table:"atd_canais"}, p => { if (p.new && p.new.id) { const i = CV.canais.findIndex(c => c.id === p.new.id); if (i >= 0) CV.canais[i] = p.new; else CV.canais.push(p.new); agendarRender(); } });
   ch.subscribe(st => {
+    noAr = st === "SUBSCRIBED";
     if (st === "SUBSCRIBED") estado("Ao vivo");
     else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") estado("Atualiza ao voltar para a aba");
   });
@@ -2006,7 +2045,7 @@ function montarFerramentas(){
   estado("Sincronizado");
   aoVivo();
   montarFerramentas();
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") recarregar(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !(noAr && Date.now() - ultimaCarga < 60000)) recarregar(); });
 })();
 })();
 </script>

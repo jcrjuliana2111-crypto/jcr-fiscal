@@ -172,7 +172,7 @@
     contatos.forEach(c => { const t = num(c.id) || num(c.phoneNumber); if (t) fone[jid(c.id)] = t; });
     const achar = x => num(x) || fone[jid(x)] || '';
     const pegar = t => { if (!porTel.has(t)) porTel.set(t, { tel: t, nome: '', salvo: false, etiquetas: [] }); return porTel.get(t); };
-    contatos.forEach(c => { const id = jid(c.id); if (!/@(c\.us|lid|s\.whatsapp\.net)$/.test(id)) return; const t = achar(id); if (!t) { if (c.name) semTel++; return; } const p = pegar(t); if (c.name) { p.nome = c.name; p.salvo = true; } else if (!p.nome) p.nome = c.verifiedName || c.pushname || ''; });
+    contatos.forEach(c => { const id = jid(c.id); if (!/@(c\.us|lid|s\.whatsapp\.net)$/.test(id)) return; const t = achar(id); if (!t) { if (c.name) semTel++; return; } const p = pegar(t), l = [id, jid(c.lid)].find(x => /^\d+@lid$/.test(x)); if (l) p.lid = dig(l); if (c.name) { p.nome = c.name; p.salvo = true; } else if (!p.nome) p.nome = c.verifiedName || c.pushname || ''; });
     const por = (p, e) => { if (e && !p.etiquetas.includes(e)) p.etiquetas.push(e); };
     const nomeEt = Object.fromEntries(etiquetas.map(e => [String(e.id), String(e.name || '').trim()]));
     ligacoes.forEach(l => { const t = achar(l.associationId), n = nomeEt[String(l.labelId)]; if (t && n) por(pegar(t), n); });
@@ -184,18 +184,19 @@
   // Decide o que gravar: quem já está no CRM só ganha etiquetas, e o nome se a ficha só tinha o número; nada preenchido é trocado
   function planoImportacao(ag, clientes, so, novoId) {
     const porTel = new Map(clientes.filter(c => chaveTel(c.whatsapp)).map(c => [chaveTel(c.whatsapp), c])), linhas = []; let novos = 0, atualizados = 0;
-    ag.contatos.filter(p => p.etiquetas.length || (so !== 'etiquetas' && p.salvo) || (p.nome && porTel.has(chaveTel(p.tel)))).forEach(p => {
+    ag.contatos.filter(p => p.etiquetas.length || (so !== 'etiquetas' && p.salvo) || ((p.nome || p.lid) && porTel.has(chaveTel(p.tel)))).forEach(p => {
       const k = chaveTel(p.tel) || p.tel, c = porTel.get(k);
       if (c) {
         const et = [...new Set([...(c.etiquetas || []), ...p.etiquetas])], muda = {};
         if (et.length !== (c.etiquetas || []).length) muda.etiquetas = et;
         if (p.nome && !semNome(p) && semNome(c)) { muda.nome = p.nome; if (semNome({ nome: c.contato })) muda.contato = p.nome; if (!c.nomeWhats) muda.nomeWhats = p.nome; }
+        if (p.lid && c.lid !== p.lid) muda.lid = p.lid; // código interno do WhatsApp: liga a conversa que chega sem telefone
         if (!Object.keys(muda).length) return;
         const { id, ...d } = c, j = linhas.find(l => l.id === id); Object.assign(c, muda);
         if (j) Object.assign(j.dados, muda); else { linhas.push({ id, dados: { ...d, ...muda, atualizadoEm: Date.now() } }); atualizados++; }
         return;
       }
-      const d = { tipo: 'PF', status: 'contato', nome: p.nome || p.tel, contato: p.nome, whatsapp: p.tel, nomeWhats: p.nome, origem: 'WhatsApp', regime: 'Não informado', etiquetas: p.etiquetas.slice(), servicosAtivos: [], importado: true, criadoEm: Date.now(), atualizadoEm: Date.now() }, id = novoId(p);
+      const d = { tipo: 'PF', status: 'contato', nome: p.nome || p.tel, contato: p.nome, whatsapp: p.tel, nomeWhats: p.nome, origem: 'WhatsApp', regime: 'Não informado', etiquetas: p.etiquetas.slice(), servicosAtivos: [], importado: true, ...(p.lid ? { lid: p.lid } : {}), criadoEm: Date.now(), atualizadoEm: Date.now() }, id = novoId(p);
       linhas.push({ id, dados: d }); porTel.set(k, { ...d, id }); novos++;
     });
     return { linhas, novos, atualizados };

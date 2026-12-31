@@ -1685,17 +1685,18 @@ const MIDIA = {imagem:"📷 Imagem", audio:"🎤 Áudio", video:"🎬 Vídeo", d
 const canalDe = id => CV.canais.find(c => c.id === id);
 const canalNome = id => canalDe(id)?.nome || id;
 const canalCor = id => (canalDe(id)?.tipo === "telegram") ? "#229ED9" : "#1E8A4F";
-function chaveTel(t){ const d = digitos(t); return d.length >= 10 ? d.slice(-10) : d; }
+// Com ou sem 55 e com ou sem o 9. Código interno do WhatsApp (lid, 14+ números) fica inteiro, para não parecer telefone de outra pessoa
+function chaveTel(t){ let d = digitos(t); if (d.length >= 12 && d.length <= 13 && d.startsWith("55")) d = d.slice(2); if (d.length === 11 && d[2] === "9") d = d.slice(0, 2) + d.slice(3); return d; }
 function clienteDaConversa(cv){
   if (cv.cliente_id && cliente(cv.cliente_id)) return cliente(cv.cliente_id);
   const k = chaveTel(cv.telefone || cv.externo); if (!k || k.length < 10) return null;
-  if (!idxTel) { idxTel = new Map(); for (const c of S.clientes.values()) { if (!c.whatsapp) continue; const t = chaveTel(c.whatsapp); if (!idxTel.has(t)) idxTel.set(t, c); } }
+  if (!idxTel) { idxTel = new Map(); for (const c of S.clientes.values()) { if (!c.whatsapp) continue; const t = chaveTel(c.whatsapp); if (!idxTel.has(t)) idxTel.set(t, c); } for (const c of S.clientes.values()) if (c.lid && !idxTel.has(c.lid)) idxTel.set(c.lid, c); }
   return idxTel.get(k) || null;
 }
 function conversaDoCliente(c){
   let melhor = null;
   for (const cv of CV.conversas.values()) {
-    const ok = cv.cliente_id === c.id || (c.whatsapp && chaveTel(c.whatsapp).length >= 10 && chaveTel(cv.telefone || cv.externo) === chaveTel(c.whatsapp));
+    const ok = cv.cliente_id === c.id || (c.whatsapp && chaveTel(c.whatsapp).length >= 10 && chaveTel(cv.telefone || cv.externo) === chaveTel(c.whatsapp)) || (c.lid && digitos(cv.telefone || cv.externo) === c.lid);
     if (ok && (!melhor || (cv.ultima_em || "") > (melhor.ultima_em || ""))) melhor = cv;
   }
   return melhor;

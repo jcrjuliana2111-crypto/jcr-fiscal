@@ -43,6 +43,15 @@ test('agenda do WhatsApp: etiquetas, número escondido (lid) e listas; reimporta
   assert.equal(P.planoImportacao(g, p.linhas.map(l => ({ ...l.dados, id: l.id })), 'todos', () => 'z').linhas.length, 0);
 });
 
+test('código interno do WhatsApp (lid) vai para a ficha certa e não repete', () => {
+  const g = P.montarAgenda([{ id: '123456789012345@lid', phoneNumber: '5511988887777@c.us', name: 'Beto' }, { id: '5519987654321@c.us', lid: '222222222222222@lid' }, { id: '333333333333333@lid', name: 'Oculto' }], [], [], []);
+  const base = [{ id: 'b', nome: 'Beto Ltda', whatsapp: '11988887777', obs: 'manter' }, { id: 'c', nome: 'Caio', whatsapp: '19987654321' }];
+  const p = P.planoImportacao(g, base, 'etiquetas', () => 'n'); assert.equal(p.novos, 0); assert.equal(p.atualizados, 2);
+  const b = p.linhas.find(l => l.id === 'b').dados; assert.equal(b.lid, '123456789012345'); assert.equal(b.nome, 'Beto Ltda'); assert.equal(b.obs, 'manter');
+  assert.equal(p.linhas.find(l => l.id === 'c').dados.lid, '222222222222222');
+  assert.equal(P.planoImportacao(g, p.linhas.map(l => ({ ...l.dados, id: l.id })), 'todos', () => 'z').linhas.length, 0);
+});
+
 test('importação dá nome a quem só tem número e não troca nome preenchido', () => {
   const ag = { contatos: [{ tel: '5519987654321', nome: 'Bia', salvo: true, etiquetas: [] }, { tel: '5519911112222', nome: 'Outro', salvo: true, etiquetas: ['VIP'] }, { tel: '5519933334444', nome: 'Fora', salvo: true, etiquetas: [] }] };
   const base = () => [{ id: 'a', nome: '+55 19 98765-4321', whatsapp: '19987654321', obs: 'manter' }, { id: 'b', nome: 'Ana Ltda', contato: 'Ana', whatsapp: '19911112222' }];

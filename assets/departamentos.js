@@ -279,6 +279,7 @@ window.JCR_DEPARTAMENTOS = [
 window.JCR_ACESSO_RAPIDO = [
   { nome: 'CRM', url: 'crm/', ic: '🎯', novo: true },
   { nome: 'Painel', url: 'painel/', ic: '🧭' },
+  { nome: 'Relatório do MEI', url: 'mei/', ic: '📄', novo: true },
   { nome: 'Maju', url: 'maju/', ic: '✦' },
   { nome: 'Entregas', url: 'entregas/', ic: '✅' },
   { nome: 'Gestão Fiscal', url: 'gclik.html', ic: '📊' },

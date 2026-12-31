@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script src="../assets/jcr-guard.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meus projetos · Portal JCR</title>
+<style>
+/* O conteúdo dos projetos fica só no banco (proj_projetos / proj_itens, RLS por dona). Nunca escrever aqui: o repositório é público. */
+*{box-sizing:border-box}
+body{margin:0;background:var(--jcr-bg);color:var(--jcr-fg);font:400 16px/1.5 var(--jcr-f-body)}
+main{max-width:760px;margin:0 auto;padding:22px 16px 110px;display:grid;gap:22px}
+h1{font:700 26px/1.2 var(--jcr-f-display);margin:0}
+h2{font:700 18px/1.3 var(--jcr-f-display);margin:0 0 10px}
+.agora{background:var(--jcr-surface);border:1px solid var(--jcr-line);border-top:4px solid var(--jcr-seal);border-radius:10px;padding:18px;box-shadow:var(--jcr-shadow)}
+.agora .de{color:var(--jcr-seal);font-weight:600;font-size:14px}
+.agora .tx{font-size:20px;line-height:1.35;font-weight:600;margin:4px 0 14px}
+textarea{width:100%;min-height:64px;padding:11px 12px;border:1px solid var(--jcr-line-2);border-radius:8px;background:var(--jcr-surface);color:var(--jcr-fg);font:400 16px/1.4 var(--jcr-f-body);resize:vertical}
+.bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.jcr-btn{min-height:44px}
+.nota{color:var(--jcr-muted);font-size:14px;margin:10px 0 0}
+details{background:var(--jcr-surface);border:1px solid var(--jcr-line);border-radius:10px;margin-bottom:10px}
+summary{cursor:pointer;padding:14px 16px;min-height:52px;display:flex;align-items:center;gap:10px}
+summary::-webkit-details-marker{display:none}
+summary b{flex:1;font-weight:600}
+summary::after{content:"+";font-size:20px;color:var(--jcr-muted)}
+details[open] summary::after{content:"–"}
+.sit{font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--jcr-surface-2);color:var(--jcr-muted);white-space:nowrap}
+.sit.agora-s{background:var(--jcr-seal-soft);color:var(--jcr-seal)}
+.sit.pronto{background:var(--jcr-ok-soft);color:var(--jcr-ok)}
+.corpo{padding:0 16px 16px}
+.corpo h3{font:600 14px/1.3 var(--jcr-f-body);color:var(--jcr-muted);margin:16px 0 4px}
+.corpo ul{margin:0;padding-left:20px}
+.item{display:flex;gap:11px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--jcr-line)}
+.item:first-of-type{border-top:0}
+.item input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var(--jcr-ok)}
+.item.ok .t{color:var(--jcr-muted);text-decoration:line-through}
+.resp{display:block;color:var(--jcr-muted);font-size:14px}
+.erro{background:var(--jcr-bad-soft);color:var(--jcr-bad);border-radius:8px;padding:12px 14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Meus projetos</h1>
+  <div id="erro" class="erro" role="alert" hidden></div>
+  <section id="agora" class="agora" aria-live="polite"><p class="nota">Carregando…</p></section>
+  <section>
+    <h2>Anotar uma ideia</h2>
+    <form id="f-ideia">
+      <textarea id="ideia" maxlength="2000" aria-label="Sua ideia" placeholder="Escreva ou fale pelo microfone do teclado"></textarea>
+      <div class="bts"><button class="jcr-btn">Guardar ideia</button></div>
+      <p id="ideia-ok" class="nota" role="status"></p>
+    </form>
+    <div id="ideias"></div>
+  </section>
+  <section><h2>Todos os projetos</h2><div id="lista"></div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SIT = { agora: 'Agora', proximo: 'Próximo', depois: 'Depois', pronto: 'Pronto' };
+const erro = t => { $('erro').textContent = t; $('erro').hidden = !t; };
+let sb, projetos = [], itens = [], pulados = new Set(), abertos = new Set();
+
+const doProjeto = (id, tipo) => itens.filter(i => i.projeto_id === id && i.tipo === tipo);
+function pendentes() {
+  return projetos.flatMap(p => doProjeto(p.id, 'pedir').filter(i => !i.feito).map(i => ({ ...i, projeto: p.nome })));
+}
+function linha(i) {
+  return `<label class="item${i.feito ? ' ok' : ''}"><input type="checkbox" data-id="${esc(i.id)}"${i.feito ? ' checked' : ''}>
+    <span><span class="t">${esc(i.texto)}</span>${i.resposta ? `<span class="resp">Você respondeu: ${esc(i.resposta)}</span>` : ''}</span></label>`;
+}
+function desenharAgora() {
+  const todos = pendentes();
+  let fila = todos.filter(i => !pulados.has(i.id));
+  if (!fila.length && todos.length) { pulados.clear(); fila = todos; }
+  const i = fila[0];
+  $('agora').innerHTML = !i
+    ? '<h2>O que preciso de você agora</h2><p class="nota">Nada por enquanto. Está tudo comigo.</p>'
+    : `<h2>O que preciso de você agora</h2><div class="de">${esc(i.projeto)}</div><div class="tx">${esc(i.texto)}</div>
+      <textarea id="resposta" maxlength="2000" aria-label="Sua resposta" placeholder="Sua resposta (se precisar)"></textarea>
+      <div class="bts"><button class="jcr-btn" data-pronto="${esc(i.id)}">Respondi ou já fiz</button>
+      ${todos.length > 1 ? `<button class="jcr-btn ghost" data-pular="${esc(i.id)}">Deixar para depois</button>` : ''}</div>
+      <p class="nota">Não escreva senhas aqui.</p>`;
+}
+function desenharLista() {
+  $('lista').innerHTML = projetos.map(p => {
+    const bloco = (t, h) => h ? `<h3>${t}</h3>${h}` : '';
+    const sei = doProjeto(p.id, 'sei');
+    return `<details data-p="${esc(p.id)}"${abertos.has(p.id) ? ' open' : ''}><summary><b>${esc(p.nome)}</b><span class="sit ${p.situacao === 'agora' ? 'agora-s' : esc(p.situacao)}">${SIT[p.situacao] || ''}</span></summary>
+      <div class="corpo">${bloco('O que você pediu', p.resumo ? esc(p.resumo) : '')}
+      ${bloco('O que já sabemos', sei.length ? '<ul>' + sei.map(i => `<li>${esc(i.texto)}</li>`).join('') + '</ul>' : '')}
+      ${bloco('Preciso de você', doProjeto(p.id, 'pedir').map(linha).join(''))}
+      ${bloco('O que falta fazer', doProjeto(p.id, 'fazer').map(linha).join(''))}</div></details>`;
+  }).join('') || '<p class="nota">Nenhum projeto ainda.</p>';
+  $('ideias').innerHTML = itens.filter(i => i.tipo === 'ideia').map(linha).join('');
+}
+function desenhar() { desenharAgora(); desenharLista(); }
+
+async function carregar() {
+  const [p, i] = await Promise.all([
+    sb.from('proj_projetos').select('*').order('ordem'),
+    sb.from('proj_itens').select('*').order('ordem').order('criado_em'),
+  ]);
+  if (p.error || i.error) throw p.error || i.error;
+  projetos = p.data; itens = i.data; erro(''); desenhar();
+}
+async function marcar(id, feito, resposta) {
+  const muda = { feito, feito_em: feito ? new Date().toISOString() : null };
+  if (resposta) muda.resposta = resposta;
+  const { data, error } = await sb.from('proj_itens').update(muda).eq('id', id).select().single();
+  if (error) { erro('Não consegui salvar. Confira a internet e tente de novo.'); return false; }
+  itens = itens.map(x => x.id === id ? data : x); erro(''); return true;
+}
+document.addEventListener('toggle', e => {
+  const id = e.target.dataset && e.target.dataset.p;
+  if (id) e.target.open ? abertos.add(id) : abertos.delete(id);
+}, true);
+document.addEventListener('change', async e => {
+  const id = e.target.dataset.id; if (!id) return;
+  const rasc = $('resposta') ? $('resposta').value : '';
+  e.target.disabled = true;
+  await marcar(id, e.target.checked);
+  desenhar();
+  if (rasc && $('resposta')) $('resposta').value = rasc;
+});
+$('agora').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.pular) { pulados.add(b.dataset.pular); desenharAgora(); return; }
+  b.disabled = true;
+  if (await marcar(b.dataset.pronto, true, $('resposta').value.trim())) desenhar(); else b.disabled = false;
+});
+$('f-ideia').addEventListener('submit', async e => {
+  e.preventDefault();
+  const texto = $('ideia').value.trim(); if (!texto) return;
+  const b = e.target.querySelector('button'); b.disabled = true;
+  const { data, error } = await sb.from('proj_itens').insert({ tipo: 'ideia', texto }).select().single();
+  b.disabled = false;
+  if (error) { erro('Não consegui guardar a ideia. O texto continua aqui; tente de novo.'); return; }
+  itens.push(data); $('ideia').value = ''; $('ideia-ok').textContent = 'Ideia guardada.'; erro(''); desenharLista();
+});
+(async () => {
+  try {
+    sb = supabase.createClient('https://onecnoicxqjhgolqncjj.supabase.co', 'sb_publishable_paOFHdYEcMr7MZdOFx16Lw_sXt0n0-9');
+    await carregar();
+  } catch (e) { $('agora').innerHTML = ''; erro('Não consegui abrir seus projetos. Confira a internet e recarregue a página.'); }
+})();
+</script>
+</body>
+</html>

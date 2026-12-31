@@ -161,6 +161,9 @@ footer{max-width:1240px;margin:0 auto;padding:0 20px 40px;color:var(--jcr-faint)
   .freq{display:none}
   .jcr-nav{display:none}
 }
+.meus-proj{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-radius:10px;background:var(--jcr-marinho);color:var(--jcr-branco);text-decoration:none;border-left:4px solid var(--jcr-dourado-claro);font-size:20px}
+.meus-proj b{display:block;font:700 18px/1.3 var(--jcr-f-display)}
+.meus-proj small{font-size:14px;color:#C9CBD1}
 </style>
 </head>
 <body>
@@ -246,6 +249,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const semAcento = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 let saudacao = 'Olá';
 let busca = '';
+let ehAdmin = false; // só a administradora vê "Meus projetos"
 let crm = null; // resumo do CRM para o quadro "Hoje"
 
 // ── Linhas reutilizáveis ──
@@ -323,6 +327,7 @@ function viewHome() {
       <div><div class="data">${esc(data)}</div><h1>${esc(saudacao)}</h1><p>O que vamos resolver hoje?</p></div>
       ${campoBusca()}
     </div>
+    ${ehAdmin ? `<section class="bloco"><a class="meus-proj" href="projetos/"><span><b>Meus projetos</b><small>O que está em andamento e o que preciso de você</small></span><span>›</span></a></section>` : ''}
     ${blocoHoje()}
     <section class="bloco"><div class="sec-h"><h2>Acesso rápido</h2></div>
       <div class="quick">${RAPIDO.map(r => `<a class="chip${r.novo ? ' novo' : ''}" href="${esc(r.url)}"><span class="ic">${r.ic}</span>${esc(r.nome)}</a>`).join('')}</div>
@@ -460,7 +465,11 @@ function mostrarPortal(user) {
   $('portal').classList.remove('hidden');
   carregarCRM();
   // Administrador (app_metadata.papel = "admin"): mostra o link de Usuários. Lê do servidor, não da sessão guardada.
-  sb.auth.getUser().then(({ data }) => { $('nav-usuarios').hidden = !(data.user && data.user.app_metadata && data.user.app_metadata.papel === 'admin'); });
+  sb.auth.getUser().then(({ data }) => {
+    ehAdmin = !!(data.user && data.user.app_metadata && data.user.app_metadata.papel === 'admin');
+    $('nav-usuarios').hidden = !ehAdmin;
+    if (ehAdmin && !busca.trim() && !location.hash.replace(/^#\/?/, '')) render();
+  });
 }
 
 function aviso(el, texto, tipo) { el.textContent = texto; el.className = 'msg ' + tipo; }

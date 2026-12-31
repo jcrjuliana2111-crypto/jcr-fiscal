@@ -173,12 +173,19 @@
     const achar = x => num(x) || fone[jid(x)] || '';
     const pegar = t => { if (!porTel.has(t)) porTel.set(t, { tel: t, nome: '', salvo: false, etiquetas: [] }); return porTel.get(t); };
     contatos.forEach(c => { const id = jid(c.id); if (!/@(c\.us|lid|s\.whatsapp\.net)$/.test(id)) return; const t = achar(id); if (!t) { if (c.name) semTel++; return; } const p = pegar(t), l = [id, jid(c.lid)].find(x => /^\d+@lid$/.test(x)); if (l) p.lid = dig(l); if (c.name) { p.nome = c.name; p.salvo = true; } else if (!p.nome) p.nome = c.verifiedName || c.pushname || ''; });
+    // Nome de cada número ou código: o salvo na agenda ou, sem ele, o que a pessoa colocou no próprio WhatsApp
+    const apelidos = {};
+    contatos.forEach(c => { const id = jid(c.id), n = String(c.name || c.verifiedName || c.pushname || '').trim(); if (!n || semNome({ nome: n }) || !/@(c\.us|lid|s\.whatsapp\.net)$/.test(id)) return; [chaveTel(achar(id)), ...[id, jid(c.lid)].filter(x => /^\d+@lid$/.test(x)).map(dig)].forEach(k => { if (k && (c.name || !apelidos[k])) apelidos[k] = n.slice(0, 120); }); });
     const por = (p, e) => { if (e && !p.etiquetas.includes(e)) p.etiquetas.push(e); };
     const nomeEt = Object.fromEntries(etiquetas.map(e => [String(e.id), String(e.name || '').trim()]));
     ligacoes.forEach(l => { const t = achar(l.associationId), n = nomeEt[String(l.labelId)]; if (t && n) por(pegar(t), n); });
     const ls = [];
     listas.forEach(l => { const nome = String(l.name || l.listName || l.subject || '').trim(), m = (l.participants || l.recipients || l.audience || []).map(x => achar(x && typeof x === 'object' && !x._serialized ? x.id || x.wid || x.jid : x)).filter(Boolean); if (!nome || !m.length) return; ls.push({ nome, total: m.length }); m.forEach(t => por(pegar(t), 'Lista: ' + nome)); });
-    return { contatos: [...porTel.values()], etiquetas: [...new Set(Object.values(nomeEt).filter(Boolean))], listas: ls, semTel };
+    return { contatos: [...porTel.values()], etiquetas: [...new Set(Object.values(nomeEt).filter(Boolean))], listas: ls, semTel, apelidos };
+  }
+  // Conversas sem nome (ou só com número) que podem ganhar um; nome já preenchido não é trocado
+  function nomesQueFaltam(conversas, apelidos) {
+    return conversas.filter(c => semNome(c)).map(c => ({ id: c.id, nome: [c.telefone, c.externo].map(t => apelidos[chaveTel(t)] || apelidos[dig(t)]).find(Boolean) })).filter(x => x.nome);
   }
   const semNome = c => /^[\d\s()+.-]*$/.test(String(c.nome || ''));
   // Decide o que gravar: quem já está no CRM só ganha etiquetas, e o nome se a ficha só tinha o número; nada preenchido é trocado
@@ -395,6 +402,7 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
         await carregar(); if (!pref.sinc) return null;
         const ids = new Set(D.clientes.map(c => c.id)), pl = planoImportacao(ag, D.clientes, pref.sinc, p => { const i = 'wa' + chaveTel(p.tel); return ids.has(i) || i === 'wa' ? uid() : i; });
         for (let i = 0; i < pl.linhas.length; i += 200) await A.salvarLote(pl.linhas.slice(i, i + 200));
+        if (A.nomesConversas && ag.apelidos) await A.nomesConversas(ag.apelidos);
         pref = { ...pref, sincEm: Date.now() }; await A.setPref('painel', pref); if (pl.linhas.length) await carregar();
         return pl;
       } finally { sincronizando = false; }
@@ -501,10 +509,11 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
       async importar(_, b) {
         const so = v('im-so'); await carregar();
         const p = planoImportacao(D.agenda, D.clientes.map(c => ({ ...c })), so, uid);
-        if (!p.linhas.length) return avisar('Nada novo para importar.');
+        const nomear = async () => { const n = A.nomesConversas && D.agenda.apelidos ? await A.nomesConversas(D.agenda.apelidos) : 0; return n ? ` ${n} conversas ganharam nome.` : ''; };
+        if (!p.linhas.length) return avisar('Nada novo para importar.' + await nomear());
         const r = so + p.linhas.length; if (b.dataset.ok !== r) { b.dataset.ok = r; b.textContent = `Importar: ${p.novos} novos e ${p.atualizados} atualizados. Clique para confirmar`; return; }
         for (let i = 0; i < p.linhas.length; i += 200) { avisar(`Gravando ${Math.min(i + 200, p.linhas.length)} de ${p.linhas.length}…`); await A.salvarLote(p.linhas.slice(i, i + 200)); }
-        await recarregar(`Pronto: ${p.novos} novos e ${p.atualizados} atualizados.`);
+        await recarregar(`Pronto: ${p.novos} novos e ${p.atualizados} atualizados.` + await nomear());
       },
       async 'cp-criar'() {
         const f = v('cp-pub'), t = v('cp-txt'); if (!f || !t) return avisar('Escolha o grupo e escreva a mensagem.');
@@ -601,7 +610,7 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
     };
   }
 
-  const api = { montar, chaveTel, acharCliente, preencher, waNum, esc, vencida, resumoCnpj, agendadaVez, lerContatos, letras, passoEnvio, passos, proxima, publico, montarAgenda, planoImportacao };
+  const api = { montar, chaveTel, acharCliente, preencher, waNum, esc, vencida, resumoCnpj, agendadaVez, lerContatos, letras, passoEnvio, passos, proxima, publico, montarAgenda, planoImportacao, nomesQueFaltam };
   raiz.JCRPainel = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

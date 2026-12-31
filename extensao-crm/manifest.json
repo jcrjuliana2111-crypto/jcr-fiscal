@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "JCR CRM no WhatsApp",
-  "version": "1.3.0",
+  "version": "1.5.0",
   "description": "Ferramentas do CRM da JCR dentro do WhatsApp Web: ficha do cliente, respostas rápidas, funil, lembretes, agendamento e cobrança.",
   "permissions": ["storage", "alarms", "notifications"],
   "host_permissions": ["https://web.whatsapp.com/*", "https://onecnoicxqjhgolqncjj.supabase.co/*", "https://brasilapi.com.br/*"],

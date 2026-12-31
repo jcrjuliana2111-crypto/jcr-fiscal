@@ -52,6 +52,12 @@ test('código interno do WhatsApp (lid) vai para a ficha certa e não repete', (
   assert.equal(P.planoImportacao(g, p.linhas.map(l => ({ ...l.dados, id: l.id })), 'todos', () => 'z').linhas.length, 0);
 });
 
+test('conversa sem nome ganha o nome do WhatsApp e nome existente fica', () => {
+  const g = P.montarAgenda([{ id: '5519987654321@c.us', pushname: 'Zé' }, { id: '333333333333333@lid', pushname: 'Lia' }, { id: '5519911112222@c.us', pushname: '+55 19' }, { id: '5519922223333@c.us', name: 'Salvo', pushname: 'Apelido' }, { id: '1@g.us', name: 'Grupo' }], [], [], []);
+  const l = P.nomesQueFaltam([{ id: 1, nome: null, telefone: '551987654321' }, { id: 2, nome: '333333333333333', externo: '333333333333333' }, { id: 3, nome: null, telefone: '5519911112222' }, { id: 4, nome: '', telefone: '5519922223333' }, { id: 5, nome: 'Já tem', telefone: '5519987654321' }], g.apelidos);
+  assert.deepEqual(l, [{ id: 1, nome: 'Zé' }, { id: 2, nome: 'Lia' }, { id: 4, nome: 'Salvo' }]);
+});
+
 test('importação dá nome a quem só tem número e não troca nome preenchido', () => {
   const ag = { contatos: [{ tel: '5519987654321', nome: 'Bia', salvo: true, etiquetas: [] }, { tel: '5519911112222', nome: 'Outro', salvo: true, etiquetas: ['VIP'] }, { tel: '5519933334444', nome: 'Fora', salvo: true, etiquetas: [] }] };
   const base = () => [{ id: 'a', nome: '+55 19 98765-4321', whatsapp: '19987654321', obs: 'manter' }, { id: 'b', nome: 'Ana Ltda', contato: 'Ana', whatsapp: '19911112222' }];

@@ -179,6 +179,7 @@
       rascunho: () => { const c = caixa(); return c ? c.innerText.trim() : ''; },
       privacidade: p => { for (const k of ['fotos', 'nomes', 'midia', 'ultima', 'msgs']) document.documentElement.classList.toggle('jcr-p-' + k, !!p[k]); },
       privado: () => document.documentElement.classList.toggle('jcr-crm-privado'),
+      nomesConversas: apelidos => pedir({ acao: 'nomesConversas', apelidos }),
       salvarLote: linhas => pedir({ acao: 'salvarLote', tabela: 'crm_clientes', linhas }),
       sair: () => pedir({ acao: 'sair' }),
       aoAbrir: l => classe('jcr-crm-aberto', l),

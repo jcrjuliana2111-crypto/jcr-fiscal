@@ -55,6 +55,12 @@ const ACOES = {
     await banco(`${t}?on_conflict=id`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(m.linhas.slice(0, 300).map(l => ({ id: l.id, dados: l.dados, atualizado_em: agora }))) });
     return true;
   },
+  // Dá nome às conversas que só têm número ou código; nunca troca um nome que já existe
+  async nomesConversas(m) {
+    const l = JCRPainel.nomesQueFaltam(await lerTudo('atd_conversas?select=id,nome,telefone,externo'), m.apelidos || {});
+    for (let i = 0; i < l.length; i += 8) await Promise.all(l.slice(i, i + 8).map(x => banco(`atd_conversas?id=eq.${encodeURIComponent(x.id)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ nome: x.nome }) })));
+    return l.length;
+  },
   semRetorno: () => banco('rpc/atd_sem_retorno', { method: 'POST', body: '{}' }),
   canais: () => banco('atd_canais?select=id,nome,tipo&order=criado_em'),
   async melhorar(m) { const r = await chamar('functions/v1/melhorar-texto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: m.texto, estilo: m.estilo }) }), j = await r.json().catch(() => ({})); if (!r.ok || !j.texto) throw new Error(j.erro || 'A IA não respondeu. Tente de novo.'); return j.texto; },

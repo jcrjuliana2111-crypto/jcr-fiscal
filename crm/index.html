@@ -180,6 +180,7 @@ tbody tr:last-child td{border-bottom:0}
 .task.done .t{text-decoration:line-through;color:var(--muted)}
 .task .main{flex:1;min-width:0}
 .task .t{font-weight:500;overflow-wrap:anywhere}
+#recorte[hidden]{display:none!important}
 .task .falta{font-size:13px;margin-top:4px;overflow-wrap:anywhere}
 .task .acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .task .sub{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:2px}
@@ -324,6 +325,7 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
 </header>
 
 <main>
+  <div id="recorte" class="hint" hidden style="display:flex;gap:8px;align-items:center;margin-bottom:10px"></div>
   <div class="banner" id="banner-local" hidden><span id="banner-txt">Não foi possível conectar ao banco de dados do Portal. Verifique a internet e recarregue a página.</span></div>
 
   <!-- PAINEL -->
@@ -861,8 +863,9 @@ async function salvar(col, id, data){
 }
 async function apagar(col, id){
   if (!sb) { toast("Sem conexão com o banco de dados do Portal."); return false; }
-  const {error} = await sb.from(TAB[col]).delete().eq("id", id);
+  const {data, error} = await sb.from(TAB[col]).delete().eq("id", id).select("id");
   if (error) { toast(errMsg(error)); return false; }
+  if (!data.length && S[col].has(id)) { toast("Não foi apagado. Só a administradora pode apagar."); return false; }
   S[col].delete(id); agendarRender(); return true;
 }
 function aplicarConfig(nome, dados){
@@ -878,7 +881,7 @@ async function salvarConfig(nome, data){
 // Pessoa da equipe que está usando o CRM (pelo e-mail do login no Portal)
 function meuId(){
   const e = (usuario && usuario.email || "").toLowerCase();
-  const m = e && S.equipe.find(x => (x.email || "").toLowerCase() === e);
+  const l = e ? S.equipe.filter(x => (x.email || "").toLowerCase() === e) : [], m = l.find(x => x.ve || x.oculta) || l[0]; // login dividido: vale quem tem tela própria
   return m ? m.id : (S.equipe.length === 1 ? S.equipe[0].id : "");
 }
 async function registrarAtividade(clienteId, tipo, texto, extra){
@@ -911,6 +914,7 @@ let idxTel = null; // telefone → cliente; refeito quando os dados mudam
 function agendarRender(){ idxTel = null; if (rafPend) return; rafPend = true; requestAnimationFrame(() => { rafPend = false; render(); }); }
 function render(){
   preencherFiltros();
+  pintarRecorte();
   atualizarBadges();
   if (view === "painel") renderPainel();
   else if (view === "conversas") renderConversas();
@@ -940,15 +944,35 @@ function preencherFiltros(){
   const cs = $("#c-status"); if (!cs.options.length) cs.innerHTML = `<option value="">Todas as situações</option>` + Object.entries(STATUS_CLI).map(([k,v]) => `<option value="${k}">${v}</option>`).join("");
   const vt = $("#vc-tipo"); if (!vt.options.length) vt.innerHTML = `<option value="">Todos os tipos</option>` + Object.entries(TIPOS_VENC).map(([k,v]) => `<option value="${k}">${v}</option>`).join("");
 }
+const ehDona = () => usuario?.app_metadata?.papel === "admin"; // o banco também confere na hora de apagar
+/* Tela de quem só precisa de parte do CRM: em crm_config/equipe, a pessoa tem ve e/ou oculta (etiquetas).
+   Aparece o que é dela ou tem etiqueta de "ve"; "oculta" não aparece; o resto fica no botão Ver tudo. É organização da tela, não bloqueio. */
+let verTudo = false;
+const semAc = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const temEtiqueta = (c, l) => (c?.etiquetas || []).some(e => { const p = semAc(e).split(/[^a-z0-9]+/); return (l || []).some(x => p.includes(semAc(x))); });
+function recorte(){
+  const e = (usuario?.email || "").toLowerCase(), l = e ? S.equipe.filter(x => (x.email || "").toLowerCase() === e) : [], m = l.find(x => x.ve || x.oculta);
+  if (!m || ehDona()) return null;
+  const ids = new Set(l.map(x => x.id)), clis = new Set();
+  for (const t of S.tarefas.values()) if (!t.feita && t.clienteId && (ids.has(t.responsavel) || ids.has(t.esperando))) clis.add(t.clienteId);
+  const ver = (c, ...resp) => resp.some(x => ids.has(x)) || (c && clis.has(c.id)) || temEtiqueta(c, m.ve) || (!temEtiqueta(c, m.oculta) && verTudo);
+  return {tarefa: t => ver(cliente(t.clienteId), t.responsavel, t.esperando), cliente: c => ver(c, c.responsavel), conversa: cv => ver(clienteDaConversa(cv), cv.responsavel)};
+}
+function pintarRecorte(){
+  const el = $("#recorte"), r = recorte(); el.hidden = !r || !["painel","conversas","clientes","tarefas"].includes(view);
+  if (r) el.innerHTML = `<span>${verTudo ? "Mostrando tudo." : "Mostrando só o que é seu."}</span> <button type="button" class="btn sm" id="ver-tudo">${verTudo ? "Ver só o que é meu" : "Ver tudo"}</button>`;
+}
+document.addEventListener("click", e => { if (e.target.closest("#ver-tudo")) { verTudo = !verTudo; render(); } });
 const filtraResp = (r, f) => !f || (f === "__sem" ? !r : r === f);
 
 function atualizarBadges(){
   const h = hoje();
-  const atr = [...S.tarefas.values()].filter(t => !t.feita && t.vencimento && t.vencimento <= h).length;
+  const rc = recorte();
+  const atr = [...S.tarefas.values()].filter(t => (!rc || rc.tarefa(t)) && !t.feita && t.vencimento && t.vencimento <= h).length;
   const bt = $("#b-tarefas"); bt.hidden = !atr; bt.textContent = atr;
   const vc = [...S.vencimentos.values()].filter(v => (v.status || "pendente") === "pendente" && diasAte(v.data) !== null && diasAte(v.data) <= 15).length;
   const bv = $("#b-venc"); bv.hidden = !vc; bv.textContent = vc;
-  const nl = [...CV.conversas.values()].reduce((a, cv) => a + (cv.nao_lidas || 0), 0);
+  const nl = [...CV.conversas.values()].filter(cv => cv.nao_lidas && (!rc || rc.conversa(cv))).reduce((a, cv) => a + (cv.nao_lidas || 0), 0);
   const bc = $("#b-conv"); bc.hidden = !nl; bc.textContent = nl > 99 ? "99+" : nl;
 }
 
@@ -972,7 +996,8 @@ function renderPainel(){
   const carteira = [...S.clientes.values()].filter(c => c.status === "cliente");
   const mrr = carteira.reduce((a,c) => a + (Number(c.mensalidade) || 0), 0);
   const h = hoje();
-  const tarAtr = [...S.tarefas.values()].filter(t => !t.feita && t.vencimento && t.vencimento < h && filtraResp(t.responsavel, fr)).length;
+  const rc = recorte();
+  const tarAtr = [...S.tarefas.values()].filter(t => (!rc || rc.tarefa(t)) && !t.feita && t.vencimento && t.vencimento < h && filtraResp(t.responsavel, fr)).length;
 
   $("#painel-kpis").innerHTML = [
     {k:"Em negociação", v:money(totUnico), s:`${abertos.length} negócios abertos · ponderado ${money(pondUnico)}`},
@@ -991,7 +1016,7 @@ function renderPainel(){
   const maxS = Math.max(1, ...porServ.map(x => x.qtd));
   $("#painel-serv").innerHTML = porServ.length ? porServ.map(x => `<div class="bar-row"><span>${esc(x.s.nome)}</span><div class="bar-track"><div class="bar-fill" style="width:${x.qtd/maxS*100}%;background:${x.s.cor}"></div></div><span class="val">${x.qtd} · ${money(x.val)}</span></div>`).join("") : `<p class="muted">Nenhum negócio aberto.</p>`;
 
-  const tars = [...S.tarefas.values()].filter(t => !t.feita && t.vencimento && t.vencimento <= h && filtraResp(t.responsavel, fr)).sort((a,b) => a.vencimento.localeCompare(b.vencimento) || String(a.titulo).localeCompare(String(b.titulo), "pt-BR", {numeric:true})).slice(0,8);
+  const tars = [...S.tarefas.values()].filter(t => (!rc || rc.tarefa(t)) && !t.feita && t.vencimento && t.vencimento <= h && filtraResp(t.responsavel, fr)).sort((a,b) => a.vencimento.localeCompare(b.vencimento) || String(a.titulo).localeCompare(String(b.titulo), "pt-BR", {numeric:true})).slice(0,8);
   $("#painel-tarefas").innerHTML = tars.length ? tars.map(t => {
     const d = diasAte(t.vencimento); const c = cliente(t.clienteId);
     return `<div class="li"><input type="checkbox" data-tarefa-ok="${esc(t.id)}" aria-label="Concluir tarefa"><div class="main"><div class="t">${esc(t.titulo)}</div><div class="sub">${c ? esc(nomeCli(c)) + " · " : ""}${d < 0 ? `<span style="color:var(--bad)">atrasada ${-d} dia(s)</span>` : "hoje"}</div></div>${chipEspera(t) || avatar(t.responsavel)}</div>`;
@@ -1052,10 +1077,12 @@ function cardNeg(n){
 
 /* ----- Clientes ----- */
 function clientesFiltrados(){
+  const rc = recorte();
   const q = $("#c-busca").value.trim().toLowerCase(), st = $("#c-status").value, sv = $("#c-serv").value, fr = $("#c-resp").value;
   const qd = digitos(q);
   return [...S.clientes.values()].filter(c => {
     if (st && c.status !== st) return false;
+    if (rc && !rc.cliente(c)) return false;
     if (!filtraResp(c.responsavel, fr)) return false;
     if (sv) { const ativos = c.servicosAtivos || []; const temNeg = [...S.negocios.values()].some(n => n.clienteId === c.id && n.servico === sv); if (!ativos.includes(sv) && !temNeg) return false; }
     if (q) { const hay = [c.nome, c.fantasia, c.contato, c.cidade, c.email].join(" ").toLowerCase(); const hd = digitos(c.documento) + " " + digitos(c.whatsapp); if (!hay.includes(q) && !(qd.length >= 3 && hd.includes(qd))) return false; }
@@ -1105,7 +1132,8 @@ function acoesTarefa(t){
 const chipEspera = t => !t.feita && membro(t.esperando) ? `<span class="chip warn">Esperando ${esc(quemAtende(t.esperando))}</span>` : "";
 function renderTarefas(){
   const fr = $("#t-resp").value, f = $("#t-filtro").value, h = hoje();
-  let l = [...S.tarefas.values()].filter(t => filtraResp(t.responsavel, fr));
+  const rc = recorte();
+  let l = [...S.tarefas.values()].filter(t => (!rc || rc.tarefa(t)) && filtraResp(t.responsavel, fr));
   if (f === "abertas") l = l.filter(t => !t.feita);
   if (f === "hoje") l = l.filter(t => !t.feita && t.vencimento && t.vencimento <= h);
   if (f === "feitas") l = l.filter(t => t.feita);
@@ -1298,7 +1326,7 @@ function formCliente(id){
       if (ok) { toast(id ? "Cliente atualizado" : "Cliente cadastrado"); if (!id) abrirDetalhe(nid); }
       return ok;
     },
-    onExcluir: id ? async () => {
+    onExcluir: id && ehDona() ? async () => {
       const ok = await apagar("clientes", id);
       if (ok) { if (detalheId === id) $("#det").close(); toast("Cliente excluído. Negócios e histórico dele continuam salvos."); }
       return ok;
@@ -1405,7 +1433,7 @@ function formTarefa(id, preset){
   ];
   abrirForm({titulo: t ? "Editar tarefa" : "Nova tarefa", campos, valores: t || preset,
     onSalvar: async v => { const ok = await salvar("tarefas", id || uid(), Object.assign({}, t || {feita:false, criadoEm:Date.now()}, v)); if (ok) toast(t ? "Tarefa atualizada" : "Tarefa criada"); return ok; },
-    onExcluir: t ? async () => apagar("tarefas", id) : null,
+    onExcluir: t && ehDona() ? async () => apagar("tarefas", id) : null,
   });
 }
 // Passar para alguém da equipe: a tarefa continua na lista, como "Esperando fulano", com data para cobrar
@@ -1761,6 +1789,7 @@ document.addEventListener("click", e => {
   if (f && CV.atual) { fixar(CV.atual); f.blur(); renderConversas(); }
 });
 function conversasFiltradas(){
+  const rc = recorte();
   const cl = $("#cv-classe-f").value;
   const q = $("#cv-busca").value.trim().toLowerCase(), qd = digitos(q), canal = $("#cv-canal").value, st = $("#cv-status").value, fr = $("#cv-resp").value;
   return [...CV.conversas.values()].filter(cv => {
@@ -1768,6 +1797,7 @@ function conversasFiltradas(){
     if (st === "nao_lidas" ? !cv.nao_lidas : st && cv.status !== st) return false;
     // As pessoais ficam fora da lista até alguém escolher o filtro "Pessoal"
     if (cl === "sem" ? cv.classificacao : cl ? cv.classificacao !== cl : cv.classificacao === "pessoal") return false;
+    if (rc && !rc.conversa(cv)) return false;
     if (!filtraResp(cv.responsavel, fr)) return false;
     if (q) { const hay = [nomeConv(cv), cv.nome, cv.usuario_tg, cv.ultima_msg].join(" ").toLowerCase(); if (!hay.includes(q) && !(qd.length >= 3 && digitos(cv.telefone || cv.externo).includes(qd))) return false; }
     return true;
@@ -2042,7 +2072,7 @@ function montarFerramentas(){
       falha((await sb.from(t).upsert({id, dados, atualizado_em:new Date().toISOString()})).error);
       const col = colDe(t); if (col) { S[col].set(id, comId(id, dados)); agendarRender(); }
     },
-    apagar: async (t, id) => { falha((await sb.from(t).delete().eq("id", id)).error); const col = colDe(t); if (col) { S[col].delete(id); agendarRender(); } },
+    apagar: async (t, id) => { const {data, error} = await sb.from(t).delete().eq("id", id).select("id"); falha(error); if (!data.length) throw new Error("Não foi apagado. Só a administradora pode apagar."); const col = colDe(t); if (col) { S[col].delete(id); agendarRender(); } },
     honorarios: async () => { const {data, error} = await sb.from("gclik_honorarios").select("id,nome_cliente,servico,valor,vencimento,status").not("status", "in", "(Pago,Cancelado)"); falha(error); return data; },
     cnpj: async n => {
       const r = await fetch("https://brasilapi.com.br/api/cnpj/v1/" + n);

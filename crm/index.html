@@ -2008,7 +2008,7 @@ function semConexao(txt){ $("#banner-local").hidden = false; if (txt) $("#banner
 async function lerTabela(t){
   const out = [];
   for (let de = 0; ; de += 1000) {
-    const {data, error} = await sb.from(t).select("id,dados").range(de, de + 999);
+    const {data, error} = await sb.from(t).select("id,dados").order("id").range(de, de + 999);
     if (error) throw error;
     out.push(...data); if (data.length < 1000) break;
   }

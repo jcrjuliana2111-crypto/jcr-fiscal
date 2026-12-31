@@ -43,10 +43,19 @@ test('agenda do WhatsApp: etiquetas, número escondido (lid) e listas; reimporta
   assert.equal(P.planoImportacao(g, p.linhas.map(l => ({ ...l.dados, id: l.id })), 'todos', () => 'z').linhas.length, 0);
 });
 
+test('importação dá nome a quem só tem número e não troca nome preenchido', () => {
+  const ag = { contatos: [{ tel: '5519987654321', nome: 'Bia', salvo: true, etiquetas: [] }, { tel: '5519911112222', nome: 'Outro', salvo: true, etiquetas: ['VIP'] }, { tel: '5519933334444', nome: 'Fora', salvo: true, etiquetas: [] }] };
+  const base = () => [{ id: 'a', nome: '+55 19 98765-4321', whatsapp: '19987654321', obs: 'manter' }, { id: 'b', nome: 'Ana Ltda', contato: 'Ana', whatsapp: '19911112222' }];
+  const p = P.planoImportacao(ag, base(), 'etiquetas', () => 'n'); assert.equal(p.novos, 0); assert.equal(p.atualizados, 2);
+  const a = p.linhas.find(l => l.id === 'a').dados, b = p.linhas.find(l => l.id === 'b').dados;
+  assert.equal(a.nome, 'Bia'); assert.equal(a.contato, 'Bia'); assert.equal(a.obs, 'manter'); assert.equal(b.nome, 'Ana Ltda'); assert.equal(b.contato, 'Ana'); assert.deepEqual(b.etiquetas, ['VIP']);
+  assert.equal(P.planoImportacao({ contatos: [{ tel: '5519987654321', nome: '+55 19 98765-4321', salvo: true, etiquetas: [] }] }, base(), 'todos', () => 'n').linhas.length, 0);
+});
+
 test('script em passos, repetição e público do envio', () => {
   assert.deepEqual(P.passos('Oi\n---\nTudo bem?\nSim'), ['Oi', 'Tudo bem?\nSim']);
   assert.equal(P.proxima('2027-01-31', 'mes'), '2027-02-28'); assert.equal(P.proxima('2026-12-29', 'mes'), '2027-01-29'); assert.equal(P.proxima('2026-12-29', 'semana'), '2027-01-05');
-  const c = [{ id: 1, whatsapp: '19987654321', etiquetas: ['VIP'] }, { id: 2, whatsapp: '5519987654321', etiquetas: ['VIP'] }, { id: 3, whatsapp: '19911112222', etiquetas: ['VIP', 'Não enviar'] }, { id: 4, etiquetas: ['VIP'] }];
+  const c = [{ id: 1, whatsapp: '19987654321', etiquetas: ['VIP'] }, { id: 2, whatsapp: '5519987654321', etiquetas: ['VIP'] }, { id: 3, whatsapp: '19911112222', etiquetas: ['VIP', 'Não enviar'] }, { id: 4, etiquetas: ['VIP'] }, { id: 5, whatsapp: '19922223333', etiquetas: ['VIP', 'Não clientes-Nao enviar'] }];
   assert.deepEqual(P.publico(c, [], 'tag:VIP').map(x => x.id), [1]);
 });
 

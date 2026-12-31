@@ -155,11 +155,11 @@
     if (enviadasHoje >= camp.auto.limite) return 'limite';
     return agora < (camp.auto.proximo || 0) ? 'esperar' : 'abrir';
   }
-  // Quem entra no envio para lista: com WhatsApp, sem repetir número e sem a etiqueta "Não enviar"
+  // Quem entra no envio para lista: com WhatsApp, sem repetir número e sem etiqueta que contenha "Não enviar"
   function publico(clientes, negocios, filtro) {
     const [t, ...r] = String(filtro).split(':'), x = r.join(':'), vistos = new Set();
     return clientes.filter(c => {
-      const k = chaveTel(c.whatsapp) || dig(c.whatsapp); if (!k || vistos.has(k) || (c.etiquetas || []).some(e => semAcento(e) === 'nao enviar')) return false;
+      const k = chaveTel(c.whatsapp) || dig(c.whatsapp); if (!k || vistos.has(k) || (c.etiquetas || []).some(e => semAcento(e).includes('nao enviar'))) return false;
       const ok = t === 'tag' ? (c.etiquetas || []).includes(x) : t === 'status' ? (c.status || 'lead') === x : t === 'etapa' ? negocios.some(n => n.clienteId === c.id && n.etapa === x) : false;
       if (ok) vistos.add(k); return ok;
     });
@@ -180,12 +180,21 @@
     listas.forEach(l => { const nome = String(l.name || l.listName || l.subject || '').trim(), m = (l.participants || l.recipients || l.audience || []).map(x => achar(x && typeof x === 'object' && !x._serialized ? x.id || x.wid || x.jid : x)).filter(Boolean); if (!nome || !m.length) return; ls.push({ nome, total: m.length }); m.forEach(t => por(pegar(t), 'Lista: ' + nome)); });
     return { contatos: [...porTel.values()], etiquetas: [...new Set(Object.values(nomeEt).filter(Boolean))], listas: ls, semTel };
   }
-  // Decide o que gravar: quem já está no CRM só ganha etiquetas; nada preenchido é trocado
+  const semNome = c => /^[\d\s()+.-]*$/.test(String(c.nome || ''));
+  // Decide o que gravar: quem já está no CRM só ganha etiquetas, e o nome se a ficha só tinha o número; nada preenchido é trocado
   function planoImportacao(ag, clientes, so, novoId) {
     const porTel = new Map(clientes.filter(c => chaveTel(c.whatsapp)).map(c => [chaveTel(c.whatsapp), c])), linhas = []; let novos = 0, atualizados = 0;
-    ag.contatos.filter(p => so === 'etiquetas' ? p.etiquetas.length : p.etiquetas.length || p.salvo).forEach(p => {
+    ag.contatos.filter(p => p.etiquetas.length || (so !== 'etiquetas' && p.salvo) || (p.nome && porTel.has(chaveTel(p.tel)))).forEach(p => {
       const k = chaveTel(p.tel) || p.tel, c = porTel.get(k);
-      if (c) { const et = [...new Set([...(c.etiquetas || []), ...p.etiquetas])]; if (et.length !== (c.etiquetas || []).length) { const { id, ...d } = c; c.etiquetas = et; const j = linhas.find(l => l.id === id); if (j) j.dados.etiquetas = et; else { linhas.push({ id, dados: { ...d, etiquetas: et, atualizadoEm: Date.now() } }); atualizados++; } } return; }
+      if (c) {
+        const et = [...new Set([...(c.etiquetas || []), ...p.etiquetas])], muda = {};
+        if (et.length !== (c.etiquetas || []).length) muda.etiquetas = et;
+        if (p.nome && !semNome(p) && semNome(c)) { muda.nome = p.nome; if (semNome({ nome: c.contato })) muda.contato = p.nome; if (!c.nomeWhats) muda.nomeWhats = p.nome; }
+        if (!Object.keys(muda).length) return;
+        const { id, ...d } = c, j = linhas.find(l => l.id === id); Object.assign(c, muda);
+        if (j) Object.assign(j.dados, muda); else { linhas.push({ id, dados: { ...d, ...muda, atualizadoEm: Date.now() } }); atualizados++; }
+        return;
+      }
       const d = { tipo: 'PF', status: 'contato', nome: p.nome || p.tel, contato: p.nome, whatsapp: p.tel, nomeWhats: p.nome, origem: 'WhatsApp', regime: 'Não informado', etiquetas: p.etiquetas.slice(), servicosAtivos: [], importado: true, criadoEm: Date.now(), atualizadoEm: Date.now() }, id = novoId(p);
       linhas.push({ id, dados: d }); porTel.set(k, { ...d, id }); novos++;
     });
@@ -366,7 +375,7 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--s)
         if (D.arquivo) D.agenda = D.arquivo.agenda; else D.agenda = await A.agenda();
         const g = D.agenda, n = f => g.contatos.filter(f).length;
         return `<div class="k"><b>Encontrei ${esc(D.arquivo ? 'no arquivo ' + D.arquivo.nome : A.fonteAgenda || 'neste WhatsApp')}</b><p>${esc([`${n(p => p.salvo)} contatos salvos na agenda`, `${g.etiquetas.length} etiquetas${g.etiquetas.length ? ': ' + g.etiquetas.join(', ') : ''}`, `${n(p => p.etiquetas.length)} contatos com etiqueta ou lista`, g.listas.length ? 'Listas de transmissão: ' + g.listas.map(l => `${l.nome} (${l.total})`).join(', ') : A.fonteAgenda || D.arquivo ? '' : 'Nenhuma lista de transmissão disponível no WhatsApp Web', g.semTel ? `${g.semTel} contatos sem número visível (não entram)` : ''].filter(Boolean).join('\n'))}</p></div>
-          <div class="k"><label>O que importar<select id="im-so">${opc([['etiquetas', 'Só quem tem etiqueta ou lista'], ['todos', 'Todos os contatos']], (!D.arquivo && pref.sinc) || (g.etiquetas.length ? 'etiquetas' : 'todos'))}</select></label>${bt('importar', 'Conferir e importar', '', 'pr')}<span class="d">Entram no CRM como "Contato". Quem já está no CRM só ganha as etiquetas. Toda a equipe com login vê estes contatos.</span></div>${D.arquivo ? '' : `<div class="k"><b>Sincronizar contatos</b><label class="ck"><input type="checkbox" id="im-sinc"${pref.sinc ? ' checked' : ''}>Trazer sozinho os contatos e etiquetas novos</label><span class="d">Usa a escolha de "O que importar", a cada 6 horas, com esta tela aberta neste computador.${pref.sincEm ? ' Última vez: ' + new Date(pref.sincEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) + '.' : ''}</span>${bt('sincronizar', 'Salvar e sincronizar agora')}</div>`}<div class="k"><label>Ou traga um arquivo de contatos (.vcf do celular ou .csv do Google)<input id="im-arq" type="file" accept=".vcf,.csv,text/vcard,text/csv"></label>${A.fonteAgenda ? '<span class="d">As etiquetas do WhatsApp só vêm pela extensão, neste mesmo ícone.</span>' : ''}</div>`;
+          <div class="k"><label>O que importar<select id="im-so">${opc([['etiquetas', 'Só quem tem etiqueta ou lista'], ['todos', 'Todos os contatos']], (!D.arquivo && pref.sinc) || (g.etiquetas.length ? 'etiquetas' : 'todos'))}</select></label>${bt('importar', 'Conferir e importar', '', 'pr')}<span class="d">Entram no CRM como "Contato". Quem já está no CRM só ganha as etiquetas, e o nome se a ficha só tinha o número. Toda a equipe com login vê estes contatos.</span></div>${D.arquivo ? '' : `<div class="k"><b>Sincronizar contatos</b><label class="ck"><input type="checkbox" id="im-sinc"${pref.sinc ? ' checked' : ''}>Trazer sozinho os contatos e etiquetas novos</label><span class="d">Usa a escolha de "O que importar", a cada 6 horas, com esta tela aberta neste computador.${pref.sincEm ? ' Última vez: ' + new Date(pref.sincEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) + '.' : ''}</span>${bt('sincronizar', 'Salvar e sincronizar agora')}</div>`}<div class="k"><label>Ou traga um arquivo de contatos (.vcf do celular ou .csv do Google)<input id="im-arq" type="file" accept=".vcf,.csv,text/vcard,text/csv"></label>${A.fonteAgenda ? '<span class="d">As etiquetas do WhatsApp só vêm pela extensão, neste mesmo ícone.</span>' : ''}</div>`;
       },
       config() {
         return `<div class="k"><label>Seu nome nas mensagens<input id="cf-nome" value="${esc(pref.nome)}"></label><label class="ck"><input type="checkbox" id="cf-ass"${pref.assinar ? ' checked' : ''}>Assinar as mensagens montadas aqui</label><label>Chave PIX ({pix})<input id="cf-pix" value="${esc(pref.pix)}"></label><div class="r">${bt('salvar-cfg', 'Salvar', '', 'pr')}${bt('usar-pix', 'Colocar PIX na conversa')}</div><span class="d">Vale só para este computador.</span></div>

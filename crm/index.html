@@ -180,6 +180,8 @@ tbody tr:last-child td{border-bottom:0}
 .task.done .t{text-decoration:line-through;color:var(--muted)}
 .task .main{flex:1;min-width:0}
 .task .t{font-weight:500;overflow-wrap:anywhere}
+.task .falta{font-size:13px;margin-top:4px;overflow-wrap:anywhere}
+.task .acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .task .sub{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:2px}
 .stack{display:flex;flex-direction:column;gap:8px}
 .group-title{font-family:var(--f-display);font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-top:6px}
@@ -848,11 +850,14 @@ function errMsg(e){
 /* ========== Persistência ========== */
 // Banco do Portal (Supabase): uma tabela por coleção, conteúdo em `dados` (ver supabase/gestao/20261229090000_crm.sql)
 const TAB = {clientes:"crm_clientes", negocios:"crm_negocios", atividades:"crm_atividades", tarefas:"crm_tarefas", vencimentos:"crm_vencimentos"};
+// Na memória cada registro leva o próprio id; no banco o id fica só na coluna
+const comId = (id, d) => ({...(d || {}), id});
 async function salvar(col, id, data){
+  data = {...data}; delete data.id;
   if (!sb) { toast("Sem conexão com o banco de dados do Portal."); return false; }
   const {error} = await sb.from(TAB[col]).upsert({id, dados:data, atualizado_em:new Date().toISOString()});
   if (error) { toast(errMsg(error)); return false; }
-  S[col].set(id, data); agendarRender(); return true;
+  S[col].set(id, comId(id, data)); agendarRender(); return true;
 }
 async function apagar(col, id){
   if (!sb) { toast("Sem conexão com o banco de dados do Portal."); return false; }
@@ -986,10 +991,10 @@ function renderPainel(){
   const maxS = Math.max(1, ...porServ.map(x => x.qtd));
   $("#painel-serv").innerHTML = porServ.length ? porServ.map(x => `<div class="bar-row"><span>${esc(x.s.nome)}</span><div class="bar-track"><div class="bar-fill" style="width:${x.qtd/maxS*100}%;background:${x.s.cor}"></div></div><span class="val">${x.qtd} · ${money(x.val)}</span></div>`).join("") : `<p class="muted">Nenhum negócio aberto.</p>`;
 
-  const tars = [...S.tarefas.values()].filter(t => !t.feita && t.vencimento && t.vencimento <= h && filtraResp(t.responsavel, fr)).sort((a,b) => a.vencimento.localeCompare(b.vencimento)).slice(0,8);
+  const tars = [...S.tarefas.values()].filter(t => !t.feita && t.vencimento && t.vencimento <= h && filtraResp(t.responsavel, fr)).sort((a,b) => a.vencimento.localeCompare(b.vencimento) || String(a.titulo).localeCompare(String(b.titulo), "pt-BR", {numeric:true})).slice(0,8);
   $("#painel-tarefas").innerHTML = tars.length ? tars.map(t => {
     const d = diasAte(t.vencimento); const c = cliente(t.clienteId);
-    return `<div class="li"><input type="checkbox" data-tarefa-ok="${esc(t.id)}" aria-label="Concluir tarefa"><div class="main"><div class="t">${esc(t.titulo)}</div><div class="sub">${c ? esc(nomeCli(c)) + " · " : ""}${d < 0 ? `<span style="color:var(--bad)">atrasada ${-d} dia(s)</span>` : "hoje"}</div></div>${avatar(t.responsavel)}</div>`;
+    return `<div class="li"><input type="checkbox" data-tarefa-ok="${esc(t.id)}" aria-label="Concluir tarefa"><div class="main"><div class="t">${esc(t.titulo)}</div><div class="sub">${c ? esc(nomeCli(c)) + " · " : ""}${d < 0 ? `<span style="color:var(--bad)">atrasada ${-d} dia(s)</span>` : "hoje"}</div></div>${chipEspera(t) || avatar(t.responsavel)}</div>`;
   }).join("") : `<p class="muted">Nenhuma tarefa para hoje. 👍</p>`;
 
   const vencs = [...S.vencimentos.values()].filter(v => (v.status||"pendente") === "pendente" && diasAte(v.data) !== null && diasAte(v.data) <= 30).sort((a,b) => a.data.localeCompare(b.data)).slice(0,8);
@@ -1075,6 +1080,29 @@ function renderClientes(){
 }
 
 /* ----- Tarefas ----- */
+// falta = o que o cliente precisa mandar · msgCliente = texto pronto · esperando = pessoa da equipe com quem a tarefa está
+const quemAtende = id => membro(id)?.contato || nomeMembro(id); // ex.: "Dpto Fiscal" é atendido pelo Vinícius
+const telValido = t => /^(55)?\d{10,11}$/.test(digitos(t)); // código interno do WhatsApp não é telefone
+function primeiroNome(c){
+  const n = c ? (c.contato || (c.tipo === "PJ" ? "" : c.nome) || "").trim() : ""; if (!n || !/^\p{L}/u.test(n)) return "";
+  const p = n.split(/\s+/); return /^(dr|dra|sr|sra)\.?$/i.test(p[0]) && p[1] ? p[0] + " " + p[1] : p[0];
+}
+function msgDaTarefa(t){
+  if (t.msgCliente) return t.msgCliente; if (!t.falta) return "";
+  const n = primeiroNome(cliente(t.clienteId));
+  return `Oi${n ? ", " + n : ""}, tudo bem? Para eu continuar por aqui, preciso que você me mande:\n${t.falta}`;
+}
+function acoesTarefa(t){
+  if (t.feita) return "";
+  const c = cliente(t.clienteId), m = membro(t.esperando), msg = msgDaTarefa(t), b = [];
+  if (msg) b.push(c && telValido(c.whatsapp) ? `<a class="btn sm wa" href="${esc(waLink(c.whatsapp, msg))}" target="_blank" rel="noopener">Mensagem ao cliente</a>` : `<button type="button" class="btn sm" data-tar-copiar="${esc(t.id)}">Copiar mensagem ao cliente</button>`);
+  if (m) {
+    if (t.msgPessoa) b.push(telValido(m.whatsapp) ? `<a class="btn sm wa" href="${esc(waLink(m.whatsapp, t.msgPessoa))}" target="_blank" rel="noopener">Enviar para ${esc(quemAtende(m.id))}</a>` : `<button type="button" class="btn sm" data-tar-copiar-p="${esc(t.id)}">Copiar mensagem para ${esc(quemAtende(m.id))}</button>`);
+    b.push(`<button type="button" class="btn sm" data-tar-volta="${esc(t.id)}">Voltar para mim</button>`);
+  } else b.push(`<button type="button" class="btn sm" data-tar-passar="${esc(t.id)}">Passar para…</button>`);
+  return `<div class="acoes">${b.join("")}</div>`;
+}
+const chipEspera = t => !t.feita && membro(t.esperando) ? `<span class="chip warn">Esperando ${esc(quemAtende(t.esperando))}</span>` : "";
 function renderTarefas(){
   const fr = $("#t-resp").value, f = $("#t-filtro").value, h = hoje();
   let l = [...S.tarefas.values()].filter(t => filtraResp(t.responsavel, fr));
@@ -1083,15 +1111,15 @@ function renderTarefas(){
   if (f === "feitas") l = l.filter(t => t.feita);
   if (!S.tarefas.size) { $("#t-lista").innerHTML = `<div class="empty"><strong>Nenhuma tarefa</strong><span>Crie tarefas de follow-up, pedidos de documento e retornos. Elas aparecem no Painel no dia certo.</span><button class="btn primary" data-act="nova-tarefa">+ Nova tarefa</button></div>`; return; }
   if (!l.length) { $("#t-lista").innerHTML = `<div class="empty">Nada por aqui com esse filtro.</div>`; return; }
-  l.sort((a,b) => (a.feita - b.feita) || (a.vencimento || "9999").localeCompare(b.vencimento || "9999"));
+  l.sort((a,b) => (a.feita - b.feita) || (a.vencimento || "9999").localeCompare(b.vencimento || "9999") || String(a.titulo).localeCompare(String(b.titulo), "pt-BR", {numeric:true}));
   const grupos = {};
   l.forEach(t => { let g;
-    if (t.feita) g = "Concluídas"; else if (!t.vencimento) g = "Sem data"; else { const d = diasAte(t.vencimento); g = d < 0 ? "Atrasadas" : d === 0 ? "Hoje" : d <= 7 ? "Próximos 7 dias" : "Depois"; }
+    if (t.feita) g = "Concluídas"; else if (membro(t.esperando) && t.vencimento > h) g = "Esperando outra pessoa"; else if (!t.vencimento) g = "Sem data"; else { const d = diasAte(t.vencimento); g = d < 0 ? "Atrasadas" : d === 0 ? "Hoje" : d <= 7 ? "Próximos 7 dias" : "Depois"; }
     (grupos[g] = grupos[g] || []).push(t); });
-  const ordem = ["Atrasadas","Hoje","Próximos 7 dias","Depois","Sem data","Concluídas"];
+  const ordem = ["Atrasadas","Hoje","Próximos 7 dias","Esperando outra pessoa","Depois","Sem data","Concluídas"];
   $("#t-lista").innerHTML = ordem.filter(g => grupos[g]).map(g => `<div class="group-title">${g} · ${grupos[g].length}</div>` + grupos[g].map(t => {
     const c = cliente(t.clienteId); const d = diasAte(t.vencimento);
-    return `<div class="task${t.feita ? " done" : ""}"><input type="checkbox" ${t.feita ? "checked" : ""} data-tarefa-ok="${esc(t.id)}" aria-label="Concluir tarefa"><div class="main"><div class="t">${esc(t.titulo)}</div><div class="sub">${t.vencimento ? `<span${!t.feita && d < 0 ? ' style="color:var(--bad);font-weight:600"' : ""}>${fmtData(t.vencimento)}</span>` : ""}${c ? `<button class="linklike" data-cli="${esc(c.id)}"><u>${esc(nomeCli(c))}</u></button>` : ""}${t.responsavel ? `<span>${esc(nomeMembro(t.responsavel))}</span>` : ""}</div></div><button class="btn sm ghost" data-tarefa-ed="${esc(t.id)}">Editar</button></div>`;
+    return `<div class="task${t.feita ? " done" : ""}"><input type="checkbox" ${t.feita ? "checked" : ""} data-tarefa-ok="${esc(t.id)}" aria-label="Concluir tarefa"><div class="main"><div class="t">${esc(t.titulo)}</div><div class="sub">${t.vencimento ? `<span${!t.feita && d < 0 ? ' style="color:var(--bad);font-weight:600"' : ""}>${fmtData(t.vencimento)}</span>` : ""}${c ? `<button class="linklike" data-cli="${esc(c.id)}"><u>${esc(nomeCli(c))}</u></button>` : ""}${chipEspera(t) || (t.responsavel ? `<span>${esc(nomeMembro(t.responsavel))}</span>` : "")}</div>${t.falta && !t.feita ? `<div class="falta"><b>Falta:</b> ${esc(t.falta)}</div>` : ""}${acoesTarefa(t)}</div><button class="btn sm ghost" data-tarefa-ed="${esc(t.id)}">Editar</button></div>`;
   }).join("")).join("");
 }
 
@@ -1372,12 +1400,53 @@ function formTarefa(id, preset){
     {k:"clienteId", label:"Cliente", type:"select", options:() => optsCli(false)},
     {k:"vencimento", label:"Data", type:"date", def:hoje()},
     {k:"responsavel", label:"Responsável", type:"select", options:optsResp, def: meuId()},
+    {k:"falta", label:"O que falta o cliente mandar", type:"textarea", span:true, ph:"Ex.: CNPJ e extrato de dezembro"},
+    {k:"msgCliente", label:"Mensagem pronta para o cliente (se deixar vazio, eu monto com o que falta)", type:"textarea", span:true},
   ];
   abrirForm({titulo: t ? "Editar tarefa" : "Nova tarefa", campos, valores: t || preset,
     onSalvar: async v => { const ok = await salvar("tarefas", id || uid(), Object.assign({}, t || {feita:false, criadoEm:Date.now()}, v)); if (ok) toast(t ? "Tarefa atualizada" : "Tarefa criada"); return ok; },
     onExcluir: t ? async () => apagar("tarefas", id) : null,
   });
 }
+// Passar para alguém da equipe: a tarefa continua na lista, como "Esperando fulano", com data para cobrar
+function msgParaPessoa(t, pessoa, dia){
+  const c = cliente(t.clienteId), titulo = String(t.titulo || "").replace(/^\d+\.\s*/, "");
+  return [`Oi${pessoa ? ", " + pessoa : ""}! Preciso da sua ajuda com esta tarefa:`, "", titulo, c ? "Cliente: " + nomeCli(c) : "", t.falta ? "Falta: " + t.falta.replace(/\n+/g, "; ") : "", dia ? "Prazo: " + fmtData(dia) : "", "", "Me avisa quando terminar ou se tiver alguma dúvida?"].filter((x, i, l) => x || l[i - 1]).join("\n");
+}
+function formPassar(id){
+  const t = S.tarefas.get(id); if (!t) return;
+  const outros = S.equipe.filter(m => m.id !== meuId());
+  if (!outros.length) { toast("Cadastre a pessoa na aba Equipe primeiro."); return; }
+  const dia0 = t.vencimento && t.vencimento > hoje() ? t.vencimento : addDias(hoje(), 1); let mexeu = false;
+  const campos = [
+    {k:"pessoa", label:"Passar para", type:"select", options:[["", "Escolha a pessoa"], ...outros.map(m => [m.id, m.contato ? `${m.nome} (${m.contato})` : m.nome])], req:true},
+    {k:"whats", label:"WhatsApp da pessoa", type:"tel", ph:"(19) 99999-9999"},
+    {k:"dia", label:"Prazo e dia para cobrar", type:"date", def:dia0, req:true},
+    {k:"texto", label:"Mensagem para a pessoa", type:"textarea", span:true, def:msgParaPessoa(t, "", dia0)},
+  ];
+  abrirForm({titulo:"Passar tarefa", campos, valores:null,
+    onChange: (el, form) => {
+      const g = k => form.querySelector(`[name="${k}"]`);
+      if (el.name === "texto") { mexeu = true; return; }
+      if (el.name === "pessoa") g("whats").value = fmtTel(membro(el.value)?.whatsapp || "");
+      if (!mexeu && el.name !== "whats") g("texto").value = msgParaPessoa(t, quemAtende(g("pessoa").value), g("dia").value);
+    },
+    onSalvar: async v => {
+      if (v.whats && !telValido(v.whats)) { toast("Confira o WhatsApp: use DDD e número."); return false; }
+      const m = membro(v.pessoa); if (!m) return false;
+      if (v.whats && digitos(v.whats) !== digitos(m.whatsapp) && !await salvarConfig("equipe", {membros:S.equipe.map(x => x.id === m.id ? {...x, whatsapp:digitos(v.whats)} : x)})) return false;
+      const ok = await salvar("tarefas", id, Object.assign({}, S.tarefas.get(id) || t, {esperando:m.id, responsavel:m.id, vencimento:v.dia, msgPessoa:v.texto, passadaEm:Date.now()}));
+      if (ok) { toast(`Agora toque em "${telValido(v.whats) ? "Enviar para" : "Copiar mensagem para"} ${quemAtende(m.id)}"`); if (t.clienteId) await registrarAtividade(t.clienteId, "nota", `Tarefa passada para ${m.nome}: ${t.titulo}`); }
+      return ok;
+    }});
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-tar-passar],[data-tar-volta],[data-tar-copiar],[data-tar-copiar-p]"); if (!b) return;
+  const d = b.dataset; if (d.tarPassar) return formPassar(d.tarPassar);
+  if (d.tarVolta) { const t = S.tarefas.get(d.tarVolta); if (t && await salvar("tarefas", d.tarVolta, Object.assign({}, t, {esperando:"", msgPessoa:"", responsavel:meuId()}))) toast("A tarefa voltou para você"); return; }
+  const t = S.tarefas.get(d.tarCopiar || d.tarCopiarP); if (!t) return;
+  try { await navigator.clipboard.writeText(d.tarCopiar ? msgDaTarefa(t) : t.msgPessoa); toast("Mensagem copiada"); } catch(_) { toast("Não consegui copiar. Abra Editar e copie o texto."); }
+});
 async function concluirTarefa(id, feita){
   const t = S.tarefas.get(id); if (!t) return;
   const ok = await salvar("tarefas", id, Object.assign({}, t, {feita, feitaEm: feita ? Date.now() : null}));
@@ -1447,7 +1516,7 @@ function renderDetalhe(){
   const atvs = [...S.atividades.values()].filter(a => a.clienteId === c.id).sort((a,b) => (b.data||0)-(a.data||0)).slice(0,50);
   $("#det-tl").innerHTML = atvs.length ? atvs.map(a => `<div class="tl"><span class="ic">${ATV_IC[a.tipo] || "NT"}</span><div><div class="when">${esc(TIPOS_ATV[a.tipo] || "Anotação")} · ${fmtDataHora(a.data)}${a.responsavel ? " · " + esc(nomeMembro(a.responsavel)) : ""}</div><div class="tx">${esc(a.texto)}</div></div></div>`).join("") : `<p class="muted">Nenhum contato registrado.</p>`;
   const tars = [...S.tarefas.values()].filter(t => t.clienteId === c.id && !t.feita).sort((a,b) => (a.vencimento||"9").localeCompare(b.vencimento||"9"));
-  $("#det-tars").innerHTML = tars.length ? tars.map(t => `<div class="li"><input type="checkbox" data-tarefa-ok="${esc(t.id)}" aria-label="Concluir"><div class="main"><div class="t">${esc(t.titulo)}</div><div class="sub">${fmtData(t.vencimento)}${t.responsavel ? " · " + esc(nomeMembro(t.responsavel)) : ""}</div></div></div>`).join("") : `<p class="muted">Nenhuma tarefa aberta.</p>`;
+  $("#det-tars").innerHTML = tars.length ? tars.map(t => `<div class="task" style="margin-bottom:8px"><input type="checkbox" data-tarefa-ok="${esc(t.id)}" aria-label="Concluir"><div class="main"><div class="t">${esc(t.titulo)}</div><div class="sub"><span>${fmtData(t.vencimento)}</span>${chipEspera(t) || (t.responsavel ? `<span>${esc(nomeMembro(t.responsavel))}</span>` : "")}</div>${t.falta ? `<div class="falta"><b>Falta:</b> ${esc(t.falta)}</div>` : ""}${acoesTarefa(t)}</div></div>`).join("") : `<p class="muted">Nenhuma tarefa aberta.</p>`;
   const vencs = [...S.vencimentos.values()].filter(v => v.clienteId === c.id).sort((a,b) => (a.data||"").localeCompare(b.data||""));
   $("#det-vencs").innerHTML = vencs.length ? vencs.map(v => liVenc(v, true)).join("") : `<p class="muted">Nenhum vencimento.</p>`;
 }
@@ -1920,7 +1989,7 @@ async function recarregar(){
   try {
     const cols = Object.keys(TAB);
     const [res] = await Promise.all([Promise.all([...cols.map(c => lerTabela(TAB[c])), lerTabela("crm_config")]), carregarConversas()]);
-    cols.forEach((c, i) => { S[c] = new Map(res[i].map(r => [r.id, r.dados || {}])); });
+    cols.forEach((c, i) => { S[c] = new Map(res[i].map(r => [r.id, comId(r.id, r.dados)])); });
     res[cols.length].forEach(r => aplicarConfig(r.id, r.dados));
     ultimaCarga = Date.now();
     if (CV.atual) carregarMsgs(CV.atual);
@@ -1932,7 +2001,7 @@ function aoVivo(){
   const ch = sb.channel("crm-equipe");
   Object.entries(TAB).forEach(([col, t]) => ch.on("postgres_changes", {event:"*", schema:"public", table:t}, p => {
     if (p.eventType === "DELETE") { if (p.old && p.old.id) S[col].delete(p.old.id); }
-    else if (p.new && p.new.id) S[col].set(p.new.id, p.new.dados || {});
+    else if (p.new && p.new.id) S[col].set(p.new.id, comId(p.new.id, p.new.dados));
     agendarRender();
   }));
   ch.on("postgres_changes", {event:"*", schema:"public", table:"crm_config"}, p => { if (p.new && p.new.id) { aplicarConfig(p.new.id, p.new.dados); agendarRender(); } });
@@ -1971,7 +2040,7 @@ function montarFerramentas(){
       const {data, error} = await sb.from(t).select("dados").eq("id", id).maybeSingle(); falha(error);
       const dados = Object.assign({}, data && data.dados, m);
       falha((await sb.from(t).upsert({id, dados, atualizado_em:new Date().toISOString()})).error);
-      const col = colDe(t); if (col) { S[col].set(id, dados); agendarRender(); }
+      const col = colDe(t); if (col) { S[col].set(id, comId(id, dados)); agendarRender(); }
     },
     apagar: async (t, id) => { falha((await sb.from(t).delete().eq("id", id)).error); const col = colDe(t); if (col) { S[col].delete(id); agendarRender(); } },
     honorarios: async () => { const {data, error} = await sb.from("gclik_honorarios").select("id,nome_cliente,servico,valor,vencimento,status").not("status", "in", "(Pago,Cancelado)"); falha(error); return data; },

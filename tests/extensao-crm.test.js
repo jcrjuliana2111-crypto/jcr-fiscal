@@ -58,6 +58,20 @@ test('conversa sem nome ganha o nome do WhatsApp e nome existente fica', () => {
   assert.deepEqual(l, [{ id: 1, nome: 'Zé' }, { id: 2, nome: 'Lia' }, { id: 4, nome: 'Salvo' }]);
 });
 
+test('número de fora do país não entra de novo', () => {
+  const ag = { contatos: [{ tel: '447710173736', nome: 'Tom', salvo: true, etiquetas: [] }, { tel: '08001234567', nome: 'Central', salvo: true, etiquetas: [] }] };
+  const p = P.planoImportacao(ag, [], 'todos', x => 'n' + x.tel); assert.equal(p.novos, 2);
+  assert.equal(P.planoImportacao(ag, p.linhas.map(l => ({ ...l.dados, id: l.id })), 'todos', () => 'z').linhas.length, 0);
+});
+
+test('nome salvo na agenda vale mais que o apelido importado, mas não troca o que foi editado', () => {
+  const g = P.montarAgenda([{ id: '5519987654321@c.us', name: 'Martinho', pushname: 'Neto' }, { id: '5519911112222@c.us', name: 'Agenda', pushname: 'X' }, { id: '5519922223333@c.us', pushname: 'Só apelido' }], [], [], []);
+  const base = () => [{ id: 'a', nome: 'Neto', contato: 'Neto', nomeWhats: 'Neto', importado: true, whatsapp: '19987654321', obs: 'manter' }, { id: 'b', nome: 'Editado à mão', contato: 'X', nomeWhats: 'X', importado: true, whatsapp: '19911112222' }, { id: 'c', nome: 'Zé', nomeWhats: 'Zé', importado: true, whatsapp: '19922223333' }];
+  const p = P.planoImportacao(g, base(), 'todos', () => 'n'); assert.equal(p.linhas.length, 1);
+  const a = p.linhas[0].dados; assert.equal(p.linhas[0].id, 'a'); assert.equal(a.nome, 'Martinho'); assert.equal(a.contato, 'Martinho'); assert.equal(a.obs, 'manter');
+  assert.equal(P.planoImportacao({ contatos: [{ tel: '5519987654321', nome: 'Outro', salvo: true, etiquetas: [] }] }, base(), 'todos', () => 'n').linhas.length, 0);
+});
+
 test('importação dá nome a quem só tem número e não troca nome preenchido', () => {
   const ag = { contatos: [{ tel: '5519987654321', nome: 'Bia', salvo: true, etiquetas: [] }, { tel: '5519911112222', nome: 'Outro', salvo: true, etiquetas: ['VIP'] }, { tel: '5519933334444', nome: 'Fora', salvo: true, etiquetas: [] }] };
   const base = () => [{ id: 'a', nome: '+55 19 98765-4321', whatsapp: '19987654321', obs: 'manter' }, { id: 'b', nome: 'Ana Ltda', contato: 'Ana', whatsapp: '19911112222' }];

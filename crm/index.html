@@ -245,6 +245,7 @@ dialog.side{margin:0 0 0 auto;height:100dvh;max-height:100dvh;border-radius:0;wi
 .cv .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cv .hr{font-size:11.5px;color:var(--muted);flex:none}
 .cv .l2{display:flex;justify-content:space-between;gap:6px;align-items:center;margin-top:2px}
+.emp{display:block;font-size:12.5px;font-weight:600;overflow-wrap:anywhere}
 .cv .pv{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cv .nl{background:var(--wa);color:#fff;border-radius:9px;min-width:18px;padding:0 5px;font-size:11px;line-height:18px;text-align:center;flex:none}
 .cv .tags{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap}
@@ -824,6 +825,14 @@ const membro = id => S.equipe.find(m => m.id === id);
 const nomeMembro = id => membro(id)?.nome || "";
 const cliente = id => S.clientes.get(id);
 const nomeCli = c => c ? (c.fantasia || c.nome || "Sem nome") : "Cliente removido";
+// Empresa e CNPJ de quem está falando. CPF não aparece aqui: só na ficha
+// No nome do MEI a Receita põe o CPF no fim ou o começo do CNPJ na frente: sai os dois
+const nomeEmpresa = x => String(x || "").replace(/^\d{2}\.?\d{3}\.?\d{3}\s+/, "").replace(/\s*-?\s*\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/, "").trim();
+function empresaCli(c){
+  if (!c) return "";
+  const nm = nomeCli(c), igual = x => semAc(x).trim() === semAc(nm).trim();
+  return [[c.empresa, c.nome].map(nomeEmpresa).find(x => x && !igual(x)) || "", digitos(c.documento).length === 14 ? "CNPJ " + fmtDoc(c.documento) : ""].filter(Boolean).join(" · ");
+}
 const digitos = s => String(s || "").replace(/\D/g, "");
 function fmtDoc(s){ const d = digitos(s);
   if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
@@ -1092,7 +1101,7 @@ function clientesFiltrados(){
     if (rc && !rc.cliente(c)) return false;
     if (!filtraResp(c.responsavel, fr)) return false;
     if (sv) { const ativos = c.servicosAtivos || []; const temNeg = [...S.negocios.values()].some(n => n.clienteId === c.id && n.servico === sv); if (!ativos.includes(sv) && !temNeg) return false; }
-    if (q) { const hay = [c.nome, c.fantasia, c.contato, c.cidade, c.email].join(" ").toLowerCase(); const hd = digitos(c.documento) + " " + digitos(c.whatsapp); if (!hay.includes(q) && !(qd.length >= 3 && hd.includes(qd))) return false; }
+    if (q) { const hay = [c.nome, c.fantasia, c.empresa, c.contato, c.cidade, c.email].join(" ").toLowerCase(); const hd = digitos(c.documento) + " " + digitos(c.whatsapp); if (!hay.includes(q) && !(qd.length >= 3 && hd.includes(qd))) return false; }
     return true;
   }).sort((a,b) => nomeCli(a).localeCompare(nomeCli(b), "pt-BR"));
 }
@@ -1106,7 +1115,7 @@ function renderClientes(){
     const st = c.status === "cliente" ? "ok" : c.status === "lead" ? "acc" : "";
     const servs = (c.servicosAtivos || []).map(id => `<span class="dot" style="background:${servico(id).cor}" title="${esc(servico(id).nome)}"></span>`).join(" ");
     const wa = c.whatsapp ? waLink(c.whatsapp) : "";
-    return `<tr data-cli="${esc(c.id)}"><td><b>${esc(nomeCli(c))}</b>${c.fantasia && c.nome ? `<div class="hint">${esc(c.nome)}</div>` : ""}${c.contato ? `<div class="hint">${esc(c.contato)}</div>` : ""}</td>
+    return `<tr data-cli="${esc(c.id)}"><td><b>${esc(nomeCli(c))}</b>${c.fantasia && c.nome ? `<div class="hint">${esc(c.nome)}</div>` : ""}${c.empresa && semAc(c.empresa) !== semAc(nomeCli(c)) ? `<div class="hint">${esc(c.empresa)}</div>` : ""}${c.contato && semAc(c.contato) !== semAc(nomeCli(c)) ? `<div class="hint">${esc(c.contato)}</div>` : ""}</td>
       <td class="mono">${esc(fmtDoc(c.documento)) || "—"}</td><td>${esc(c.regime || "—")}</td><td>${servs || "—"}</td>
       <td><span class="chip ${st}">${esc(STATUS_CLI[c.status] || "—")}</span></td><td class="mono">${c.mensalidade ? money(c.mensalidade) : "—"}</td>
       <td>${avatar(c.responsavel) || "—"}</td><td>${wa ? `<button type="button" class="icon-btn wa" data-env="${esc(c.id)}" title="Mandar WhatsApp" aria-label="Mandar WhatsApp">${WA_SVG}</button>` : ""}</td></tr>`;
@@ -1308,6 +1317,7 @@ function formCliente(id){
     {k:"nome", label:"Razão social ou nome completo", req:true, span:true},
     {k:"fantasia", label:"Nome fantasia", show:v => v.tipo !== "PF"},
     {k:"documento", label:"CNPJ / CPF", ph:"00.000.000/0000-00"},
+    {k:"empresa", label:"Nome da empresa", ph:"Com o CNPJ, o CRM busca sozinho", span:true},
     {k:"regime", label:"Regime tributário", type:"select", options:REGIMES.map(r => [r,r]), def:"Não informado"},
     {k:"segmento", label:"Segmento", type:"select", options:SEGMENTOS.map(r => [r,r]), def:"Serviços"},
     {k:"sec1", label:"Contato", type:"sec"},
@@ -1323,7 +1333,26 @@ function formCliente(id){
     {k:"servicosAtivos", label:"Serviços contratados", type:"checks", options:SERVICOS.map(s => [s.id, s.nome]), span:true},
     {k:"obs", label:"Observações", type:"textarea", span:true},
   ];
+  let buscado = digitos(c?.documento);
   abrirForm({titulo: c ? "Editar cliente" : "Novo cliente", campos, valores: c,
+    onChange: async (el, form) => {
+      if (el.name !== "documento") return;
+      const n = digitos(el.value); if (n.length !== 14 || n === buscado) return;
+      buscado = n;
+      const campo = k => form.querySelector(`[name="${k}"]`), doc = el, emp = campo("empresa");
+      emp.placeholder = "Buscando na Receita…";
+      try {
+        const r = await fetch("https://brasilapi.com.br/api/cnpj/v1/" + n);
+        if (!r.ok) throw new Error(r.status === 404 || r.status === 400 ? "CNPJ não encontrado. Confira os números." : "A consulta está fora do ar. Dá para escrever o nome da empresa.");
+        const e = JCRPainel.resumoCnpj(await r.json());
+        if (!doc.isConnected || digitos(doc.value) !== n) return; // fechou a ficha ou mudou o CNPJ
+        // Nome e CNPJ andam juntos; o resto só preenche o que está vazio
+        emp.value = nomeEmpresa(e.nome);
+        [["cidade", e.cidade], ["uf", e.uf]].forEach(([k, v]) => { if (v && !campo(k).value) campo(k).value = v; });
+        if (e.mei === "Sim" && campo("regime").value === "Não informado") campo("regime").value = "MEI";
+        toast(`${nomeEmpresa(e.nome)}${e.situacao ? " · " + e.situacao.toLowerCase() : ""}. Confira e salve.`);
+      } catch(err) { if (doc.isConnected) { emp.placeholder = "Escreva o nome da empresa"; toast(err instanceof TypeError ? "Sem conexão para buscar o CNPJ." : err.message); } }
+    },
     onSalvar: async v => {
       const nid = id || uid();
       v.documento = fmtDoc(v.documento); v.uf = (v.uf || "").toUpperCase().slice(0,2);
@@ -1541,7 +1570,7 @@ function renderDetalhe(){
   const wa = c.whatsapp ? waLink(c.whatsapp) : "";
   $("#det-acoes").innerHTML = `${wa ? `<button type="button" class="btn wa" data-env="${esc(c.id)}">${WA_SVG.replace('aria-hidden','width="16" height="16" aria-hidden')} Conversar</button><button class="btn" data-msg-cli="${esc(c.id)}">Usar modelo de mensagem</button>` : `<span class="hint">Sem WhatsApp cadastrado.</span>`}<button class="btn" data-cli-ed="${esc(c.id)}">Editar ficha</button>${(() => { const cv = conversaDoCliente(c); return cv ? `<button class="btn" data-abrir-conv="${esc(cv.id)}">Ver conversa (${esc(canalNome(cv.canal_id))})</button>` : ""; })()}`;
   const fatos = [
-    ["Razão social", c.nome], ["Contato", c.contato], ["WhatsApp", fmtTel(c.whatsapp)], ["E-mail", c.email],
+    ["Razão social ou nome", c.nome], ["Empresa", c.empresa], ["Contato", c.contato], ["WhatsApp", fmtTel(c.whatsapp)], ["E-mail", c.email],
     ["Cidade", [c.cidade, c.uf].filter(Boolean).join(" / ")], ["Segmento", c.segmento], ["Origem", c.origem],
     ["Responsável", nomeMembro(c.responsavel)], ["Mensalidade", c.mensalidade ? brl2.format(c.mensalidade) : ""], ["Cliente desde", c.criadoEm ? new Date(c.criadoEm).toLocaleDateString("pt-BR") : ""],
   ].filter(x => x[1]);
@@ -1808,7 +1837,7 @@ function conversasFiltradas(){
     if (cl === "sem" ? cv.classificacao : cl ? cv.classificacao !== cl : cv.classificacao === "pessoal") return false;
     if (rc && !rc.conversa(cv)) return false;
     if (!filtraResp(cv.responsavel, fr)) return false;
-    if (q) { const hay = [nomeConv(cv), cv.nome, cv.usuario_tg, cv.ultima_msg].join(" ").toLowerCase(); if (!hay.includes(q) && !(qd.length >= 3 && digitos(cv.telefone || cv.externo).includes(qd))) return false; }
+    if (q) { const hay = [nomeConv(cv), cv.nome, cv.usuario_tg, cv.ultima_msg, empresaCli(clienteDaConversa(cv))].join(" ").toLowerCase(); if (!hay.includes(q) && !(qd.length >= 3 && (digitos(cv.telefone || cv.externo) + " " + digitos(clienteDaConversa(cv)?.documento)).includes(qd))) return false; }
     return true;
   }).sort((a,b) => fixadas.has(b.id) - fixadas.has(a.id) || (b.ultima_em || "").localeCompare(a.ultima_em || ""));
 }
@@ -1838,7 +1867,7 @@ function renderConversas(){
     const ini = nm.split(/\s+/).map(p => p[0]).filter(Boolean).slice(0,2).join("").toUpperCase() || "?";
     return `<button class="cv${CV.atual === cv.id ? " ativa" : ""}" data-conv="${esc(cv.id)}">
       <span class="ic" style="background:${canalCor(cv.canal_id)}">${esc(ini)}</span>
-      <span class="main"><span class="l1"><span class="nm">${fixadas.has(cv.id) ? "📌 " : ""}${esc(nm)}</span><span class="hr">${esc(horaCurta(cv.ultima_em))}</span></span>
+      <span class="main"><span class="l1"><span class="nm">${fixadas.has(cv.id) ? "📌 " : ""}${esc(nm)}</span><span class="hr">${esc(horaCurta(cv.ultima_em))}</span></span>${empresaCli(c) ? `<span class="emp">${esc(empresaCli(c))}</span>` : ""}
       <span class="l2"><span class="pv">${esc(cv.ultima_msg || "")}</span>${cv.nao_lidas ? `<span class="nl">${cv.nao_lidas}</span>` : ""}</span>
       <span class="tags"><span class="chip" style="color:${canalCor(cv.canal_id)}">${esc(canalNome(cv.canal_id))}</span>${c ? `<span class="chip acc">${esc(STATUS_CLI[c.status] || "Cliente")}</span>` : ""}${cv.classificacao ? `<span class="chip">${esc(CLASSES[cv.classificacao] || "")}</span>` : ""}${cv.status === "resolvida" ? `<span class="chip">Resolvida</span>` : ""}${cv.responsavel ? avatar(cv.responsavel) : ""}</span></span>
     </button>`;
@@ -1859,7 +1888,7 @@ function renderThread(rolar){
     const c = clienteDaConversa(cv);
     const contato = [cv.telefone ? fmtTel(cv.telefone.replace(/^55/, "")) : "", cv.usuario_tg || "", canalNome(cv.canal_id)].filter(Boolean).join(" · ");
     head.innerHTML = `<button class="btn sm voltar-cv" data-cv-voltar>‹ Voltar</button>
-      <div class="quem"><b>${esc(nomeConv(cv))}</b><div>${esc(contato)}${c && cv.nome && cv.nome !== nomeCli(c) ? " · " + esc(cv.nome) : ""}</div></div>
+      <div class="quem"><b>${esc(nomeConv(cv))}</b>${empresaCli(c) ? `<div class="emp">${esc(empresaCli(c))}</div>` : ""}<div>${esc(contato)}${c && cv.nome && cv.nome !== nomeCli(c) ? " · " + esc(cv.nome) : ""}</div></div>
       <select id="cv-classe" aria-label="Classificar conversa">${[["","Classificar…"], ...Object.entries(CLASSES)].map(([v,n]) => `<option value="${v}"${(cv.classificacao || "") === v ? " selected" : ""}>${n}</option>`).join("")}</select>
       <select id="cv-resp-conv" aria-label="Responsável pela conversa">${[["","Sem responsável"], ...S.equipe.map(m => [m.id, m.nome])].map(([v,n]) => `<option value="${esc(v)}"${(cv.responsavel || "") === v ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
       ${c ? `<button class="btn sm" data-cli="${esc(c.id)}">Ficha do cliente</button>` : `<button class="btn sm" data-cv-lead>Criar lead</button><button class="btn sm" data-cv-vincular>Vincular a cliente</button>`}
@@ -1918,7 +1947,7 @@ function abrirEnvio(id){
   const mod = (c.etiquetas || []).some(e => semAc(e).startsWith("lead mei")) ? "mei_inapto" : "";
   ENV = {id, enviando:false, visto: ult?.data || 0};
   $("#env-form").innerHTML = `<div class="dlg-head"><h2>Mandar WhatsApp</h2></div><div class="dlg-body env-corpo">
-    <p style="margin:0"><b>${esc(nomeCli(c))}</b> · ${esc(fmtTel(digitos(c.whatsapp).replace(/^55(?=\d{10,11}$)/, "")))}</p>
+    <p style="margin:0"><b>${esc(nomeCli(c))}</b>${empresaCli(c) ? `<br>${esc(empresaCli(c))}<br>` : " ·"} ${esc(fmtTel(digitos(c.whatsapp).replace(/^55(?=\d{10,11}$)/, "")))}</p>
     ${ult ? `<p class="env-aviso">Já foi chamado em ${fmtDataHora(ult.data)}${ult.responsavel ? " por " + esc(nomeMembro(ult.responsavel)) : ""}, pelo ${esc(canalNome(ult.canal))}.</p>` : ""}
     <fieldset class="env-canais"><legend>Enviar de qual número?</legend>${canais.map(x => `<label><input type="radio" name="canal" value="${esc(x.id)}"${x.id === sug ? " checked" : ""}><span><b>${esc(partesCanal(x.id).nome)}</b>${partesCanal(x.id).num ? `<br>${esc(partesCanal(x.id).num)}` : ""}${x.estado === "open" ? "" : `<br><span class="chip bad">Desconectado</span>`}</span></label>`).join("") || `<p class="muted">Nenhum número conectado.</p>`}</fieldset>
     <label class="f">Mensagem pronta<select id="env-mod"><option value="">Escrever do zero</option>${modelos().map(m => `<option value="${m.id}"${m.id === mod ? " selected" : ""}>${esc(m.nome)}</option>`).join("")}</select></label>

@@ -8,6 +8,7 @@
 //
 // Entrada (POST): { acao, ... }
 //   enviar          { conversa_id, texto }        → manda a mensagem pelo canal da conversa
+//   iniciar         { canal_id, telefone, texto, nome, cliente_id } → primeira mensagem, pelo número escolhido
 //   canais                                         → canais com o estado da conexão
 //   criar_whatsapp  { id, nome }                   → (admin) cria a instância na Evolution, liga o webhook e devolve o QR Code
 //   qrcode          { canal_id }                   → (admin) novo QR Code para conectar/reconectar
@@ -94,6 +95,38 @@ Deno.serve(async (req) => {
         });
         if (error) return json({ erro: "Mensagem enviada, mas não foi registrada: " + error.message }, 500);
         return json({ ok: true });
+      }
+
+      // Primeira mensagem para quem ainda não tem conversa: a pessoa escolhe o número (canal) na tela
+      case "iniciar": {
+        const texto = String(p.texto || "").trim();
+        if (!texto) return json({ erro: "Escreva a mensagem." }, 400);
+        if (texto.length > 4000) return json({ erro: "Mensagem muito longa (máximo 4.000 caracteres)." }, 400);
+        const numero = String(p.telefone || "").replace(/\D/g, "");
+        if (!/^55\d{10,11}$/.test(numero)) return json({ erro: "Número de WhatsApp inválido. Confira o DDD na ficha." }, 400);
+        const { data: canal } = await sb.from("atd_canais").select("id, tipo, nome, instancia").eq("id", String(p.canal_id || "")).maybeSingle();
+        if (!canal || canal.tipo !== "whatsapp") return json({ erro: "Número de envio não encontrado." }, 404);
+        const est = await evo(`/instance/connectionState/${encodeURIComponent(canal.instancia)}`);
+        if ((est?.instance?.state || est?.state) !== "open") return json({ erro: `O ${canal.nome} está desconectado. Nada foi enviado.` }, 409);
+        let r: Any;
+        try {
+          r = await evo(`/message/sendText/${encodeURIComponent(canal.instancia)}`, "POST", { number: numero, text: texto });
+        } catch (e) {
+          if (/"exists":\s*false/.test(String(e))) return json({ erro: "Este número não tem WhatsApp. Nada foi enviado." }, 422);
+          throw e;
+        }
+        // O WhatsApp pode guardar o número sem o 9: usa o que ele devolveu, para a resposta cair na mesma conversa
+        const jid = [r?.key?.remoteJid, r?.key?.remoteJidAlt].map((j) => String(j || "")).find((j) => j.endsWith("@s.whatsapp.net")) || "";
+        const externo = jid.split("@")[0].split(":")[0] || numero;
+        const { data: conversa, error } = await sb.rpc("atd_registrar", {
+          p_canal: canal.id, p_externo: externo, p_nome: String(p.nome || "").slice(0, 200) || null, p_telefone: externo, p_usuario_tg: null,
+          p_externo_id: r?.key?.id || `portal-${crypto.randomUUID()}`, p_direcao: "saida", p_tipo: "texto", p_texto: texto, p_arquivo: null,
+          p_enviado_por: user.id, p_em: new Date().toISOString(),
+        });
+        // Já saiu: devolve ok com aviso, para ninguém mandar de novo
+        if (error) return json({ ok: true, aviso: "Mensagem enviada, mas não foi registrada: " + error.message });
+        if (p.cliente_id) await sb.from("atd_conversas").update({ cliente_id: String(p.cliente_id) }).eq("id", conversa).is("cliente_id", null);
+        return json({ ok: true, conversa_id: conversa });
       }
 
       case "canais": {

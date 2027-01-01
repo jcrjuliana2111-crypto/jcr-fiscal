@@ -84,6 +84,11 @@ main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px
 .btn:hover{border-color:var(--accent)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .btn.primary:hover{filter:brightness(1.08)}
+.env-canais{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.env-canais legend{font-weight:600;margin-bottom:6px;padding:0}
+.env-canais label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.env-canais label:has(:checked){border-color:var(--wa);box-shadow:inset 0 0 0 1px var(--wa)}
+.env-aviso{border-left:4px solid #C98A00;padding:8px 10px;margin:0;background:rgba(201,138,0,.1)}
 .btn.wa{background:var(--wa);border-color:var(--wa);color:#fff}
 .btn.danger{color:var(--bad);border-color:var(--bad-soft)}
 .btn.danger.armed{background:var(--bad);color:#fff;border-color:var(--bad)}
@@ -729,6 +734,7 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
 </main>
 
 <dialog id="dlg"><form class="dlg" id="dlg-form" method="dialog"></form></dialog>
+<dialog id="env"><form class="dlg" id="env-form" method="dialog"></form></dialog>
 <dialog id="det" class="side"><div class="dlg" id="det-in"></div></dialog>
 <div class="toast" id="toast" hidden role="status"></div>
 
@@ -778,6 +784,7 @@ const TIPOS_VENC = {
   contrato:"Contrato de serviço", procuracao:"Procuração e-CAC", alvara:"Alvará / licença", parcelamento:"Parcela de parcelamento", outro:"Outro"
 };
 const MODELOS_PADRAO = [
+  {id:"mei_inapto", nome:"Lead MEI inapto: primeiro contato", texto:"Oi, tudo bem? Aqui é a Juliana, contadora da JCR Consultoria, de Campinas. Meu Instagram é @jcrjulianaribeiro.\n\nEncontrei o seu contato no cadastro público de empresas da Receita. O MEI em seu nome aparece como inapto, e é importante resolver isso agora.\n\nMesmo parado, o MEI aberto pode gerar guia todo mês e multa todo ano, se a declaração não for entregue.\n\nO governo anunciou um perdão para o INSS do MEI vencido até 13/10/2026. Dependendo do seu caso, parte da dívida pode entrar.\n\nPosso verificar a sua situação de graça e te explicar o que fazer. Você quer?\n\nSe não quiser receber mensagens, é só me avisar."},
   {id:"primeiro", nome:"Primeiro contato", texto:"Olá, {contato}! Tudo bem? Aqui é {responsavel}, do escritório. Recebemos seu contato sobre {servico}. Para eu te ajudar da melhor forma, me conta rapidinho: qual é a sua necessidade hoje?"},
   {id:"qualif", nome:"Qualificação", texto:"{contato}, para eu preparar uma análise certinha, pode me confirmar:\n1. CNPJ da empresa\n2. Regime tributário atual (Simples, Presumido ou Real)\n3. Quem decide sobre a contratação\n4. Para quando você precisa resolver?"},
   {id:"docs", nome:"Pedido de documentos", texto:"{contato}, para fazermos o diagnóstico de {servico} da {empresa}, preciso destes documentos:\n- \n- \n- \nPode me enviar por aqui mesmo. Assim que receber, te dou um retorno em até 2 dias úteis."},
@@ -1071,7 +1078,7 @@ function cardNeg(n){
     <div class="ti">${esc(n.titulo || s.nome)}</div>
     <div class="foot"><span class="chip" style="color:${s.cor}"><span class="dot" style="background:${s.cor}"></span>${esc(s.nome)}</span>${ABERTAS.includes(n.etapa) ? scoreChip(sc) : n.etapa === "perdido" && n.motivoPerda ? `<span class="chip bad">${esc(n.motivoPerda)}</span>` : ""}</div>
     <div class="foot"><span class="val">${money(valorNeg(n))}${n.cobranca === "mensal" ? "/mês" : ""}</span>
-      <span class="card-actions">${stale ? `<span class="chip warn" title="Dias nesta etapa">${dias}d</span>` : ""}${wa ? `<a class="icon-btn wa" href="${esc(wa)}" target="_blank" rel="noopener" title="Abrir WhatsApp" data-stop>${WA_SVG}</a>` : ""}${c ? `<button class="icon-btn" data-cli="${esc(c.id)}" title="Abrir ficha do cliente" data-stop>☰</button>` : ""}${avatar(n.responsavel)}</span></div>
+      <span class="card-actions">${stale ? `<span class="chip warn" title="Dias nesta etapa">${dias}d</span>` : ""}${wa ? `<button type="button" class="icon-btn wa" data-env="${esc(c.id)}" title="Mandar WhatsApp" aria-label="Mandar WhatsApp">${WA_SVG}</button>` : ""}${c ? `<button class="icon-btn" data-cli="${esc(c.id)}" title="Abrir ficha do cliente" data-stop>☰</button>` : ""}${avatar(n.responsavel)}</span></div>
   </div>`;
 }
 
@@ -1102,7 +1109,7 @@ function renderClientes(){
     return `<tr data-cli="${esc(c.id)}"><td><b>${esc(nomeCli(c))}</b>${c.fantasia && c.nome ? `<div class="hint">${esc(c.nome)}</div>` : ""}${c.contato ? `<div class="hint">${esc(c.contato)}</div>` : ""}</td>
       <td class="mono">${esc(fmtDoc(c.documento)) || "—"}</td><td>${esc(c.regime || "—")}</td><td>${servs || "—"}</td>
       <td><span class="chip ${st}">${esc(STATUS_CLI[c.status] || "—")}</span></td><td class="mono">${c.mensalidade ? money(c.mensalidade) : "—"}</td>
-      <td>${avatar(c.responsavel) || "—"}</td><td>${wa ? `<a class="icon-btn wa" href="${esc(wa)}" target="_blank" rel="noopener" title="WhatsApp" data-stop>${WA_SVG}</a>` : ""}</td></tr>`;
+      <td>${avatar(c.responsavel) || "—"}</td><td>${wa ? `<button type="button" class="icon-btn wa" data-env="${esc(c.id)}" title="Mandar WhatsApp" aria-label="Mandar WhatsApp">${WA_SVG}</button>` : ""}</td></tr>`;
   }).join("")}</tbody></table></div>`;
 }
 
@@ -1532,7 +1539,7 @@ function renderDetalhe(){
   const st = c.status === "cliente" ? "ok" : c.status === "lead" ? "acc" : "";
   $("#det-cab").innerHTML = `<h2 style="overflow-wrap:anywhere">${esc(nomeCli(c))}</h2><div class="toolbar" style="margin-top:4px"><span class="chip ${st}">${esc(STATUS_CLI[c.status] || "")}</span>${c.regime ? `<span class="chip">${esc(c.regime)}</span>` : ""}${c.documento ? `<span class="chip mono">${esc(fmtDoc(c.documento))}</span>` : ""}${(c.servicosAtivos||[]).map(s => `<span class="chip" style="color:${servico(s).cor}">${esc(servico(s).nome)}</span>`).join("")}</div>`;
   const wa = c.whatsapp ? waLink(c.whatsapp) : "";
-  $("#det-acoes").innerHTML = `${wa ? `<a class="btn wa" href="${esc(wa)}" target="_blank" rel="noopener">${WA_SVG.replace('aria-hidden','width="16" height="16" aria-hidden')} Conversar</a><button class="btn" data-msg-cli="${esc(c.id)}">Usar modelo de mensagem</button>` : `<span class="hint">Sem WhatsApp cadastrado.</span>`}<button class="btn" data-cli-ed="${esc(c.id)}">Editar ficha</button>${(() => { const cv = conversaDoCliente(c); return cv ? `<button class="btn" data-abrir-conv="${esc(cv.id)}">Ver conversa (${esc(canalNome(cv.canal_id))})</button>` : ""; })()}`;
+  $("#det-acoes").innerHTML = `${wa ? `<button type="button" class="btn wa" data-env="${esc(c.id)}">${WA_SVG.replace('aria-hidden','width="16" height="16" aria-hidden')} Conversar</button><button class="btn" data-msg-cli="${esc(c.id)}">Usar modelo de mensagem</button>` : `<span class="hint">Sem WhatsApp cadastrado.</span>`}<button class="btn" data-cli-ed="${esc(c.id)}">Editar ficha</button>${(() => { const cv = conversaDoCliente(c); return cv ? `<button class="btn" data-abrir-conv="${esc(cv.id)}">Ver conversa (${esc(canalNome(cv.canal_id))})</button>` : ""; })()}`;
   const fatos = [
     ["Razão social", c.nome], ["Contato", c.contato], ["WhatsApp", fmtTel(c.whatsapp)], ["E-mail", c.email],
     ["Cidade", [c.cidade, c.uf].filter(Boolean).join(" / ")], ["Segmento", c.segmento], ["Origem", c.origem],
@@ -1562,6 +1569,7 @@ document.addEventListener("click", async e => {
   const t = e.target;
   if (t.closest("#det-fechar")) { $("#det").close(); return; }
   if (t.closest("a[data-stop]")) return; // link do WhatsApp segue normal
+  const env = t.closest("[data-env]"); if (env) return abrirEnvio(env.dataset.env);
   const act = t.closest("[data-act]")?.dataset.act;
   if (act === "novo-negocio") return formNegocio(null);
   if (act === "novo-cliente") return formCliente(null);
@@ -1891,6 +1899,82 @@ async function atualizarConversa(id, campos){
   if (error) { toast(errMsg(error)); return false; }
   Object.assign(CV.conversas.get(id) || {}, campos); renderConversas(); return true;
 }
+/* ----- Mandar WhatsApp escolhendo o número ----- */
+// "WhatsApp JCR (19 9xxxx-1965)" vira nome e número
+const partesCanal = id => { const m = canalNome(id).match(/^(.*?)\s*\(([\d\s-]+)\)\s*$/); return m ? {nome:m[1], num:fmtTel(m[2])} : {nome:canalNome(id), num:""}; };
+const NAO_CHAMADO = "Ainda não chamado";
+const conversaNoCanal = (c, canal) => { const k = JCRPainel.chaveTel(c.whatsapp); return k ? [...CV.conversas.values()].find(x => x.canal_id === canal && JCRPainel.chaveTel(x.telefone || x.externo) === k) : null; };
+// Lead novo sai do JCR; cliente antigo, do número em que já conversa ou do Profissional
+function canalSugerido(c){
+  const zap = CV.canais.filter(x => x.tipo === "whatsapp").map(x => x.id), cv = conversaDoCliente(c);
+  const q = cv && zap.includes(cv.canal_id) ? cv.canal_id : c.status === "lead" ? "jcr" : "profissional";
+  return zap.includes(q) ? q : zap[0] || "";
+}
+const enviosDe = id => [...S.atividades.values()].filter(a => a.clienteId === id && a.canal).sort((a,b) => (b.data||0)-(a.data||0));
+let ENV = null;
+function abrirEnvio(id){
+  const c = cliente(id); if (!c) return;
+  const canais = CV.canais.filter(x => x.tipo === "whatsapp"), sug = canalSugerido(c), ult = enviosDe(id)[0];
+  const mod = (c.etiquetas || []).some(e => semAc(e).startsWith("lead mei")) ? "mei_inapto" : "";
+  ENV = {id, enviando:false, visto: ult?.data || 0};
+  $("#env-form").innerHTML = `<div class="dlg-head"><h2>Mandar WhatsApp</h2></div><div class="dlg-body env-corpo">
+    <p style="margin:0"><b>${esc(nomeCli(c))}</b> · ${esc(fmtTel(digitos(c.whatsapp).replace(/^55(?=\d{10,11}$)/, "")))}</p>
+    ${ult ? `<p class="env-aviso">Já foi chamado em ${fmtDataHora(ult.data)}${ult.responsavel ? " por " + esc(nomeMembro(ult.responsavel)) : ""}, pelo ${esc(canalNome(ult.canal))}.</p>` : ""}
+    <fieldset class="env-canais"><legend>Enviar de qual número?</legend>${canais.map(x => `<label><input type="radio" name="canal" value="${esc(x.id)}"${x.id === sug ? " checked" : ""}><span><b>${esc(partesCanal(x.id).nome)}</b>${partesCanal(x.id).num ? `<br>${esc(partesCanal(x.id).num)}` : ""}${x.estado === "open" ? "" : `<br><span class="chip bad">Desconectado</span>`}</span></label>`).join("") || `<p class="muted">Nenhum número conectado.</p>`}</fieldset>
+    <label class="f">Mensagem pronta<select id="env-mod"><option value="">Escrever do zero</option>${modelos().map(m => `<option value="${m.id}"${m.id === mod ? " selected" : ""}>${esc(m.nome)}</option>`).join("")}</select></label>
+    <label class="f">Mensagem (pode mudar antes de enviar)<textarea id="env-texto" rows="10" maxlength="4000">${esc(mod ? textoModelo(mod, id) || "" : "")}</textarea></label>
+    <p id="env-erro" class="env-aviso" role="alert" hidden></p>
+    </div><div class="dlg-foot"><a class="btn" id="env-fora" target="_blank" rel="noopener">Abrir no WhatsApp deste computador</a><div class="r"><button type="button" class="btn" id="env-cancelar">Cancelar</button><button type="button" class="btn primary" id="env-ok"></button></div></div>`;
+  atualizarEnvio();
+  if (!$("#env").open) $("#env").showModal();
+}
+function atualizarEnvio(){
+  const c = ENV && cliente(ENV.id); if (!c) return;
+  const canal = $("#env-form [name=canal]:checked")?.value || "", texto = $("#env-texto").value.trim(), b = $("#env-ok");
+  $("#env-fora").href = waLink(c.whatsapp, texto);
+  b.textContent = ENV.enviando ? "Enviando…" : canal ? "Enviar pelo " + partesCanal(canal).nome : "Enviar";
+  b.disabled = ENV.enviando || ENV.incerto || !canal || !texto || /\{\w+\}/.test(texto);
+}
+function erroEnvio(m){ const el = $("#env-erro"); el.hidden = !m; el.textContent = m || ""; }
+async function enviarPeloCanal(){
+  const alvo = ENV, c = alvo && cliente(alvo.id); if (!c || alvo.enviando) return;
+  const canal = $("#env-form [name=canal]:checked")?.value, texto = $("#env-texto").value.trim(); if (!canal || !texto) return;
+  alvo.enviando = true; erroEnvio(""); atualizarEnvio();
+  let avisoReg = "";
+  try {
+    // Outra pessoa da equipe pode ter chamado com esta janela aberta
+    const {data:atv, error} = await sb.from("crm_atividades").select("id,dados").eq("dados->>clienteId", c.id);
+    if (error) throw Object.assign(new Error("Não consegui conferir se alguém já chamou. Nada foi enviado."), {antes:true});
+    atv.forEach(a => S.atividades.set(a.id, Object.assign({}, a.dados, {id:a.id})));
+    const ult = enviosDe(c.id)[0];
+    if (ult && (ult.data || 0) > alvo.visto) { alvo.visto = ult.data; throw Object.assign(new Error(`${nomeMembro(ult.responsavel) || "Alguém"} acabou de chamar esta pessoa, em ${fmtDataHora(ult.data)}. Nada foi enviado agora. Se quiser mandar mesmo assim, clique em Enviar de novo.`), {antes:true}); }
+    const cv = conversaNoCanal(c, canal);
+    const r = await chamarAtendimento(cv ? {acao:"enviar", conversa_id:cv.id, texto} : {acao:"iniciar", canal_id:canal, telefone:waNumero(c.whatsapp), nome:c.contato || c.nome || "", cliente_id:c.id, texto});
+    avisoReg = r?.aviso || "";
+  } catch(err) {
+    alvo.enviando = false;
+    // Sem resposta clara, a mensagem pode ter saído: trava para não mandar duas vezes
+    alvo.incerto = !err.antes && !/não tem WhatsApp|desconectado|inválido|não encontrad|Ação desconhecida|Escreva|muito longa|Login/i.test(err.message);
+    if (ENV === alvo) { erroEnvio(alvo.incerto ? "Não tive certeza se a mensagem saiu. Confira no celular antes de tentar de novo. Detalhe: " + err.message : err.message); atualizarEnvio(); }
+    return;
+  }
+  const reg = await registrarAtividade(c.id, "whatsapp", `Enviado pelo ${canalNome(canal)}:\n${texto}`, {canal});
+  if ((c.etiquetas || []).includes(NAO_CHAMADO)) {
+    const {id, ...resto} = cliente(c.id);
+    await salvar("clientes", c.id, Object.assign(resto, {etiquetas: resto.etiquetas.filter(e => e !== NAO_CHAMADO), obs: String(resto.obs || "").replace(/^AINDA NÃO CHAMADO\.\s*/, ""), atualizadoEm: Date.now()}));
+  }
+  if (ENV === alvo) { ENV = null; $("#env").close(); }
+  toast(!reg || avisoReg ? "Mensagem enviada, mas não ficou no histórico. Não mande de novo." : "Mensagem enviada pelo " + canalNome(canal));
+}
+$("#env").addEventListener("click", e => { if (e.target.closest("#env-cancelar")) $("#env").close(); else if (e.target.closest("#env-ok")) enviarPeloCanal(); });
+$("#env").addEventListener("cancel", e => { if (ENV?.enviando) e.preventDefault(); });
+$("#env-form").addEventListener("submit", e => e.preventDefault());
+$("#env-form").addEventListener("input", e => {
+  if (!ENV) return;
+  if (e.target.id === "env-mod") $("#env-texto").value = e.target.value ? textoModelo(e.target.value, ENV.id) || "" : "";
+  atualizarEnvio();
+});
+
 async function chamarAtendimento(corpo){
   const {data, error} = await sb.functions.invoke("atendimento-enviar", {body:corpo});
   if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch(_){} throw new Error(m); }
